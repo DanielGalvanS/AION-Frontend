@@ -9,7 +9,7 @@ trigger:
       - DEV
 
 pool:
-  vmImage: 'ubuntu-latest'
+  name: 'mycomputeragent'
 
 variables:
   NODE_VERSION: '18.x'
