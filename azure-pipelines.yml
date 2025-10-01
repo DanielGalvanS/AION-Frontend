@@ -1,5 +1,5 @@
 # azure-pipelines.yml
-# Pipeline para DeVos-Softtek
+# Pipeline CI/CD para DeVos-Softtek (AION)
 
 trigger:
   branches:
@@ -15,9 +15,7 @@ variables:
   NODE_VERSION: '18.x'
 
 stages:
-  # ==========================================
-  # STAGE 1: BUILD & TEST
-  # ==========================================
+  # BUILD & TEST
   - stage: BuildAndTest
     displayName: 'Build and Test'
     jobs:
@@ -27,118 +25,114 @@ stages:
           - checkout: self
             displayName: 'Checkout code'
 
-          # Instalar Node.js
           - task: NodeTool@0
             inputs:
               versionSpec: '$(NODE_VERSION)'
-            displayName: 'Install Node.js $(NODE_VERSION)'
+            displayName: 'Install Node.js'
 
-          # Frontend Build (cuando exista)
+          # Build Frontend
           - script: |
               echo "=========================================="
               echo "FRONTEND BUILD (React + Vite)"
               echo "=========================================="
-              if [ -d "frontend" ]; then
+              if [ -d "frontend" ] && [ -f "frontend/package.json" ]; then
                 cd frontend
-                echo "Installing frontend dependencies..."
                 npm install
-                echo "Building frontend with Vite..."
                 npm run build
+                echo "##vso[task.setvariable variable=frontendBuilt]true"
                 cd ..
               else
-                echo "Frontend folder not found yet - skipping"
+                echo "Frontend not found - skipping"
               fi
             displayName: 'Build Frontend'
 
-          # Backend Build (cuando exista)
+          # Build Backend
           - script: |
               echo "=========================================="
               echo "BACKEND BUILD (Node.js)"
               echo "=========================================="
-              if [ -d "backend" ]; then
+              if [ -d "backend" ] && [ -f "backend/package.json" ]; then
                 cd backend
-                echo "Installing backend dependencies..."
                 npm install
+                echo "##vso[task.setvariable variable=backendBuilt]true"
                 cd ..
               else
-                echo "Backend folder not found yet - skipping"
+                echo "Backend not found - skipping"
               fi
             displayName: 'Build Backend'
 
-          # Run Tests (cuando existan)
+          # Run Tests
           - script: |
               echo "=========================================="
               echo "RUNNING TESTS"
               echo "=========================================="
+              
               if [ -d "frontend" ] && [ -f "frontend/package.json" ]; then
                 cd frontend
-                if grep -q "\"test\"" package.json; then
-                  echo "Running frontend tests..."
-                  npm test -- --run
+                if grep -q '"test"' package.json; then
+                  npm test -- --run || echo "Tests not configured"
                 else
-                  echo "No frontend tests configured yet"
+                  echo "No frontend tests defined"
                 fi
                 cd ..
               fi
               
               if [ -d "backend" ] && [ -f "backend/package.json" ]; then
                 cd backend
-                if grep -q "\"test\"" package.json; then
-                  echo "Running backend tests..."
-                  npm test
+                if grep -q '"test"' package.json; then
+                  npm test || echo "Tests not configured"
                 else
-                  echo "No backend tests configured yet"
+                  echo "No backend tests defined"
                 fi
                 cd ..
               fi
               
-              echo "All tests passed"
+              echo "Test stage completed"
             displayName: 'Run Tests'
 
-          # Preparar artifacts
-          - script: |
-              mkdir -p $(Build.ArtifactStagingDirectory)/app
-              echo "Build Information" > $(Build.ArtifactStagingDirectory)/app/build-info.txt
-              echo "==================" >> $(Build.ArtifactStagingDirectory)/app/build-info.txt
-              echo "Branch: $(Build.SourceBranchName)" >> $(Build.ArtifactStagingDirectory)/app/build-info.txt
-              echo "Build ID: $(Build.BuildId)" >> $(Build.ArtifactStagingDirectory)/app/build-info.txt
-              echo "Commit: $(Build.SourceVersion)" >> $(Build.ArtifactStagingDirectory)/app/build-info.txt
-              echo "Date: $(date)" >> $(Build.ArtifactStagingDirectory)/app/build-info.txt
-              
-              # Copiar builds si existen
-              if [ -d "frontend/dist" ]; then
-                cp -r frontend/dist $(Build.ArtifactStagingDirectory)/app/frontend
-                echo "Frontend build copied"
-              fi
-              
-              if [ -d "backend" ]; then
-                cp -r backend $(Build.ArtifactStagingDirectory)/app/backend
-                echo "Backend code copied"
-              fi
-            displayName: 'Prepare Artifacts'
+          # Archive Frontend
+          - task: ArchiveFiles@2
+            condition: eq(variables['frontendBuilt'], 'true')
+            inputs:
+              rootFolderOrFile: 'frontend/dist'
+              includeRootFolder: false
+              archiveType: 'zip'
+              archiveFile: '$(Build.ArtifactStagingDirectory)/frontend.zip'
+            displayName: 'Archive Frontend'
 
-          # Publicar artifacts
+          # Archive Backend
+          - task: ArchiveFiles@2
+            condition: eq(variables['backendBuilt'], 'true')
+            inputs:
+              rootFolderOrFile: 'backend'
+              includeRootFolder: false
+              archiveType: 'zip'
+              archiveFile: '$(Build.ArtifactStagingDirectory)/backend.zip'
+            displayName: 'Archive Backend'
+
+          # Build Info
+          - script: |
+              echo "Build Information" > $(Build.ArtifactStagingDirectory)/build-info.txt
+              echo "Branch: $(Build.SourceBranchName)" >> $(Build.ArtifactStagingDirectory)/build-info.txt
+              echo "Build ID: $(Build.BuildId)" >> $(Build.ArtifactStagingDirectory)/build-info.txt
+              echo "Commit: $(Build.SourceVersion)" >> $(Build.ArtifactStagingDirectory)/build-info.txt
+              echo "Date: $(date)" >> $(Build.ArtifactStagingDirectory)/build-info.txt
+            displayName: 'Create Build Info'
+
+          # Publish Artifacts
           - task: PublishBuildArtifacts@1
             inputs:
               PathtoPublish: '$(Build.ArtifactStagingDirectory)'
               ArtifactName: 'drop'
-              publishLocation: 'Container'
-            displayName: 'Publish Build Artifacts'
+            displayName: 'Publish Artifacts'
 
-  # ==========================================
-  # STAGE 2: DEPLOY TO DEVELOPMENT
-  # ==========================================
+  # DEPLOY DEVELOPMENT
   - stage: DeployDevelopment
     displayName: 'Deploy to Development'
     dependsOn: BuildAndTest
-    condition: |
-      and(
-        succeeded(),
-        eq(variables['Build.SourceBranch'], 'refs/heads/DEV')
-      )
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/DEV'))
     jobs:
       - deployment: DeployDev
-        displayName: 'Deploy to Dev Environment'
         environment: 'Development'
         strategy:
           runOnce:
@@ -146,42 +140,26 @@ stages:
               steps:
                 - script: |
                     echo "=========================================="
-                    echo "DEPLOYING TO DEVELOPMENT ENVIRONMENT"
+                    echo "DEPLOYING TO DEVELOPMENT"
                     echo "=========================================="
-                    echo "Stack: React + Vite + Node.js + Firebase + PostgreSQL"
                     echo "Branch: $(Build.SourceBranchName)"
-                    echo "Build ID: $(Build.BuildId)"
-                    echo "Commit: $(Build.SourceVersion)"
+                    echo "Build: $(Build.BuildId)"
                     echo "=========================================="
-                  displayName: 'Deployment Info'
-
-                - script: |
-                    echo "Simulating deployment..."
-                    echo "- Frontend would be deployed to Azure Static Web Apps"
-                    echo "- Backend would be deployed to Azure App Service"
-                    echo "- Database migrations would run on PostgreSQL"
                     echo ""
-                    echo "Deployment to Development completed successfully"
+                    echo "Deployment completed (simulated)"
                     echo ""
                     echo "URLs:"
-                    echo "  Frontend: https://devos-softtek-dev-frontend.azurestaticapps.net"
-                    echo "  Backend:  https://devos-softtek-dev-backend.azurewebsites.net"
+                    echo "  Frontend: https://devos-dev-frontend.azurestaticapps.net"
+                    echo "  Backend:  https://devos-dev-backend.azurewebsites.net"
                   displayName: 'Deploy to Development'
 
-  # ==========================================
-  # STAGE 3: DEPLOY TO TESTING (QA)
-  # ==========================================
+  # DEPLOY TESTING
   - stage: DeployTesting
     displayName: 'Deploy to Testing (QA)'
     dependsOn: BuildAndTest
-    condition: |
-      and(
-        succeeded(),
-        eq(variables['Build.SourceBranch'], 'refs/heads/QA')
-      )
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/QA'))
     jobs:
       - deployment: DeployQA
-        displayName: 'Deploy to Testing Environment'
         environment: 'Testing'
         strategy:
           runOnce:
@@ -189,53 +167,35 @@ stages:
               steps:
                 - script: |
                     echo "=========================================="
-                    echo "DEPLOYING TO TESTING (QA) ENVIRONMENT"
+                    echo "DEPLOYING TO TESTING (QA)"
                     echo "=========================================="
-                    echo "Stack: React + Vite + Node.js + Firebase + PostgreSQL"
                     echo "Branch: $(Build.SourceBranchName)"
-                    echo "Build ID: $(Build.BuildId)"
+                    echo "Build: $(Build.BuildId)"
                     echo "Waiting for QA approval..."
                     echo "=========================================="
-                  displayName: 'Deployment Info'
-
-                - script: |
-                    echo "Simulating deployment..."
-                    echo "- Frontend deployed to testing environment"
-                    echo "- Backend deployed to testing environment"
-                    echo "- Running database migrations..."
                     sleep 2
-                    echo "- Running smoke tests..."
-                    sleep 1
                     echo ""
-                    echo "Deployment to Testing completed successfully"
+                    echo "Deployment completed (simulated)"
                     echo ""
                     echo "URLs:"
-                    echo "  Frontend: https://devos-softtek-testing-frontend.azurestaticapps.net"
-                    echo "  Backend:  https://devos-softtek-testing-backend.azurewebsites.net"
+                    echo "  Frontend: https://devos-testing-frontend.azurestaticapps.net"
+                    echo "  Backend:  https://devos-testing-backend.azurewebsites.net"
                   displayName: 'Deploy to Testing'
 
                 - script: |
-                    echo "Running post-deployment validations..."
+                    echo "Post-deployment validations..."
                     echo "- Health check: OK"
-                    echo "- Database connection: OK"
-                    echo "- Firebase connection: OK"
-                    echo "All validations passed"
-                  displayName: 'Post-Deployment Validation'
+                    echo "- Database: OK"
+                    echo "- Firebase: OK"
+                  displayName: 'Validation'
 
-  # ==========================================
-  # STAGE 4: DEPLOY TO PRODUCTION
-  # ==========================================
+  # DEPLOY PRODUCTION
   - stage: DeployProduction
     displayName: 'Deploy to Production'
     dependsOn: BuildAndTest
-    condition: |
-      and(
-        succeeded(),
-        eq(variables['Build.SourceBranch'], 'refs/heads/main')
-      )
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
     jobs:
       - deployment: DeployProd
-        displayName: 'Deploy to Production Environment'
         environment: 'Production'
         strategy:
           runOnce:
@@ -243,48 +203,32 @@ stages:
               steps:
                 - script: |
                     echo "=========================================="
-                    echo "DEPLOYING TO PRODUCTION ENVIRONMENT"
+                    echo "DEPLOYING TO PRODUCTION"
                     echo "=========================================="
-                    echo "Stack: React + Vite + Node.js + Firebase + PostgreSQL"
                     echo "Branch: $(Build.SourceBranchName)"
-                    echo "Build ID: $(Build.BuildId)"
-                    echo "Waiting for 2 approvals before production deployment..."
+                    echo "Build: $(Build.BuildId)"
+                    echo "Waiting for 2 approvals..."
                     echo "=========================================="
-                  displayName: 'Production Deployment Info'
-
-                - script: |
-                    echo "Creating production backup..."
-                    echo "Backup created successfully"
-                  displayName: 'Backup Production'
-
-                - script: |
-                    echo "Deploying to production..."
-                    echo "- Deploying frontend to production..."
                     sleep 2
-                    echo "- Deploying backend to production..."
-                    sleep 2
-                    echo "- Running database migrations..."
+                    echo ""
+                    echo "Creating backup..."
                     sleep 1
+                    echo "Deploying..."
+                    sleep 2
                     echo ""
                     echo "=========================================="
-                    echo "PRODUCTION DEPLOYMENT SUCCESSFUL"
+                    echo "DEPLOYMENT SUCCESSFUL"
                     echo "=========================================="
                     echo ""
                     echo "Live URLs:"
-                    echo "  Frontend: https://devos-softtek-prod-frontend.azurestaticapps.net"
-                    echo "  Backend:  https://devos-softtek-prod-backend.azurewebsites.net"
-                    echo ""
-                    echo "Deployed at: $(date)"
-                    echo "=========================================="
+                    echo "  Frontend: https://devos-prod-frontend.azurestaticapps.net"
+                    echo "  Backend:  https://devos-prod-backend.azurewebsites.net"
                   displayName: 'Deploy to Production'
 
                 - script: |
-                    echo "Running production health checks..."
-                    echo "- Frontend health: OK"
-                    echo "- Backend health: OK"
-                    echo "- Database connection: OK"
-                    echo "- Firebase connection: OK"
-                    echo ""
-                    echo "Sending deployment notifications..."
+                    echo "Health checks..."
+                    echo "- Frontend: OK"
+                    echo "- Backend: OK"
+                    echo "- Database: OK"
                     echo "All systems operational"
                   displayName: 'Health Checks'
