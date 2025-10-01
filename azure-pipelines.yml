@@ -39,8 +39,15 @@ stages:
                 cd frontend
                 npm install
                 npm run build
-                echo "##vso[task.setvariable variable=frontendBuilt]true"
                 cd ..
+                
+                if [ -d "frontend/dist" ]; then
+                  echo "##vso[task.setvariable variable=frontendBuilt]true"
+                  echo "Frontend build successful"
+                else
+                  echo "Frontend build failed - dist not created"
+                  exit 1
+                fi
               else
                 echo "Frontend not found - skipping"
               fi
