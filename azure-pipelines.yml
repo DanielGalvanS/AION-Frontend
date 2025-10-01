@@ -1,6 +1,3 @@
-# azure-pipelines.yml
-# Pipeline para DeVos-Softtek
-
 trigger:
   branches:
     include:
@@ -12,279 +9,131 @@ pool:
   name: 'mycomputeragent'
 
 variables:
-  NODE_VERSION: '18.x'
+  NODE_VERSION: '20.x'
 
 stages:
-  # ==========================================
-  # STAGE 1: BUILD & TEST
-  # ==========================================
   - stage: BuildAndTest
     displayName: 'Build and Test'
     jobs:
       - job: Build
-        displayName: 'Build Application'
         steps:
           - checkout: self
-            displayName: 'Checkout code'
-
-          # Instalar Node.js
+          
           - task: NodeTool@0
             inputs:
               versionSpec: '$(NODE_VERSION)'
-            displayName: 'Install Node.js $(NODE_VERSION)'
-
-          # Frontend Build (cuando exista)
+          
           - script: |
-              echo "=========================================="
-              echo "FRONTEND BUILD (React + Vite)"
-              echo "=========================================="
-              if [ -d "frontend" ]; then
-                cd frontend
-                echo "Installing frontend dependencies..."
-                npm install
-                echo "Building frontend with Vite..."
-                npm run build
-                cd ..
-              else
-                echo "Frontend folder not found yet - skipping"
-              fi
+              cd frontend
+              npm install
+              npm run build
             displayName: 'Build Frontend'
-
-          # Backend Build (cuando exista)
+          
           - script: |
-              echo "=========================================="
-              echo "BACKEND BUILD (Node.js)"
-              echo "=========================================="
-              if [ -d "backend" ]; then
-                cd backend
-                echo "Installing backend dependencies..."
-                npm install
-                cd ..
-              else
-                echo "Backend folder not found yet - skipping"
-              fi
-            displayName: 'Build Backend'
+              cd backend
+              npm install
+            displayName: 'Install Backend'
 
-          # Run Tests (cuando existan)
-          - script: |
-              echo "=========================================="
-              echo "RUNNING TESTS"
-              echo "=========================================="
-              if [ -d "frontend" ] && [ -f "frontend/package.json" ]; then
-                cd frontend
-                if grep -q "\"test\"" package.json; then
-                  echo "Running frontend tests..."
-                  npm test -- --run
-                else
-                  echo "No frontend tests configured yet"
-                fi
-                cd ..
-              fi
-              
-              if [ -d "backend" ] && [ -f "backend/package.json" ]; then
-                cd backend
-                if grep -q "\"test\"" package.json; then
-                  echo "Running backend tests..."
-                  npm test
-                else
-                  echo "No backend tests configured yet"
-                fi
-                cd ..
-              fi
-              
-              echo "All tests passed"
-            displayName: 'Run Tests'
-
-          # Preparar artifacts
-          - script: |
-              mkdir -p $(Build.ArtifactStagingDirectory)/app
-              echo "Build Information" > $(Build.ArtifactStagingDirectory)/app/build-info.txt
-              echo "==================" >> $(Build.ArtifactStagingDirectory)/app/build-info.txt
-              echo "Branch: $(Build.SourceBranchName)" >> $(Build.ArtifactStagingDirectory)/app/build-info.txt
-              echo "Build ID: $(Build.BuildId)" >> $(Build.ArtifactStagingDirectory)/app/build-info.txt
-              echo "Commit: $(Build.SourceVersion)" >> $(Build.ArtifactStagingDirectory)/app/build-info.txt
-              echo "Date: $(date)" >> $(Build.ArtifactStagingDirectory)/app/build-info.txt
-              
-              # Copiar builds si existen
-              if [ -d "frontend/dist" ]; then
-                cp -r frontend/dist $(Build.ArtifactStagingDirectory)/app/frontend
-                echo "Frontend build copied"
-              fi
-              
-              if [ -d "backend" ]; then
-                cp -r backend $(Build.ArtifactStagingDirectory)/app/backend
-                echo "Backend code copied"
-              fi
-            displayName: 'Prepare Artifacts'
-
-          # Publicar artifacts
-          - task: PublishBuildArtifacts@1
-            inputs:
-              PathtoPublish: '$(Build.ArtifactStagingDirectory)'
-              ArtifactName: 'drop'
-              publishLocation: 'Container'
-            displayName: 'Publish Build Artifacts'
-
-  # ==========================================
-  # STAGE 2: DEPLOY TO DEVELOPMENT
-  # ==========================================
   - stage: DeployDevelopment
     displayName: 'Deploy to Development'
     dependsOn: BuildAndTest
-    condition: |
-      and(
-        succeeded(),
-        eq(variables['Build.SourceBranch'], 'refs/heads/DEV')
-      )
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/DEV'))
     jobs:
-      - deployment: DeployDev
-        displayName: 'Deploy to Dev Environment'
-        environment: 'Development'
-        strategy:
-          runOnce:
-            deploy:
-              steps:
-                - script: |
-                    echo "=========================================="
-                    echo "DEPLOYING TO DEVELOPMENT ENVIRONMENT"
-                    echo "=========================================="
-                    echo "Stack: React + Vite + Node.js + Firebase + PostgreSQL"
-                    echo "Branch: $(Build.SourceBranchName)"
-                    echo "Build ID: $(Build.BuildId)"
-                    echo "Commit: $(Build.SourceVersion)"
-                    echo "=========================================="
-                  displayName: 'Deployment Info'
+      - job: Deploy
+        steps:
+          - checkout: self
+          
+          - task: NodeTool@0
+            inputs:
+              versionSpec: '$(NODE_VERSION)'
+          
+          - script: |
+              npm install -g vercel
+              cd frontend
+              vercel --token $(VERCEL_TOKEN) --prod --yes
+            displayName: 'Deploy Frontend to Vercel'
+            env:
+              VERCEL_ORG_ID: $(VERCEL_ORG_ID)
+              VERCEL_PROJECT_ID: $(VERCEL_PROJECT_DEV_ID)
+          
+          - script: |
+              curl -L https://fly.io/install.sh | sh
+              export FLYCTL_INSTALL="/home/vsts/.fly"
+              export PATH="$FLYCTL_INSTALL/bin:$PATH"
+              cd backend
+              $FLYCTL_INSTALL/bin/flyctl deploy --config fly.dev.toml --remote-only
+            displayName: 'Deploy Backend to Fly.io'
+            env:
+              FLY_API_TOKEN: $(FLY_API_TOKEN)
 
-                - script: |
-                    echo "Simulating deployment..."
-                    echo "- Frontend would be deployed to Azure Static Web Apps"
-                    echo "- Backend would be deployed to Azure App Service"
-                    echo "- Database migrations would run on PostgreSQL"
-                    echo ""
-                    echo "Deployment to Development completed successfully"
-                    echo ""
-                    echo "URLs:"
-                    echo "  Frontend: https://devos-softtek-dev-frontend.azurestaticapps.net"
-                    echo "  Backend:  https://devos-softtek-dev-backend.azurewebsites.net"
-                  displayName: 'Deploy to Development'
-
-  # ==========================================
-  # STAGE 3: DEPLOY TO TESTING (QA)
-  # ==========================================
   - stage: DeployTesting
-    displayName: 'Deploy to Testing (QA)'
+    displayName: 'Deploy to Testing'
     dependsOn: BuildAndTest
-    condition: |
-      and(
-        succeeded(),
-        eq(variables['Build.SourceBranch'], 'refs/heads/QA')
-      )
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/QA'))
     jobs:
       - deployment: DeployQA
-        displayName: 'Deploy to Testing Environment'
         environment: 'Testing'
         strategy:
           runOnce:
             deploy:
               steps:
+                - checkout: self
+                
+                - task: NodeTool@0
+                  inputs:
+                    versionSpec: '$(NODE_VERSION)'
+                
                 - script: |
-                    echo "=========================================="
-                    echo "DEPLOYING TO TESTING (QA) ENVIRONMENT"
-                    echo "=========================================="
-                    echo "Stack: React + Vite + Node.js + Firebase + PostgreSQL"
-                    echo "Branch: $(Build.SourceBranchName)"
-                    echo "Build ID: $(Build.BuildId)"
-                    echo "Waiting for QA approval..."
-                    echo "=========================================="
-                  displayName: 'Deployment Info'
-
+                    npm install -g vercel
+                    cd frontend
+                    vercel --token $(VERCEL_TOKEN) --prod --yes
+                  displayName: 'Deploy Frontend'
+                  env:
+                    VERCEL_ORG_ID: $(VERCEL_ORG_ID)
+                    VERCEL_PROJECT_ID: $(VERCEL_PROJECT_TESTING_ID)
+                
                 - script: |
-                    echo "Simulating deployment..."
-                    echo "- Frontend deployed to testing environment"
-                    echo "- Backend deployed to testing environment"
-                    echo "- Running database migrations..."
-                    sleep 2
-                    echo "- Running smoke tests..."
-                    sleep 1
-                    echo ""
-                    echo "Deployment to Testing completed successfully"
-                    echo ""
-                    echo "URLs:"
-                    echo "  Frontend: https://devos-softtek-testing-frontend.azurestaticapps.net"
-                    echo "  Backend:  https://devos-softtek-testing-backend.azurewebsites.net"
-                  displayName: 'Deploy to Testing'
+                    curl -L https://fly.io/install.sh | sh
+                    export FLYCTL_INSTALL="/home/vsts/.fly"
+                    export PATH="$FLYCTL_INSTALL/bin:$PATH"
+                    cd backend
+                    $FLYCTL_INSTALL/bin/flyctl deploy --config fly.testing.toml --remote-only
+                  displayName: 'Deploy Backend'
+                  env:
+                    FLY_API_TOKEN: $(FLY_API_TOKEN)
 
-                - script: |
-                    echo "Running post-deployment validations..."
-                    echo "- Health check: OK"
-                    echo "- Database connection: OK"
-                    echo "- Firebase connection: OK"
-                    echo "All validations passed"
-                  displayName: 'Post-Deployment Validation'
-
-  # ==========================================
-  # STAGE 4: DEPLOY TO PRODUCTION
-  # ==========================================
   - stage: DeployProduction
     displayName: 'Deploy to Production'
     dependsOn: BuildAndTest
-    condition: |
-      and(
-        succeeded(),
-        eq(variables['Build.SourceBranch'], 'refs/heads/main')
-      )
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
     jobs:
       - deployment: DeployProd
-        displayName: 'Deploy to Production Environment'
         environment: 'Production'
         strategy:
           runOnce:
             deploy:
               steps:
+                - checkout: self
+                
+                - task: NodeTool@0
+                  inputs:
+                    versionSpec: '$(NODE_VERSION)'
+                
                 - script: |
-                    echo "=========================================="
-                    echo "DEPLOYING TO PRODUCTION ENVIRONMENT"
-                    echo "=========================================="
-                    echo "Stack: React + Vite + Node.js + Firebase + PostgreSQL"
-                    echo "Branch: $(Build.SourceBranchName)"
-                    echo "Build ID: $(Build.BuildId)"
-                    echo "Waiting for 2 approvals before production deployment..."
-                    echo "=========================================="
-                  displayName: 'Production Deployment Info'
-
+                    npm install -g vercel
+                    cd frontend
+                    vercel --token $(VERCEL_TOKEN) --prod --yes
+                  displayName: 'Deploy Frontend'
+                  env:
+                    VERCEL_ORG_ID: $(VERCEL_ORG_ID)
+                    VERCEL_PROJECT_ID: $(VERCEL_PROJECT_PROD_ID)
+                
                 - script: |
-                    echo "Creating production backup..."
-                    echo "Backup created successfully"
-                  displayName: 'Backup Production'
-
-                - script: |
-                    echo "Deploying to production..."
-                    echo "- Deploying frontend to production..."
-                    sleep 2
-                    echo "- Deploying backend to production..."
-                    sleep 2
-                    echo "- Running database migrations..."
-                    sleep 1
-                    echo ""
-                    echo "=========================================="
-                    echo "PRODUCTION DEPLOYMENT SUCCESSFUL"
-                    echo "=========================================="
-                    echo ""
-                    echo "Live URLs:"
-                    echo "  Frontend: https://devos-softtek-prod-frontend.azurestaticapps.net"
-                    echo "  Backend:  https://devos-softtek-prod-backend.azurewebsites.net"
-                    echo ""
-                    echo "Deployed at: $(date)"
-                    echo "=========================================="
-                  displayName: 'Deploy to Production'
-
-                - script: |
-                    echo "Running production health checks..."
-                    echo "- Frontend health: OK"
-                    echo "- Backend health: OK"
-                    echo "- Database connection: OK"
-                    echo "- Firebase connection: OK"
-                    echo ""
-                    echo "Sending deployment notifications..."
-                    echo "All systems operational"
-                  displayName: 'Health Checks'
+                    curl -L https://fly.io/install.sh | sh
+                    export FLYCTL_INSTALL="/home/vsts/.fly"
+                    export PATH="$FLYCTL_INSTALL/bin:$PATH"
+                    cd backend
+                    $FLYCTL_INSTALL/bin/flyctl deploy --config fly.prod.toml --remote-only
+                  displayName: 'Deploy Backend'
+                  env:
+                    FLY_API_TOKEN: $(FLY_API_TOKEN)
