@@ -58,10 +58,10 @@ stages:
           
           - script: |
               curl -L https://fly.io/install.sh | sh
-              export FLYCTL_INSTALL="/home/vsts/.fly"
+              export FLYCTL_INSTALL="$HOME/.fly"
               export PATH="$FLYCTL_INSTALL/bin:$PATH"
               cd backend
-              $FLYCTL_INSTALL/bin/flyctl deploy --config fly.dev.toml --remote-only
+              flyctl deploy --config fly.dev.toml --remote-only
             displayName: 'Deploy Backend to Fly.io'
             env:
               FLY_API_TOKEN: $(FLY_API_TOKEN)
@@ -94,10 +94,10 @@ stages:
                 
                 - script: |
                     curl -L https://fly.io/install.sh | sh
-                    export FLYCTL_INSTALL="/home/vsts/.fly"
+                    export FLYCTL_INSTALL="$HOME/.fly"
                     export PATH="$FLYCTL_INSTALL/bin:$PATH"
                     cd backend
-                    $FLYCTL_INSTALL/bin/flyctl deploy --config fly.qa.toml --remote-only
+                    flyctl deploy --config fly.qa.toml --remote-only
                   displayName: 'Deploy Backend'
                   env:
                     FLY_API_TOKEN: $(FLY_API_TOKEN)
@@ -130,10 +130,10 @@ stages:
                 
                 - script: |
                     curl -L https://fly.io/install.sh | sh
-                    export FLYCTL_INSTALL="/home/vsts/.fly"
+                    export FLYCTL_INSTALL="$HOME/.fly"
                     export PATH="$FLYCTL_INSTALL/bin:$PATH"
                     cd backend
-                    $FLYCTL_INSTALL/bin/flyctl deploy --config fly.prod.toml --remote-only
+                    flyctl deploy --config fly.prod.toml --remote-only
                   displayName: 'Deploy Backend'
                   env:
                     FLY_API_TOKEN: $(FLY_API_TOKEN)
