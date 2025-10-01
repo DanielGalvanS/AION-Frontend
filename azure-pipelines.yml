@@ -97,7 +97,7 @@ stages:
                     export FLYCTL_INSTALL="/home/vsts/.fly"
                     export PATH="$FLYCTL_INSTALL/bin:$PATH"
                     cd backend
-                    $FLYCTL_INSTALL/bin/flyctl deploy --config fly.testing.toml --remote-only
+                    $FLYCTL_INSTALL/bin/flyctl deploy --config fly.qa.toml --remote-only
                   displayName: 'Deploy Backend'
                   env:
                     FLY_API_TOKEN: $(FLY_API_TOKEN)
