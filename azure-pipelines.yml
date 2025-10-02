@@ -6,7 +6,7 @@ trigger:
       - DEV
 
 pool:
-  vmImage: 'ubuntu-latest'
+  name: 'mycomputeragent'
 
 variables:
   NODE_VERSION: '20.x'
