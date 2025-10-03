@@ -4,7 +4,7 @@ import Home from "./pages/home/Home";
 import LogsActivity from "./pages/logs-activity/LogsActivity";
 import Notifications from "./pages/notifications/Notifications";
 import Team from "./pages/teams/Teams";
-import Config from "./pages/Config/Config";
+import Config from "./pages/config/Config";
 
 function App() {
   return (
