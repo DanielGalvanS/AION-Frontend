@@ -118,3 +118,8 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Make native date input calendar icon white in WebKit browsers */
+.date-white::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}

@@ -1,4 +1,12 @@
-export default function LogsActivity() {
-    return <h1 className="text-2xl font-bold">Actividad de registros</h1>;
+import React from "react";
+import LogsTable from "@/components/LogsTable";
+
+export const LogsActivity = () => {
+    return (
+      <div className="h-full w-full text-white ">
+        <LogsTable />
+      </div>
+    );
   }
   
+export default LogsActivity;
