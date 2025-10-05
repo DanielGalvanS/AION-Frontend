@@ -17,7 +17,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
 
 const mockLogs = [
   {
@@ -149,7 +148,7 @@ export const LogsTable = () => {
   }, [filteredLogs.length, pageSize, currentPage]);
 
   return (
-    <div className="p-8 space-y-6 bg-[#2b2640] min-h-screen">
+    <div className="p-8 space-y-6 bg-[#2F2E41] min-h-screen">
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
       <div className="flex items-center gap-2">
@@ -219,7 +218,7 @@ export const LogsTable = () => {
       </div>
 
       {/* Table */}
-      <div className="rounded-lg border border-gray-600 overflow-hidden bg-[#3d3556]">
+      <div className="rounded-lg border border-gray-600 overflow-hidden bg-[#38364E]">
         <Table>
           <TableHeader className="bg-[#444269]">
             <TableRow className="border-b border-gray-600 hover:bg-transparent">
