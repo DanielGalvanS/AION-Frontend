@@ -1,4 +1,5 @@
 import { React, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Table,
   TableBody,
@@ -50,6 +51,7 @@ const mockLogs = [
 ];
 
 export const LogsTable = () => {
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [urgenciaFilter, setUrgenciaFilter] = useState("all");
   const [encargadoFilter, setEncargadoFilter] = useState("all");
@@ -245,7 +247,12 @@ export const LogsTable = () => {
             {paginatedLogs.map((log) => (
               <TableRow 
                 key={log.id}
-                className="border-b border-gray-700 hover:bg-[#4d4566] transition-colors"
+                className="border-b border-gray-700 hover:bg-[#4d4566] transition-colors cursor-pointer"
+                onClick={() => {
+                  if (editingId !== log.id) {
+                    navigate(`/logs-activity/${log.id}`, { state: { log } });
+                  }
+                }}
               >
                 <TableCell className="font-medium text-white">{log.id}</TableCell>
                 <TableCell className="text-gray-200">{log.registro}</TableCell>
@@ -286,7 +293,8 @@ export const LogsTable = () => {
                         className="text-gray-300 hover:text-white"
                         aria-label="Cancelar edición"
                         title="Cancelar"
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation();
                           setEditingId(null);
                           setEditingValue(null);
                         }}
@@ -304,7 +312,8 @@ export const LogsTable = () => {
                       </span>
                       <button
                         className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-300 hover:text-white"
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation();
                           setEditingId(log.id);
                           setEditingValue(log.encargado ?? "__none__");
                         }}

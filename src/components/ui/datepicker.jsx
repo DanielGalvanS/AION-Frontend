@@ -150,7 +150,7 @@ export function DatePicker({ value, onChange, range = false }) {
             </button>
           </div>
           <div className="grid grid-cols-7 gap-1 p-3 text-center text-xs text-gray-300">
-            {(["L", "M", "M", "J", "V", "S", "D"]).map((d, idx) => (
+            {(["L", "M", "X", "J", "V", "S", "D"]).map((d, idx) => (
               <div key={idx} className="py-1">{d}</div>
             ))}
           </div>
