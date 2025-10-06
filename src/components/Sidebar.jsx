@@ -34,7 +34,7 @@ export default function Sidebar() {
           "flex flex-col text-white transition-all duration-300",
           collapsed ? "w-16" : "w-56"
         )}
-        style={{ backgroundColor: "#2F2E41" }}
+        style={{ backgroundColor: "var(--sidebar)" }}
       >
         {/* Header always shows the logo */}
         <div className="flex items-center p-4">
@@ -42,7 +42,7 @@ export default function Sidebar() {
           {!collapsed && <span className="ml-2 font-bold">AION</span>}
         </div>
 
-        <Separator className="bg-[#41405A]" />
+        <Separator className="bg-[var(--sidebar-border)]" />
 
         {/* Main navigation */}
         <nav className="flex-1 px-2 py-4 space-y-2">
@@ -55,7 +55,7 @@ export default function Sidebar() {
                 className={({ isActive }) =>
                   cn(
                     "flex items-center space-x-3 rounded-md px-2 py-2 text-sm transition-colors",
-                    isActive ? "bg-[#38364E]" : "hover:bg-[#38364E]"
+                    isActive ? "bg-[var(--sidebar-accent)]" : "hover:bg-[var(--sidebar-accent)]"
                   )
                 }
               >
@@ -66,7 +66,7 @@ export default function Sidebar() {
           })}
         </nav>
 
-        <Separator className="bg-[#41405A]" />
+        <Separator className="bg-[var(--sidebar-border)]" />
 
         {/* Bottom navigation */}
         <div className="px-2 py-4 space-y-2">
@@ -79,7 +79,7 @@ export default function Sidebar() {
                 className={({ isActive }) =>
                   cn(
                     "flex items-center space-x-3 rounded-md px-2 py-2 text-sm transition-colors",
-                    isActive ? "bg-[#38364E]" : "hover:bg-[#38364E]",
+                    isActive ? "bg-[var(--sidebar-accent)]" : "hover:bg-[var(--sidebar-accent)]",
                     item.danger && "text-red-400 hover:text-red-300"
                   )
                 }
@@ -95,7 +95,7 @@ export default function Sidebar() {
       {/* Clickable divider line to toggle collapse */}
       <div
         className="w-[2px] cursor-col-resize"
-        style={{ backgroundColor: "#41405A" }}
+        style={{ backgroundColor: "var(--sidebar-border)" }}
         onClick={() => setCollapsed(!collapsed)}
       />
     </div>
