@@ -206,6 +206,39 @@ export function DatePicker({ value, onChange, range = false }) {
               type="button"
               className="px-3 h-8 rounded border border-gray-600 text-white hover:bg-[#4d4566]"
               onClick={() => {
+                try {
+                  if (range) {
+                    if (!tempSelection) {
+                      setError("Selecciona una fecha.");
+                      return;
+                    }
+                    onChange && onChange(new Date(tempSelection));
+                    setError("");
+                    setTempSelection(null);
+                    return;
+                  }
+                  const start = tempSelection?.start ? new Date(tempSelection.start) : null;
+                  const end = tempSelection?.end ? new Date(tempSelection.end) : null;
+                  if (!start || !end) {
+                    setError("No hay seleccion activa");
+                    return;
+                  }
+                  const normStart = new Date(Math.min(start, end));
+                  const normEnd = new Date(Math.max(start, end));
+                  onChange && onChange({ start: normStart, end: normEnd });
+                  setError("");
+                  setTempSelection(null);
+                } catch (e) {
+                  setError("Ocurrió un error al aplicar la selección.");
+                }
+              }}
+            >
+              Reset
+            </button>
+            <button
+              type="button"
+              className="px-3 h-8 rounded border border-gray-600 text-white hover:bg-[#4d4566]"
+              onClick={() => {
                 setOpen(false);
                 setError("");
                 setTempSelection(() => {
