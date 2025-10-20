@@ -18,6 +18,7 @@ stages:
       - job: Build
         steps:
           - checkout: self
+            clean: true #Limpiar workspace
 
           - task: NodeTool@0
             inputs:
