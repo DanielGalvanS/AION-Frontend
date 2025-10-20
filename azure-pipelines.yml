@@ -52,17 +52,20 @@ stages:
               echo '{"orgId":"$(VERCEL_ORG_ID)","projectId":"$(VERCEL_PROJECT_DEV_ID)"}' > .vercel/project.json
             displayName: "Configure Vercel Project"
 
-          # Deploy 
+          # Deploy con variables de build
           - script: |
               npm install -g vercel
-              vercel --token $(VERCEL_TOKEN) --prod --yes
+              vercel \
+                --token $(VERCEL_TOKEN) \
+                --prod \
+                --yes \
+                --build-env VITE_SUPABASE_URL=$(VITE_SUPABASE_URL_DEV) \
+                --build-env VITE_SUPABASE_ANON_KEY=$(VITE_SUPABASE_ANON_KEY_DEV) \
+                --build-env VITE_BACKEND_BASE_URL=$(VITE_BACKEND_BASE_URL_DEV)
             displayName: "Deploy to Vercel"
             env:
               VERCEL_ORG_ID: $(VERCEL_ORG_ID)
               VERCEL_PROJECT_ID: $(VERCEL_PROJECT_DEV_ID)
-              VITE_SUPABASE_URL: $(VITE_SUPABASE_URL_DEV)
-              VITE_SUPABASE_ANON_KEY: $(VITE_SUPABASE_ANON_KEY_DEV)
-              VITE_BACKEND_BASE_URL: $(VITE_BACKEND_BASE_URL_DEV)
 
   # ==================== QA ====================
   - stage: DeployTesting
@@ -86,21 +89,26 @@ stages:
                     npm install
                   displayName: "Install Dependencies"
 
+                # Configurar proyecto Vercel
                 - script: |
                     mkdir -p .vercel
                     echo '{"orgId":"$(VERCEL_ORG_ID)","projectId":"$(VERCEL_PROJECT_TESTING_ID)"}' > .vercel/project.json
                   displayName: "Configure Vercel Project"
 
+                # Deploy con variables de build
                 - script: |
                     npm install -g vercel
-                    vercel --token $(VERCEL_TOKEN) --prod --yes
+                    vercel \
+                      --token $(VERCEL_TOKEN) \
+                      --prod \
+                      --yes \
+                      --build-env VITE_SUPABASE_URL=$(VITE_SUPABASE_URL_QA) \
+                      --build-env VITE_SUPABASE_ANON_KEY=$(VITE_SUPABASE_ANON_KEY_QA) \
+                      --build-env VITE_BACKEND_BASE_URL=$(VITE_BACKEND_BASE_URL_QA)
                   displayName: "Deploy to Vercel"
                   env:
                     VERCEL_ORG_ID: $(VERCEL_ORG_ID)
                     VERCEL_PROJECT_ID: $(VERCEL_PROJECT_TESTING_ID)
-                    VITE_SUPABASE_URL: $(VITE_SUPABASE_URL_QA)
-                    VITE_SUPABASE_ANON_KEY: $(VITE_SUPABASE_ANON_KEY_QA)
-                    VITE_BACKEND_BASE_URL: $(VITE_BACKEND_BASE_URL_QA)
 
   # ==================== PROD ====================
   - stage: DeployProduction
@@ -124,18 +132,23 @@ stages:
                     npm install
                   displayName: "Install Dependencies"
 
+                # Configurar proyecto Vercel
                 - script: |
                     mkdir -p .vercel
                     echo '{"orgId":"$(VERCEL_ORG_ID)","projectId":"$(VERCEL_PROJECT_PROD_ID)"}' > .vercel/project.json
                   displayName: "Configure Vercel Project"
 
+                # Deploy con variables de build
                 - script: |
                     npm install -g vercel
-                    vercel --token $(VERCEL_TOKEN) --prod --yes
+                    vercel \
+                      --token $(VERCEL_TOKEN) \
+                      --prod \
+                      --yes \
+                      --build-env VITE_SUPABASE_URL=$(VITE_SUPABASE_URL_PROD) \
+                      --build-env VITE_SUPABASE_ANON_KEY=$(VITE_SUPABASE_ANON_KEY_PROD) \
+                      --build-env VITE_BACKEND_BASE_URL=$(VITE_BACKEND_BASE_URL_PROD)
                   displayName: "Deploy to Vercel"
                   env:
                     VERCEL_ORG_ID: $(VERCEL_ORG_ID)
                     VERCEL_PROJECT_ID: $(VERCEL_PROJECT_PROD_ID)
-                    VITE_SUPABASE_URL: $(VITE_SUPABASE_URL_PROD)
-                    VITE_SUPABASE_ANON_KEY: $(VITE_SUPABASE_ANON_KEY_PROD)
-                    VITE_BACKEND_BASE_URL: $(VITE_BACKEND_BASE_URL_PROD)
