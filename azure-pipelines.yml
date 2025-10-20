@@ -18,7 +18,7 @@ stages:
       - job: Build
         steps:
           - checkout: self
-            clean: true #Limpiar workspace
+            clean: true
 
           - task: NodeTool@0
             inputs:
@@ -46,7 +46,7 @@ stages:
               npm install
             displayName: "Install Dependencies"
 
-          # IMPORTANTE: Build con las variables de DEV
+          # Build con variables de DEV
           - script: |
               npm run build
             displayName: "Build with DEV environment"
@@ -61,11 +61,14 @@ stages:
               echo '{"orgId":"$(VERCEL_ORG_ID)","projectId":"$(VERCEL_PROJECT_DEV_ID)"}' > .vercel/project.json
             displayName: "Configure Vercel Project"
 
-          # Deploy con archivos pre-construidos
+          # Deploy 
           - script: |
               npm install -g vercel
               vercel deploy --prebuilt --token $(VERCEL_TOKEN) --prod --yes
             displayName: "Deploy to Vercel"
+            env:
+              VERCEL_ORG_ID: $(VERCEL_ORG_ID)
+              VERCEL_PROJECT_ID: $(VERCEL_PROJECT_DEV_ID)  
 
   # ==================== QA ====================
   - stage: DeployTesting
@@ -89,7 +92,7 @@ stages:
                     npm install
                   displayName: "Install Dependencies"
 
-                # Build con variables de QA
+                # Build 
                 - script: |
                     npm run build
                   displayName: "Build with QA environment"
@@ -104,11 +107,14 @@ stages:
                     echo '{"orgId":"$(VERCEL_ORG_ID)","projectId":"$(VERCEL_PROJECT_TESTING_ID)"}' > .vercel/project.json
                   displayName: "Configure Vercel Project"
 
-                # Deploy
+                # Deploy 
                 - script: |
                     npm install -g vercel
                     vercel deploy --prebuilt --token $(VERCEL_TOKEN) --prod --yes
                   displayName: "Deploy to Vercel"
+                  env:
+                    VERCEL_ORG_ID: $(VERCEL_ORG_ID)
+                    VERCEL_PROJECT_ID: $(VERCEL_PROJECT_TESTING_ID)  
 
   # ==================== PROD ====================
   - stage: DeployProduction
@@ -147,8 +153,11 @@ stages:
                     echo '{"orgId":"$(VERCEL_ORG_ID)","projectId":"$(VERCEL_PROJECT_PROD_ID)"}' > .vercel/project.json
                   displayName: "Configure Vercel Project"
 
-                # Deploy
+                # Deploy 
                 - script: |
                     npm install -g vercel
                     vercel deploy --prebuilt --token $(VERCEL_TOKEN) --prod --yes
                   displayName: "Deploy to Vercel"
+                  env:
+                    VERCEL_ORG_ID: $(VERCEL_ORG_ID)
+                    VERCEL_PROJECT_ID: $(VERCEL_PROJECT_PROD_ID)  
