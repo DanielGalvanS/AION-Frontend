@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { cn } from "@/lib/utils"
 import { Separator } from "@/components/ui/separator"
-import { NavLink } from "react-router-dom"
+import { NavLink, useNavigate } from "react-router-dom"
+import { useAuth } from "@/lib/AuthContext"
 import {
   HomeIcon,
   LogActIcon,
@@ -26,6 +27,16 @@ const bottomItems = [
 
 export default function Sidebar() {
   const [collapsed, setCollapsed] = useState(false)
+  const { signOut } = useAuth()
+  const navigate = useNavigate()
+
+  const handleLogout = async () => {
+    try {
+      await signOut()
+    } finally {
+      navigate("/login", { replace: true })
+    }
+  }
 
   return (
     <div className="flex h-screen">
@@ -72,6 +83,22 @@ export default function Sidebar() {
         <div className="px-2 py-4 space-y-2">
           {bottomItems.map((item) => {
             const Icon = item.icon
+            if (item.danger) {
+              return (
+                <button
+                  key={item.href}
+                  onClick={handleLogout}
+                  className={cn(
+                    "flex w-full items-center space-x-3 rounded-md px-2 py-2 text-sm transition-colors",
+                    "hover:bg-[var(--sidebar-accent)]",
+                    "text-red-400 hover:text-red-300"
+                  )}
+                >
+                  <Icon width={20} height={20} />
+                  {!collapsed && <span>{item.label}</span>}
+                </button>
+              )
+            }
             return (
               <NavLink
                 key={item.href}
@@ -79,8 +106,7 @@ export default function Sidebar() {
                 className={({ isActive }) =>
                   cn(
                     "flex items-center space-x-3 rounded-md px-2 py-2 text-sm transition-colors",
-                    isActive ? "bg-[var(--sidebar-accent)]" : "hover:bg-[var(--sidebar-accent)]",
-                    item.danger && "text-red-400 hover:text-red-300"
+                    isActive ? "bg-[var(--sidebar-accent)]" : "hover:bg-[var(--sidebar-accent)]"
                   )
                 }
               >

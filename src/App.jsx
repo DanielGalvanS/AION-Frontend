@@ -6,20 +6,33 @@ import LogDetail from "./pages/logs-activity/LogDetail";
 import Notifications from "./pages/notifications/Notifications";
 import Team from "./pages/teams/Teams";
 import Config from "./pages/config/Config";
+import Login from "@/pages/auth/Login";
+import Register from "@/pages/auth/Register";
+import PrivateRoute from "@/components/auth/PrivateRoute";
+import { AuthProvider } from "@/lib/AuthProvider";
 
 function App() {
   return (
     <BrowserRouter>
-      <MainLayout>
+      <AuthProvider>
         <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/logs-activity" element={<LogsActivity />} />
-          <Route path="/logs-activity/:id" element={<LogDetail />} />
-          <Route path="/notifications" element={<Notifications />} />
-          <Route path="/team" element={<Team />} />
-          <Route path="/config" element={<Config />} />
+          {/* Rutas públicas de auth */}
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+
+          {/* Rutas privadas */}
+          <Route element={<PrivateRoute />}>
+            <Route element={<MainLayout />}>
+              <Route path="/" element={<Home />} />
+              <Route path="/logs-activity" element={<LogsActivity />} />
+              <Route path="/logs-activity/:id" element={<LogDetail />} />
+              <Route path="/notifications" element={<Notifications />} />
+              <Route path="/team" element={<Team />} />
+              <Route path="/config" element={<Config />} />
+            </Route>
+          </Route>
         </Routes>
-      </MainLayout>
+      </AuthProvider>
     </BrowserRouter>
   );
 }
