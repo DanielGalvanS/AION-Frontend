@@ -255,7 +255,7 @@ export const Home = () => {
 
   const handleMouseMove = (e) => {
     if (!dragging) return
-    
+
     const container = e.currentTarget
     const rect = container.getBoundingClientRect()
     const x = ((e.clientX - rect.left) / rect.width) * 100
@@ -281,22 +281,20 @@ export const Home = () => {
         {/* Header */}
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-2xl font-semibold">Métricas de {metric}</h2>
-          
+
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMode("prediccion")}
-              className={`rounded-full border border-white/10 px-4 py-2 text-sm font-medium transition-all ${
-                mode === "prediccion" ? "bg-white/20" : "bg-white/10 hover:bg-white/15"
-              }`}
+              className={`rounded-full border border-white/10 px-4 py-2 text-sm font-medium transition-all ${mode === "prediccion" ? "bg-white/20" : "bg-white/10 hover:bg-white/15"
+                }`}
             >
               Predicción
             </button>
 
             <button
               onClick={() => setMode("historico")}
-              className={`rounded-full border border-white/10 px-4 py-2 text-sm font-medium transition-all ${
-                mode === "historico" ? "bg-white/20" : "bg-white/10 hover:bg-white/15"
-              }`}
+              className={`rounded-full border border-white/10 px-4 py-2 text-sm font-medium transition-all ${mode === "historico" ? "bg-white/20" : "bg-white/10 hover:bg-white/15"
+                }`}
             >
               Histórico
             </button>
@@ -307,9 +305,8 @@ export const Home = () => {
                   <button
                     key={r}
                     onClick={() => setRange(r)}
-                    className={`px-3 py-1.5 text-xs font-medium transition-all sm:text-sm ${
-                      range === r ? "bg-white/15 text-white" : "text-white/70 hover:bg-white/10"
-                    }`}
+                    className={`px-3 py-1.5 text-xs font-medium transition-all sm:text-sm ${range === r ? "bg-white/15 text-white" : "text-white/70 hover:bg-white/10"
+                      }`}
                   >
                     {r}
                   </button>
@@ -334,9 +331,8 @@ export const Home = () => {
             <button
               key={m}
               onClick={() => setMetric(m)}
-              className={`relative text-xl font-medium transition-colors ${
-                metric === m ? "text-white" : "text-white/60 hover:text-white"
-              }`}
+              className={`relative text-xl font-medium transition-colors ${metric === m ? "text-white" : "text-white/60 hover:text-white"
+                }`}
             >
               {m}
               {metric === m && (
@@ -370,19 +366,68 @@ export const Home = () => {
 
       {/* Diagrama de Nodos y Detalles - Abajo */}
       <div className="mt-6 flex flex-col gap-6 lg:flex-row">
+
         {/* Diagrama de Nodos (Más grande) */}
-        <div 
-          className="relative flex flex-1 items-center justify-center rounded-2xl border border-white/10 p-8" 
+        <div
+          className="relative flex flex-1 items-center justify-center rounded-2xl border border-white/10 p-8"
           style={{ backgroundColor: COLORS.panel, minHeight: "400px" }}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
           onMouseLeave={handleMouseUp}
         >
+
+          {/* Líneas de conexión dinámicas */}
+          <svg className="pointer-events-none absolute inset-0 h-full w-full">
+            {/* Línea Firebase a Web Server */}
+            <line
+              x1={`${nodePositions.firebase.x}%`}
+              y1={`${nodePositions.firebase.y}%`}
+              x2={`${nodePositions.webserver.x}%`}
+              y2={`${nodePositions.webserver.y}%`}
+              stroke="#D1D5DB"
+              strokeWidth="1"
+              strokeDasharray="4 4"
+              opacity="0.6"
+            />
+            <circle
+              cx={`${nodePositions.firebase.x}%`}
+              cy={`${nodePositions.firebase.y}%`}
+              r="3"
+              fill="#D1D5DB"
+              opacity="0.7"
+            />
+            <circle
+              cx={`${nodePositions.webserver.x}%`}
+              cy={`${nodePositions.webserver.y}%`}
+              r="3"
+              fill="#D1D5DB"
+              opacity="0.7"
+            />
+
+            {/* Línea Web Server a AI */}
+            <line
+              x1={`${nodePositions.webserver.x}%`}
+              y1={`${nodePositions.webserver.y}%`}
+              x2={`${nodePositions.ai.x}%`}
+              y2={`${nodePositions.ai.y}%`}
+              stroke="#D1D5DB"
+              strokeWidth="1"
+              strokeDasharray="4 4"
+              opacity="0.6"
+            />
+            <circle
+              cx={`${nodePositions.ai.x}%`}
+              cy={`${nodePositions.ai.y}%`}
+              r="3"
+              fill="#D1D5DB"
+              opacity="0.7"
+            />
+          </svg>
           {/* Firebase - Draggable */}
-          <div 
+          <div
             className="absolute cursor-move transition-opacity hover:opacity-90"
-            style={{ 
-              left: `${nodePositions.firebase.x}%`, 
+            style={{
+              left: `${nodePositions.firebase.x}%`,
               top: `${nodePositions.firebase.y}%`,
               transform: 'translate(-50%, -50%)'
             }}
@@ -390,7 +435,7 @@ export const Home = () => {
           >
             <div className="flex w-44 flex-col items-center justify-center rounded-2xl border-2 border-purple-500/50 bg-gradient-to-br from-purple-600/20 to-orange-600/20 p-5 shadow-lg">
               <svg className="h-10 w-10 text-orange-400" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M3.89 15.672L6.255.461A.542.542 0 017.27.288l2.543 4.771zm16.794 3.692l-2.25-14a.54.54 0 00-.919-.295L3.316 19.365l7.856 4.427a1.621 1.621 0 001.588 0zM14.3 7.147l-1.593-3.025a.54.54 0 00-.96.011L3.53 18.28z"/>
+                <path d="M3.89 15.672L6.255.461A.542.542 0 017.27.288l2.543 4.771zm16.794 3.692l-2.25-14a.54.54 0 00-.919-.295L3.316 19.365l7.856 4.427a1.621 1.621 0 001.588 0zM14.3 7.147l-1.593-3.025a.54.54 0 00-.96.011L3.53 18.28z" />
               </svg>
               <p className="mt-2 text-sm font-semibold text-white">Firebase</p>
               <p className="text-xs text-white/60">Métricas: 240</p>
@@ -401,10 +446,10 @@ export const Home = () => {
           </div>
 
           {/* Web Server 01 - Draggable */}
-          <div 
+          <div
             className="absolute cursor-move transition-opacity hover:opacity-90"
-            style={{ 
-              left: `${nodePositions.webserver.x}%`, 
+            style={{
+              left: `${nodePositions.webserver.x}%`,
               top: `${nodePositions.webserver.y}%`,
               transform: 'translate(-50%, -50%)'
             }}
@@ -431,10 +476,10 @@ export const Home = () => {
           </div>
 
           {/* Análisis de AI - Draggable */}
-          <div 
+          <div
             className="absolute cursor-move transition-opacity hover:opacity-90"
-            style={{ 
-              left: `${nodePositions.ai.x}%`, 
+            style={{
+              left: `${nodePositions.ai.x}%`,
               top: `${nodePositions.ai.y}%`,
               transform: 'translate(-50%, -50%)'
             }}
@@ -459,39 +504,12 @@ export const Home = () => {
             </div>
           </div>
 
-          {/* Líneas de conexión dinámicas */}
-          <svg className="pointer-events-none absolute inset-0 h-full w-full">
-            {/* Línea Firebase a Web Server */}
-            <line 
-              x1={`${nodePositions.firebase.x}%`} 
-              y1={`${nodePositions.firebase.y}%`} 
-              x2={`${nodePositions.webserver.x}%`} 
-              y2={`${nodePositions.webserver.y}%`} 
-              stroke="#59B2FF" 
-              strokeWidth="2" 
-              opacity="0.5"
-            />
-            <circle cx={`${nodePositions.firebase.x}%`} cy={`${nodePositions.firebase.y}%`} r="4" fill="#59B2FF"/>
-            <circle cx={`${nodePositions.webserver.x}%`} cy={`${nodePositions.webserver.y}%`} r="4" fill="#59B2FF"/>
-            
-            {/* Línea Web Server a AI */}
-            <line 
-              x1={`${nodePositions.webserver.x}%`} 
-              y1={`${nodePositions.webserver.y}%`} 
-              x2={`${nodePositions.ai.x}%`} 
-              y2={`${nodePositions.ai.y}%`} 
-              stroke="#59B2FF" 
-              strokeWidth="2" 
-              opacity="0.5"
-            />
-            <circle cx={`${nodePositions.ai.x}%`} cy={`${nodePositions.ai.y}%`} r="4" fill="#59B2FF"/>
-          </svg>
         </div>
 
         {/* Panel: Detalles del Nodo */}
         <div className="w-full rounded-2xl border border-white/10 p-6 lg:w-80" style={{ backgroundColor: COLORS.panel }}>
           <h3 className="mb-4 text-lg font-semibold text-white">Detalles del nodo</h3>
-          
+
           <div className="space-y-4">
             <div>
               <p className="text-xl font-bold text-white">Web Server 01</p>
