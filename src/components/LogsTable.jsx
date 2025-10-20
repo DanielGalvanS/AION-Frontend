@@ -106,6 +106,75 @@ const ALLOWED_METRICS = [
   "Prueba",
 ];
 
+// Grupos de métricas por nivel
+const CRITICAL_METRICS = [
+  "Batch_file_in_Check2_FTP_failed_connect",
+  "Batch_file_in_Check3_FTP_426",
+  "Batch_file_in_Check4_FTP_451",
+  "Batch_file_in_Check5_FTP_452",
+  "Batch_file_in_Check6_FTP_552",
+  "Batch_file_in_Check7_FTP_TCP_IP",
+  "COMPLETE_file_in_Check2_FTP_failed_connect",
+  "COMPLETE_file_in_Check3_FTP_426",
+  "COMPLETE_file_in_Check4_FTP_451",
+  "COMPLETE_file_in_Check5_FTP_452",
+  "COMPLETE_file_in_Check6_FTP_552",
+  "COMPLETE_file_in_Check7_FTP_TCP_IP",
+  "EOP_file_in_Check2_FTP_failed_connect",
+  "EOP_file_in_Check3_FTP_426",
+  "EOP_file_in_Check4_FTP_451",
+  "EOP_file_in_Check5_FTP_452",
+  "EOP_file_in_Check6_FTP_552",
+  "EOP_file_in_Check7_FTP_TCP_IP",
+  "FILES_NOT_FOUND",
+];
+
+const IMPORTANT_METRICS = [
+  "FTP_Batch_Time",
+  "FTP_CMPLT_Time",
+  "FTP_EOP_Time",
+  "Merge_Batch_Time",
+  "Merge_CMPLT_Time",
+  "Merge_EOP_Time",
+  "PROCESS_Time",
+];
+
+const MEDIUM_METRICS = [
+  "Attepts_Number_Batch",
+  "Attepts_Number_COMPLETE",
+  "Attepts_Number_EOP",
+  "Batch File Size",
+  "Batch_File_Size",
+  "COMPLETE_File_Size",
+  "EOP_File_Size",
+  "FTP_BATCH_File_Size",
+  "FTP_COMPLETE_File_Size",
+  "FTP_EOP_File_Size",
+  "File size batch",
+];
+
+const OPERATIVE_METRICS = [
+  "Finished_moving_Batch_files_to_history",
+  "Finished_moving_COMPLETE_files_to_history",
+  "Finished_moving_EOP_files_to_history",
+  "Merge_Batch_File",
+  "Merge_COMPLETE_File",
+  "Merge_EOP_File",
+  "PROCESS_COMPLETE",
+  "Prueba",
+];
+
+// (sin emojis; estilos por color en badges)
+
+function getMetricGroup(metricName) {
+  if (!metricName) return null;
+  if (CRITICAL_METRICS.includes(metricName)) return "critica";
+  if (IMPORTANT_METRICS.includes(metricName)) return "importante";
+  if (MEDIUM_METRICS.includes(metricName)) return "media";
+  if (OPERATIVE_METRICS.includes(metricName)) return "operativa";
+  return null;
+}
+
 // Valores por defecto para sincronización de URL
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 50;
@@ -121,6 +190,7 @@ export const LogsTable = () => {
   const [statusFilter, setStatusFilter] = useState("all");
   const [anomalyFilter, setAnomalyFilter] = useState("all");
   const [logs, setLogs] = useState([]);
+  const [metricGroupFilter, setMetricGroupFilter] = useState("all");
   const [editingId, setEditingId] = useState(null);
   const [editingValue, setEditingValue] = useState(null);
   const [selectedRange, setSelectedRange] = useState({ start: null, end: null });
@@ -160,6 +230,36 @@ export const LogsTable = () => {
     }
   };
 
+  const getGroupBadgeClasses = (group) => {
+    switch (group) {
+      case "critica":
+        return "bg-red-500/15 text-red-200 border border-red-500/40";
+      case "importante":
+        return "bg-orange-500/15 text-orange-200 border border-orange-500/40";
+      case "media":
+        return "bg-amber-400/15 text-amber-100 border border-amber-400/30";
+      case "operativa":
+        return "bg-green-500/15 text-green-200 border border-green-500/40";
+      default:
+        return "bg-gray-500/15 text-gray-200 border border-gray-500/40";
+    }
+  };
+
+  const getGroupDotClasses = (group) => {
+    switch (group) {
+      case "critica":
+        return "bg-red-400";
+      case "importante":
+        return "bg-orange-400";
+      case "media":
+        return "bg-amber-300";
+      case "operativa":
+        return "bg-green-400";
+      default:
+        return "bg-gray-400";
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil((totalCount || 0) / pageSize));
 
   // Cargar filtros iniciales desde la URL
@@ -170,6 +270,7 @@ export const LogsTable = () => {
     setMetricFilter(qp.metric_name || "all");
     setStatusFilter(qp.status || "all");
     setAnomalyFilter(qp.anomaly || "all");
+    setMetricGroupFilter(qp.metric_group || "all");
     setCurrentPage(qp.page ? Math.max(1, parseInt(qp.page, 10) || 1) : 1);
     const limitParam = parseInt(qp.limit || "", 10);
     const allowedLimits = [25, 50, 100];
@@ -198,6 +299,7 @@ export const LogsTable = () => {
     if (metricFilter && metricFilter !== "all") params.metric_name = metricFilter;
     if (statusFilter && statusFilter !== "all") params.status = statusFilter;
     if (anomalyFilter === "true" || anomalyFilter === "false") params.anomaly = anomalyFilter;
+    if (metricGroupFilter && metricGroupFilter !== "all") params.metric_group = metricGroupFilter;
     const from = formatFromISO(selectedRange?.start);
     const to = formatToISO(selectedRange?.end);
     if (from) params.from = from;
@@ -207,7 +309,7 @@ export const LogsTable = () => {
     if (sortField !== DEFAULT_SORT) params.sort = sortField;
     if (sortOrder !== DEFAULT_ORDER) params.order = sortOrder;
     setSearchParams(params, { replace: true });
-  }, [search, serverName, metricFilter, statusFilter, anomalyFilter, selectedRange?.start, selectedRange?.end, currentPage, pageSize, sortField, sortOrder, setSearchParams]);
+  }, [search, serverName, metricFilter, statusFilter, anomalyFilter, metricGroupFilter, selectedRange?.start, selectedRange?.end, currentPage, pageSize, sortField, sortOrder, setSearchParams]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -259,24 +361,39 @@ export const LogsTable = () => {
           })
           : raw;
 
-        const mapped = dateFiltered.map((item) => ({
-          id: item.id ?? item.uuid ?? item._id ?? "",
-          registro: item.description || item.event_type || "",
-          metric_name: item.metric_name || item.metric || "",
-          fecha: formatApiDateToDisplay(
-            item.timestamp || item.created_date || item.created_at || item.date || item.time
-          ),
-          urgencia: typeof item.anomaly !== "undefined"
-            ? (item.anomaly ? "Alta" : "Baja")
-            : (String(item.status ?? "").toString() || ""),
-          encargado: null,
-        }));
+        const mapped = dateFiltered.map((item) => {
+          const metric = item.metric_name || item.metric || "";
+          const group = getMetricGroup(metric);
+          let nivel = null;
+          if (group === "critica") nivel = "Crítica";
+          else if (group === "importante") nivel = "Importante";
+          else if (group === "media") nivel = "Media";
+          else if (group === "operativa") nivel = "Operativa";
+
+          return {
+            id: item.id ?? item.uuid ?? item._id ?? "",
+            registro: item.description || item.event_type || "",
+            metric_name: metric,
+            fecha: formatApiDateToDisplay(
+              item.timestamp || item.created_date || item.created_at || item.date || item.time
+            ),
+            urgencia: nivel || (typeof item.anomaly !== "undefined"
+              ? (item.anomaly ? "Alta" : "Baja")
+              : (String(item.status ?? "").toString() || "")),
+            _group: group,
+            encargado: null,
+          };
+        });
+
+        const groupFiltered = metricGroupFilter === "all"
+          ? mapped
+          : mapped.filter((m) => m._group === metricGroupFilter);
 
         const headerTotal = Number(response.headers?.["x-total-count"]) || 0;
         const bodyTotal = Number(response.data?.total ?? response.data?.meta?.total ?? 0);
         const computedTotal = headerTotal || bodyTotal || mapped.length;
 
-        setLogs(mapped);
+        setLogs(groupFiltered);
         setTotalCount(computedTotal);
       } catch (err) {
         if (err?.name === "CanceledError") return;
@@ -290,7 +407,7 @@ export const LogsTable = () => {
 
     fetchLogs();
     return () => controller.abort();
-  }, [currentPage, pageSize, search, serverName, metricFilter, statusFilter, anomalyFilter, selectedRange?.start, selectedRange?.end, sortField, sortOrder]);
+  }, [currentPage, pageSize, search, serverName, metricFilter, statusFilter, anomalyFilter, metricGroupFilter, selectedRange?.start, selectedRange?.end, sortField, sortOrder]);
 
   const handleSort = (field) => {
     setCurrentPage(1);
@@ -363,6 +480,18 @@ export const LogsTable = () => {
                     {m}
                   </SelectItem>
                 ))}
+              </SelectContent>
+            </Select>
+            <Select value={metricGroupFilter} onValueChange={(v) => { setMetricGroupFilter(v); setCurrentPage(1); }}>
+              <SelectTrigger className="w-[220px] bg-[#3d3556] border-gray-600 text-white focus:border-purple-500 focus:ring-purple-500">
+                <SelectValue placeholder="Grupo de métrica" />
+              </SelectTrigger>
+              <SelectContent className="bg-[#3d3556] border-gray-600">
+                <SelectItem value="all" className="text-white focus:bg-[#4d4566] focus:text-white">Todos los grupos</SelectItem>
+                <SelectItem value="critica" className="text-white focus:bg-[#4d4566] focus:text-white">Críticas</SelectItem>
+                <SelectItem value="importante" className="text-white focus:bg-[#4d4566] focus:text-white">Importantes</SelectItem>
+                <SelectItem value="media" className="text-white focus:bg-[#4d4566] focus:text-white">Medias</SelectItem>
+                <SelectItem value="operativa" className="text-white focus:bg-[#4d4566] focus:text-white">Operativas</SelectItem>
               </SelectContent>
             </Select>
             <Input
@@ -475,9 +604,16 @@ export const LogsTable = () => {
                 <TableCell className="text-gray-200 py-3">{log.registro}</TableCell>
                 <TableCell className="text-gray-300 py-3">{log.fecha}</TableCell>
                 <TableCell className="py-3">
-                  <Badge className={`${getUrgenciaColor(log.urgencia)} px-4 py-1 rounded-full font-medium`}>
-                    {log.urgencia || "—"}
-                  </Badge>
+                  {log._group ? (
+                    <Badge className={`${getGroupBadgeClasses(log._group)} px-3 py-1 rounded-full font-medium inline-flex items-center gap-2`}>
+                      <span className={`h-2 w-2 rounded-full ${getGroupDotClasses(log._group)}`} />
+                      <span>
+                        {log._group === "critica" ? "Crítica" : log._group === "importante" ? "Importante" : log._group === "media" ? "Media" : "Operativa"}
+                      </span>
+                    </Badge>
+                  ) : (
+                    <Badge className={`${getUrgenciaColor(log.urgencia)} px-3 py-1 rounded-full font-medium`}>{log.urgencia || "—"}</Badge>
+                  )}
                 </TableCell>
                 <TableCell className="text-gray-200 py-3">
                   {editingId === log.id ? (
