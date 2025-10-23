@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
 import {
   ResponsiveContainer,
   LineChart,
@@ -11,6 +11,8 @@ import {
   CartesianGrid,
   Area,
 } from "recharts"
+import { api } from "@/lib/apiClient"
+import { prettyMetricName, METRIC_GROUPS, METRIC_GROUP_LABELS, getMetricsForGroup } from "@/lib/metrics"
 
 const COLORS = {
   page: "#333245",
@@ -20,213 +22,100 @@ const COLORS = {
   accent: "#635BFF",
 }
 
-const DATA = {
-  historico: {
-    CPU: {
-      "24h": [
-        { time: "00:00", valor: 20 },
-        { time: "04:00", valor: 15 },
-        { time: "08:00", valor: 40 },
-        { time: "12:00", valor: 55 },
-        { time: "16:00", valor: 70 },
-        { time: "20:00", valor: 45 },
-        { time: "23:00", valor: 30 },
-      ],
-      "7d": [
-        { time: "Lun", valor: 32 },
-        { time: "Mar", valor: 38 },
-        { time: "Mié", valor: 42 },
-        { time: "Jue", valor: 55 },
-        { time: "Vie", valor: 48 },
-        { time: "Sáb", valor: 35 },
-        { time: "Dom", valor: 30 },
-      ],
-      "30d": [
-        { time: "Sem 1", valor: 35 },
-        { time: "Sem 2", valor: 42 },
-        { time: "Sem 3", valor: 58 },
-        { time: "Sem 4", valor: 45 },
-      ],
-      "3m": [
-        { time: "Jul", valor: 38 },
-        { time: "Ago", valor: 45 },
-        { time: "Sep", valor: 52 },
-        { time: "Oct", valor: 42 },
-      ],
-    },
-    RAM: {
-      "24h": [],
-      "7d": [],
-      "30d": [],
-      "3m": [],
-    },
-    DISCO: {
-      "24h": [],
-      "7d": [],
-      "30d": [],
-      "3m": [],
-    },
-    LATENCIA: {
-      "24h": [],
-      "7d": [],
-      "30d": [],
-      "3m": [],
-    },
-  },
-  prediccion: {
-    CPU: [
-      { time: "14:00", historico: 40 },
-      { time: "15:00", historico: 42 },
-      { time: "16:00", historico: 38, prediccion: 38 },
-      { time: "17:00", prediccion: 50 },
-      { time: "18:00", prediccion: 65 },
-      { time: "19:00", prediccion: 70, anomalia: 70 },
-      { time: "20:00", prediccion: 55, anomalia: 55 },
-    ],
-    RAM: [],
-    DISCO: [],
-    LATENCIA: [],
-  },
-}
 
-// Componente de Predicción
-function PredictionChart({ data }) {
-  return (
-    <div className="h-[380px]">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="#ffffff22" />
-          <XAxis dataKey="time" tick={{ fill: COLORS.ticks, fontSize: 12 }} stroke={COLORS.ticks} />
-          <YAxis tick={{ fill: COLORS.ticks, fontSize: 12 }} stroke={COLORS.ticks} domain={[0, 100]} />
-          <Tooltip
-            contentStyle={{
-              backgroundColor: "#2B2A3D",
-              color: "white",
-              borderRadius: "8px",
-              border: "none",
-            }}
-          />
-
-          <ReferenceArea
-            x1="18:00"
-            x2="20:00"
-            y1={50}
-            y2={100}
-            fill="#FF5D4D"
-            fillOpacity={0.12}
-          />
-
-          <ReferenceLine
-            x="16:00"
-            stroke="#79D3FF"
-            strokeWidth={2}
-            strokeDasharray="6 6"
-            label={{
-              value: "AHORA",
-              position: "top",
-              fill: "#79D3FF",
-              fontSize: 12,
-              fontWeight: "bold"
-            }}
-          />
-
-          <Line
-            type="monotone"
-            dataKey="historico"
-            stroke="#59B2FF"
-            strokeWidth={3}
-            dot={{ r: 4, fill: "#59B2FF", strokeWidth: 0 }}
-            connectNulls={false}
-          />
-
-          <Line
-            type="monotone"
-            dataKey="prediccion"
-            stroke="#FFC455"
-            strokeWidth={3}
-            strokeDasharray="8 4"
-            dot={{ r: 4, fill: "#FFC455", strokeWidth: 0 }}
-            connectNulls={false}
-          />
-
-          <Line
-            type="monotone"
-            dataKey="anomalia"
-            stroke="#FF5D4D"
-            strokeWidth={4}
-            dot={{ r: 5, stroke: "#fff", strokeWidth: 2, fill: "#FF5D4D" }}
-            connectNulls={false}
-          />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
-  )
-}
-
-// Componente de Histórico
-function HistoricalChart({ data }) {
-  return (
-    <div className="h-[380px]">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
-          <defs>
-            <linearGradient id="lineGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#59B2FF" stopOpacity={0.3} />
-              <stop offset="95%" stopColor="#59B2FF" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-
-          <CartesianGrid vertical={false} stroke="#ffffff22" />
-          <XAxis
-            dataKey="time"
-            stroke={COLORS.ticks}
-            tick={{ fill: COLORS.ticks, fontSize: 12 }}
-            tickLine={false}
-            axisLine={false}
-          />
-          <YAxis
-            stroke={COLORS.ticks}
-            tick={{ fill: COLORS.ticks, fontSize: 12 }}
-            tickFormatter={(v) => `${v}%`}
-            tickLine={false}
-            axisLine={false}
-            domain={[0, 100]}
-          />
-          <Tooltip
-            contentStyle={{
-              backgroundColor: "#2B2A3D",
-              color: "white",
-              border: "1px solid #ffffff22",
-              borderRadius: "8px",
-            }}
-            formatter={(value) => [`${value}%`, 'Valor']}
-          />
-
-          <Area
-            type="monotone"
-            dataKey="valor"
-            stroke="none"
-            fill="url(#lineGradient)"
-          />
-
-          <Line
-            type="monotone"
-            dataKey="valor"
-            stroke="#59B2FF"
-            strokeWidth={3}
-            dot={{ r: 4, fill: "#59B2FF" }}
-            activeDot={{ r: 6 }}
-          />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
-  )
-}
 
 export const Home = () => {
-  const [metric, setMetric] = useState("CPU")
-  const [mode, setMode] = useState("historico")
-  const [range, setRange] = useState("24h")
+
+  // Estado para dashboard
+  const [dashboard, setDashboard] = useState(null)
+  const [isLoadingDashboard, setIsLoadingDashboard] = useState(false)
+  const [dashboardError, setDashboardError] = useState(null)
+  const [selectedMeasure, setSelectedMeasure] = useState('count')
+  const [selectedMetrics, setSelectedMetrics] = useState([])
+  const [selectedGroup, setSelectedGroup] = useState('')
+
+  // Rango por defecto (últimos 7 días)
+  const defaultTo = useMemo(() => new Date().toISOString(), [])
+  const defaultFrom = useMemo(() => '2023-01-01', [])
+
+  const [queryParams, setQueryParams] = useState({
+    from: defaultFrom,
+    to: defaultTo,
+    interval: 'day',
+    metrics: undefined,
+  })
+
+  // Sincronizar query param metrics con los chips seleccionados
+  useEffect(() => {
+    setQueryParams(prev => ({ ...prev, metrics: selectedMetrics.length ? selectedMetrics.join(',') : undefined }))
+  }, [selectedMetrics])
+
+  // Fetch dashboard
+  useEffect(() => {
+    let active = true
+    setIsLoadingDashboard(true)
+    setDashboardError(null)
+
+    api.get('/api/dashboard', {
+      params: {
+        from: queryParams.from,
+        to: queryParams.to,
+        interval: queryParams.interval,
+        ...(queryParams.metrics ? { metrics: queryParams.metrics } : {}),
+      }
+    })
+      .then(({ data }) => {
+        if (!active) return
+        setDashboard(data)
+      })
+      .catch((err) => {
+        if (!active) return
+        setDashboardError(err?.message || 'Error al cargar el dashboard')
+      })
+      .finally(() => {
+        if (!active) return
+        setIsLoadingDashboard(false)
+      })
+
+    return () => { active = false }
+  }, [queryParams.from, queryParams.to, queryParams.interval, queryParams.metrics])
+
+  // Preparar datos para LineChart por métrica (usando count)
+  const lineChartData = useMemo(() => {
+    const series = dashboard?.series ?? []
+    if (!series.length) return { data: [], metricKeys: [] }
+
+    const labels = [...new Set(series.map(s => new Date(s.bucket).toISOString().slice(0, 19).replace('T', ' ')))].sort()
+
+    const byMetric = series.reduce((acc, s) => {
+      ; (acc[s.metric_name] ||= []).push(s)
+      return acc
+    }, {})
+
+    const metricToMap = Object.fromEntries(
+      Object.entries(byMetric).map(([metric, items]) => [
+        metric,
+        new Map(items.map(i => [new Date(i.bucket).toISOString().slice(0, 19).replace('T', ' '), i]))
+      ])
+    )
+
+    const rows = labels.map(label => {
+      const row = { bucketLabel: label }
+      for (const metric of Object.keys(byMetric)) {
+        const point = metricToMap[metric].get(label)
+        const val = point ? point[selectedMeasure] : undefined
+        row[metric] = (val ?? (selectedMeasure === 'count' ? 0 : null))
+      }
+      return row
+    })
+
+    return { data: rows, metricKeys: Object.keys(byMetric) }
+  }, [dashboard, selectedMeasure])
+
+  const palette = [
+    '#635BFF', '#22c55e', '#f59e0b', '#ef4444', '#06b6d4',
+    '#a855f7', '#f43f5e', '#84cc16', '#eab308', '#3b82f6'
+  ]
 
   // Estado para posiciones de los nodos
   const [nodePositions, setNodePositions] = useState({
@@ -237,15 +126,6 @@ export const Home = () => {
 
   const [dragging, setDragging] = useState(null)
 
-  const chartData = useMemo(() => {
-    if (mode === "historico") {
-      return DATA.historico[metric]?.[range] || []
-    }
-    if (mode === "prediccion") {
-      return DATA.prediccion[metric] || []
-    }
-    return []
-  }, [mode, range, metric])
 
   // Manejadores de drag
   const handleMouseDown = (nodeId) => (e) => {
@@ -277,88 +157,169 @@ export const Home = () => {
 
   return (
     <div className="min-h-screen w-full p-6 text-white" style={{ backgroundColor: COLORS.page }}>
-      <div className="rounded-2xl p-6" style={{ backgroundColor: COLORS.panel }}>
-        {/* Header */}
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-2xl font-semibold">Métricas de {metric}</h2>
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setMode("prediccion")}
-              className={`rounded-full border border-white/10 px-4 py-2 text-sm font-medium transition-all ${mode === "prediccion" ? "bg-white/20" : "bg-white/10 hover:bg-white/15"
-                }`}
-            >
-              Predicción
-            </button>
-
-            <button
-              onClick={() => setMode("historico")}
-              className={`rounded-full border border-white/10 px-4 py-2 text-sm font-medium transition-all ${mode === "historico" ? "bg-white/20" : "bg-white/10 hover:bg-white/15"
-                }`}
-            >
-              Histórico
-            </button>
-
-            {mode === "historico" && (
-              <div className="flex overflow-hidden rounded-full border border-white/10 bg-white/5">
-                {["24h", "7d", "30d", "3m"].map((r) => (
-                  <button
-                    key={r}
-                    onClick={() => setRange(r)}
-                    className={`px-3 py-1.5 text-xs font-medium transition-all sm:text-sm ${range === r ? "bg-white/15 text-white" : "text-white/70 hover:bg-white/10"
-                      }`}
-                  >
-                    {r}
-                  </button>
-                ))}
-              </div>
-            )}
+      {/* Dashboard - KPIs y Series */}
+      <div className="flex flex-col gap-6">
+        {/* KPIs */}
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="rounded-2xl border border-white/10 p-6" style={{ backgroundColor: COLORS.panel }}>
+            <p className="text-sm text-white/60">Total Logs</p>
+            <p className="mt-1 text-3xl font-bold text-white">{dashboard?.totals?.totalLogs ?? (isLoadingDashboard ? '...' : '-')}</p>
+          </div>
+          <div className="rounded-2xl border border-white/10 p-6" style={{ backgroundColor: COLORS.panel }}>
+            <p className="text-sm text-white/60">Total Anomalías</p>
+            <p className="mt-1 text-3xl font-bold text-white">{dashboard?.totals?.totalAnomalies ?? (isLoadingDashboard ? '...' : '-')}</p>
           </div>
         </div>
 
-        {/* Chart */}
-        <div className="rounded-xl p-4" style={{ backgroundColor: COLORS.chartBg }}>
-          {mode === "prediccion" ? (
-            <PredictionChart data={chartData} />
-          ) : (
-            <HistoricalChart data={chartData} />
-          )}
-        </div>
 
-        {/* Tabs métricas */}
-        <div className="mt-8 flex items-center justify-center gap-10">
-          {["CPU", "RAM", "DISCO", "LATENCIA"].map((m) => (
-            <button
-              key={m}
-              onClick={() => setMetric(m)}
-              className={`relative text-xl font-medium transition-colors ${metric === m ? "text-white" : "text-white/60 hover:text-white"
-                }`}
-            >
-              {m}
-              {metric === m && (
-                <span
-                  className="absolute left-1/2 top-[1.9rem] h-2 w-16 -translate-x-1/2 rounded-full"
-                  style={{ backgroundColor: COLORS.accent }}
-                />
-              )}
-            </button>
-          ))}
-        </div>
-      </div>
 
-      {/* Sección de Nodos */}
-      {/* Card: Salud General - Arriba */}
-      <div className="mt-6">
-        <div className="w-64 rounded-2xl border border-white/10 p-6" style={{ backgroundColor: COLORS.panel }}>
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-500/20">
-              <svg className="h-6 w-6 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
+        {/* Filtros y Series por métrica */}
+        <div className="rounded-2xl border border-white/10 p-6" style={{ backgroundColor: COLORS.panel, minHeight: "320px" }}>
+          <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="flex flex-col">
+              <label className="mb-1 text-xs text-white/70">Intervalo</label>
+              <select
+                className="rounded-md bg-[#2B2A3D] px-3 py-2 text-sm text-white outline-none"
+                value={queryParams.interval}
+                onChange={(e) => setQueryParams(prev => ({ ...prev, interval: e.target.value }))}
+              >
+                <option value="day">day</option>
+                <option value="hour">hour</option>
+              </select>
             </div>
-            <div>
-              <p className="text-sm text-white/60">Salud General</p>
-              <p className="text-3xl font-bold text-white">33%</p>
+            <div className="flex flex-col">
+              <label className="mb-1 text-xs text-white/70">Medida (Y)</label>
+              <select
+                className="rounded-md bg-[#2B2A3D] px-3 py-2 text-sm text-white outline-none"
+                value={selectedMeasure}
+                onChange={(e) => setSelectedMeasure(e.target.value)}
+              >
+                <option value="count">count</option>
+                <option value="avg_value">avg_value</option>
+              </select>
+            </div>
+            <div className="flex flex-col">
+              <label className="mb-1 text-xs text-white/70">Categoría de métrica</label>
+              <select
+                className="rounded-md bg-[#2B2A3D] px-3 py-2 text-sm text-white outline-none"
+                value={selectedGroup}
+                onChange={(e) => setSelectedGroup(e.target.value)}
+              >
+                <option value="">Todas</option>
+                {Object.keys(METRIC_GROUPS).map((k) => (
+                  <option key={k} value={k}>{METRIC_GROUP_LABELS[k]}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          {selectedGroup && (
+            <div className="mb-3 rounded-lg border border-white/10 bg-[#2B2A3D] p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-xs font-semibold text-white/80">Métricas en {METRIC_GROUP_LABELS[selectedGroup]}</p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    className="rounded-md bg-[#4d4566] px-2 py-1 text-xs text-white hover:bg-[#5a5280]"
+                    onClick={() => {
+                      const all = getMetricsForGroup(selectedGroup)
+                      setSelectedMetrics(prev => Array.from(new Set([...prev, ...all])))
+                    }}
+                  >Añadir todas</button>
+                  <button
+                    type="button"
+                    className="rounded-md bg-[#4d4566] px-2 py-1 text-xs text-white hover:bg-[#5a5280]"
+                    onClick={() => {
+                      const toRemove = new Set(getMetricsForGroup(selectedGroup))
+                      setSelectedMetrics(prev => prev.filter(m => !toRemove.has(m)))
+                    }}
+                  >Quitar todas</button>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3">
+                {getMetricsForGroup(selectedGroup).map((m) => {
+                  const checked = selectedMetrics.includes(m)
+                  return (
+                    <label key={m} className="flex cursor-pointer items-center gap-2 text-sm text-white/80">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-[#635BFF]"
+                        checked={checked}
+                        onChange={(e) => {
+                          if (e.target.checked) setSelectedMetrics(prev => prev.includes(m) ? prev : [...prev, m])
+                          else setSelectedMetrics(prev => prev.filter(x => x !== m))
+                        }}
+                      />
+                      <span>{prettyMetricName(m)}</span>
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-sm font-semibold text-white">Series por métrica</p>
+            {dashboardError && <p className="text-sm text-red-400">{dashboardError}</p>}
+          </div>
+          <div style={{ width: '100%', height: 260 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={lineChartData.data}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#4b4a63" />
+                <XAxis dataKey="bucketLabel" stroke={COLORS.ticks} tick={{ fill: COLORS.ticks }} />
+                <YAxis stroke={COLORS.ticks} tick={{ fill: COLORS.ticks }} />
+                <Tooltip contentStyle={{ backgroundColor: COLORS.chartBg, border: '1px solid rgba(255,255,255,0.1)' }} />
+                {lineChartData.metricKeys.map((key, idx) => (
+                  <Line key={key} name={prettyMetricName(key)} type="monotone" dataKey={key} stroke={palette[idx % palette.length]} dot={false} strokeWidth={2} />
+                ))}
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Estados y Top (opcional) */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div className="rounded-2xl border border-white/10 p-6" style={{ backgroundColor: COLORS.panel }}>
+            <p className="mb-3 text-sm font-semibold text-white">Estados</p>
+            <div className="space-y-1 text-sm text-white/80">
+              {dashboard?.totals?.statuses?.length ? (
+                dashboard.totals.statuses.map((s, idx) => (
+                  <div key={`${s.status}-${idx}`} className="flex items-center justify-between">
+                    <span className="text-white/70">{String(s.status)}</span>
+                    <span className="font-semibold">{s.count}</span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-white/50">{isLoadingDashboard ? 'Cargando…' : 'Sin datos'}</p>
+              )}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-white/10 p-6" style={{ backgroundColor: COLORS.panel }}>
+            <p className="mb-3 text-sm font-semibold text-white">Top servidores</p>
+            <div className="space-y-1 text-sm text-white/80">
+              {dashboard?.top?.servers?.length ? (
+                dashboard.top.servers.slice(0, 10).map((s, idx) => (
+                  <div key={`${s.server_name}-${idx}`} className="flex items-center justify-between">
+                    <span className="text-white/70">{s.server_name}</span>
+                    <span className="font-semibold">{s.count}</span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-white/50">{isLoadingDashboard ? 'Cargando…' : 'Sin datos'}</p>
+              )}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-white/10 p-6" style={{ backgroundColor: COLORS.panel }}>
+            <p className="mb-3 text-sm font-semibold text-white">Top clientes</p>
+            <div className="space-y-1 text-sm text-white/80">
+              {dashboard?.top?.clients?.length ? (
+                dashboard.top.clients.slice(0, 10).map((c, idx) => (
+                  <div key={`${c.client_name}-${idx}`} className="flex items-center justify-between">
+                    <span className="text-white/70">{c.client_name}</span>
+                    <span className="font-semibold">{c.count}</span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-white/50">{isLoadingDashboard ? 'Cargando…' : 'Sin datos'}</p>
+              )}
             </div>
           </div>
         </div>

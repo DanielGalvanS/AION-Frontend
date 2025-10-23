@@ -57,123 +57,7 @@ const formatApiDateToDisplay = (dateStr) => {
   return `${day} ${mon}, ${year} - ${hh}:${mm}:${ss}`;
 };
 
-// Lista blanca de métricas disponibles para filtrar
-const ALLOWED_METRICS = [
-  "Attepts_Number_Batch",
-  "Attepts_Number_COMPLETE",
-  "Attepts_Number_EOP",
-  "Batch File Size",
-  "Batch_file_in_Check2_FTP_failed_connect",
-  "Batch_file_in_Check3_FTP_426",
-  "Batch_file_in_Check4_FTP_451",
-  "Batch_file_in_Check5_FTP_452",
-  "Batch_file_in_Check6_FTP_552",
-  "Batch_file_in_Check7_FTP_TCP_IP",
-  "Batch_File_Size",
-  "COMPLETE_file_in_Check2_FTP_failed_connect",
-  "COMPLETE_file_in_Check3_FTP_426",
-  "COMPLETE_file_in_Check4_FTP_451",
-  "COMPLETE_file_in_Check5_FTP_452",
-  "COMPLETE_file_in_Check6_FTP_552",
-  "COMPLETE_file_in_Check7_FTP_TCP_IP",
-  "COMPLETE_File_Size",
-  "EOP_file_in_Check2_FTP_failed_connect",
-  "EOP_file_in_Check3_FTP_426",
-  "EOP_file_in_Check4_FTP_451",
-  "EOP_file_in_Check5_FTP_452",
-  "EOP_file_in_Check6_FTP_552",
-  "EOP_file_in_Check7_FTP_TCP_IP",
-  "EOP_File_Size",
-  "File size batch",
-  "FILES_NOT_FOUND",
-  "Finished_moving_Batch_files_to_history",
-  "Finished_moving_COMPLETE_files_to_history",
-  "Finished_moving_EOP_files_to_history",
-  "FTP_BATCH_File_Size",
-  "FTP_Batch_Time",
-  "FTP_CMPLT_Time",
-  "FTP_COMPLETE_File_Size",
-  "FTP_EOP_File_Size",
-  "FTP_EOP_Time",
-  "Merge_Batch_File",
-  "Merge_Batch_Time",
-  "Merge_CMPLT_Time",
-  "Merge_COMPLETE_File",
-  "Merge_EOP_File",
-  "Merge_EOP_Time",
-  "PROCESS_COMPLETE",
-  "PROCESS_Time",
-  "Prueba",
-];
-
-// Grupos de métricas por nivel
-const CRITICAL_METRICS = [
-  "Batch_file_in_Check2_FTP_failed_connect",
-  "Batch_file_in_Check3_FTP_426",
-  "Batch_file_in_Check4_FTP_451",
-  "Batch_file_in_Check5_FTP_452",
-  "Batch_file_in_Check6_FTP_552",
-  "Batch_file_in_Check7_FTP_TCP_IP",
-  "COMPLETE_file_in_Check2_FTP_failed_connect",
-  "COMPLETE_file_in_Check3_FTP_426",
-  "COMPLETE_file_in_Check4_FTP_451",
-  "COMPLETE_file_in_Check5_FTP_452",
-  "COMPLETE_file_in_Check6_FTP_552",
-  "COMPLETE_file_in_Check7_FTP_TCP_IP",
-  "EOP_file_in_Check2_FTP_failed_connect",
-  "EOP_file_in_Check3_FTP_426",
-  "EOP_file_in_Check4_FTP_451",
-  "EOP_file_in_Check5_FTP_452",
-  "EOP_file_in_Check6_FTP_552",
-  "EOP_file_in_Check7_FTP_TCP_IP",
-  "FILES_NOT_FOUND",
-];
-
-const IMPORTANT_METRICS = [
-  "FTP_Batch_Time",
-  "FTP_CMPLT_Time",
-  "FTP_EOP_Time",
-  "Merge_Batch_Time",
-  "Merge_CMPLT_Time",
-  "Merge_EOP_Time",
-  "PROCESS_Time",
-];
-
-const MEDIUM_METRICS = [
-  "Attepts_Number_Batch",
-  "Attepts_Number_COMPLETE",
-  "Attepts_Number_EOP",
-  "Batch File Size",
-  "Batch_File_Size",
-  "COMPLETE_File_Size",
-  "EOP_File_Size",
-  "FTP_BATCH_File_Size",
-  "FTP_COMPLETE_File_Size",
-  "FTP_EOP_File_Size",
-  "File size batch",
-];
-
-const OPERATIVE_METRICS = [
-  "Finished_moving_Batch_files_to_history",
-  "Finished_moving_COMPLETE_files_to_history",
-  "Finished_moving_EOP_files_to_history",
-  "Merge_Batch_File",
-  "Merge_COMPLETE_File",
-  "Merge_EOP_File",
-  "PROCESS_COMPLETE",
-  "Prueba",
-];
-
-// (sin emojis; estilos por color en badges)
-
-function getMetricGroup(metricName) {
-  if (!metricName) return null;
-  if (CRITICAL_METRICS.includes(metricName)) return "critica";
-  if (IMPORTANT_METRICS.includes(metricName)) return "importante";
-  if (MEDIUM_METRICS.includes(metricName)) return "media";
-  if (OPERATIVE_METRICS.includes(metricName)) return "operativa";
-  return null;
-}
+import { ALLOWED_METRICS, getMetricGroup, prettyMetricName } from "@/lib/metrics";
 
 // Valores por defecto para sincronización de URL
 const DEFAULT_PAGE = 1;
@@ -477,7 +361,7 @@ export const LogsTable = () => {
                 <SelectItem value="all" className="text-white focus:bg-[#4d4566] focus:text-white">Todas las métricas</SelectItem>
                 {ALLOWED_METRICS.map((m) => (
                   <SelectItem key={m} value={m} className="text-white focus:bg-[#4d4566] focus:text-white">
-                    {m}
+                    {prettyMetricName(m)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -600,7 +484,7 @@ export const LogsTable = () => {
                   }
                 }}
               >
-                <TableCell className="font-medium text-white py-3">{log.metric_name || "—"}</TableCell>
+                <TableCell className="font-medium text-white py-3">{prettyMetricName(log.metric_name) || "—"}</TableCell>
                 <TableCell className="text-gray-200 py-3">{log.registro}</TableCell>
                 <TableCell className="text-gray-300 py-3">{log.fecha}</TableCell>
                 <TableCell className="py-3">
