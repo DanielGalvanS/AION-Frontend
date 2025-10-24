@@ -21,7 +21,9 @@ export function EmailProvider({ children }) {
 }
 
 export function useEmail() {
-  const ctx = useContext(EmailContext)
-  if (!ctx) throw new Error("useEmail debe usarse dentro de <EmailProvider>")
-  return ctx
+    const ctx = useContext(EmailContext)
+    if (!ctx) {
+        throw new Error("useEmail debe usarse dentro de <EmailProvider>")
+    }
+    return ctx
 }
