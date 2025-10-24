@@ -4,9 +4,11 @@ import { useAuth } from "@/lib/AuthContext"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card"
+import { useEmail } from "@/lib/email-context"
 
 export default function Login() {
     const { signInWithPassword } = useAuth()
+    const { setStoredEmail } = useEmail()
     const navigate = useNavigate()
     const [email, setEmail] = useState("")
     const [password, setPassword] = useState("")
@@ -19,6 +21,7 @@ export default function Login() {
         setLoading(true)
         try {
             await signInWithPassword(email, password)
+            setStoredEmail(email)
             navigate("/")
         } catch (err) {
             setError(err.message ?? "Error de autenticación")
