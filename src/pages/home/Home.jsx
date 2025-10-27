@@ -118,6 +118,7 @@ export const Home = () => {
   ]
 
   // Estado para posiciones de los nodos
+  const [selectedNode, setSelectedNode] = useState(null)
   const [nodePositions, setNodePositions] = useState({
     firebase: { x: 12, y: 50 },
     webserver: { x: 50, y: 50 },
@@ -141,15 +142,32 @@ export const Home = () => {
     const x = ((e.clientX - rect.left) / rect.width) * 100
     const y = ((e.clientY - rect.top) / rect.height) * 100
 
-    // Limitar a los bordes del contenedor
-    const clampedX = Math.max(5, Math.min(95, x))
-    const clampedY = Math.max(10, Math.min(90, y))
+    // 🔹 Tamaños distintos por tipo de nodo
+    const nodeSizes = {
+      firebase: { width: 180, height: 180 },  // más cuadrado
+      webserver: { width: 230, height: 130 }, // rectangular
+      ai: { width: 230, height: 130 },        // igual que webserver
+    }
+
+    // Detectar tamaño del nodo actual
+    const { width, height } = nodeSizes[dragging] || { width: 200, height: 140 }
+
+    // Convertir tamaño del nodo a % del contenedor
+    const halfNodeWidthPct = (width / rect.width) * 50
+    const halfNodeHeightPct = (height / rect.height) * 50
+
+    // 🔒 Limitar el movimiento dentro de los bordes
+    const clampedX = Math.max(halfNodeWidthPct, Math.min(100 - halfNodeWidthPct, x))
+    const clampedY = Math.max(halfNodeHeightPct, Math.min(100 - halfNodeHeightPct, y))
 
     setNodePositions(prev => ({
       ...prev,
       [dragging]: { x: clampedX, y: clampedY }
     }))
   }
+
+
+
 
   const handleMouseUp = () => {
     setDragging(null)
@@ -326,20 +344,22 @@ export const Home = () => {
       </div>
 
       {/* Diagrama de Nodos y Detalles - Abajo */}
-      <div className="mt-6 flex flex-col gap-6 lg:flex-row">
-
-        {/* Diagrama de Nodos (Más grande) */}
+      <div className="mt-6 flex flex-col gap-6 lg:flex-row transition-all duration-300">
+        {/* Diagrama de Nodos (abarca todo el ancho si no hay panel abierto) */}
         <div
-          className="relative flex flex-1 items-center justify-center rounded-2xl border border-white/10 p-8"
-          style={{ backgroundColor: COLORS.panel, minHeight: "400px" }}
+          className={`relative flex items-center justify-center rounded-2xl border border-white/10 p-8 transition-all duration-300`}
+          style={{
+            backgroundColor: COLORS.panel,
+            minHeight: "400px",
+            flex: selectedNode ? "1" : "1 0 100%",
+          }}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
           onMouseLeave={handleMouseUp}
         >
-
-          {/* Líneas de conexión dinámicas */}
+          {/* Líneas de conexión */}
           <svg className="pointer-events-none absolute inset-0 h-full w-full">
-            {/* Línea Firebase a Web Server */}
+            {/* Firebase -> Web Server */}
             <line
               x1={`${nodePositions.firebase.x}%`}
               y1={`${nodePositions.firebase.y}%`}
@@ -350,22 +370,7 @@ export const Home = () => {
               strokeDasharray="4 4"
               opacity="0.6"
             />
-            <circle
-              cx={`${nodePositions.firebase.x}%`}
-              cy={`${nodePositions.firebase.y}%`}
-              r="3"
-              fill="#D1D5DB"
-              opacity="0.7"
-            />
-            <circle
-              cx={`${nodePositions.webserver.x}%`}
-              cy={`${nodePositions.webserver.y}%`}
-              r="3"
-              fill="#D1D5DB"
-              opacity="0.7"
-            />
-
-            {/* Línea Web Server a AI */}
+            {/* Web Server -> AI */}
             <line
               x1={`${nodePositions.webserver.x}%`}
               y1={`${nodePositions.webserver.y}%`}
@@ -376,23 +381,18 @@ export const Home = () => {
               strokeDasharray="4 4"
               opacity="0.6"
             />
-            <circle
-              cx={`${nodePositions.ai.x}%`}
-              cy={`${nodePositions.ai.y}%`}
-              r="3"
-              fill="#D1D5DB"
-              opacity="0.7"
-            />
           </svg>
-          {/* Firebase - Draggable */}
+
+          {/* 🔹 Firebase */}
           <div
             className="absolute cursor-move transition-opacity hover:opacity-90"
             style={{
               left: `${nodePositions.firebase.x}%`,
               top: `${nodePositions.firebase.y}%`,
-              transform: 'translate(-50%, -50%)'
+              transform: "translate(-50%, -50%)",
             }}
-            onMouseDown={handleMouseDown('firebase')}
+            onMouseDown={handleMouseDown("firebase")}
+            onClick={() => setSelectedNode("firebase")}
           >
             <div className="flex w-44 flex-col items-center justify-center rounded-2xl border-2 border-purple-500/50 bg-gradient-to-br from-purple-600/20 to-orange-600/20 p-5 shadow-lg">
               <svg className="h-10 w-10 text-orange-400" fill="currentColor" viewBox="0 0 24 24">
@@ -406,15 +406,16 @@ export const Home = () => {
             </div>
           </div>
 
-          {/* Web Server 01 - Draggable */}
+          {/* 🔹 Web Server */}
           <div
             className="absolute cursor-move transition-opacity hover:opacity-90"
             style={{
               left: `${nodePositions.webserver.x}%`,
               top: `${nodePositions.webserver.y}%`,
-              transform: 'translate(-50%, -50%)'
+              transform: "translate(-50%, -50%)",
             }}
-            onMouseDown={handleMouseDown('webserver')}
+            onMouseDown={handleMouseDown("webserver")}
+            onClick={() => setSelectedNode("webserver")}
           >
             <div className="flex w-56 flex-col justify-center rounded-xl border border-blue-500/30 bg-[#2B2A3D] p-5 shadow-lg">
               <div className="mb-2 flex items-center gap-2">
@@ -436,15 +437,16 @@ export const Home = () => {
             </div>
           </div>
 
-          {/* Análisis de AI - Draggable */}
+          {/* 🔹 Análisis de AI */}
           <div
             className="absolute cursor-move transition-opacity hover:opacity-90"
             style={{
               left: `${nodePositions.ai.x}%`,
               top: `${nodePositions.ai.y}%`,
-              transform: 'translate(-50%, -50%)'
+              transform: "translate(-50%, -50%)",
             }}
-            onMouseDown={handleMouseDown('ai')}
+            onMouseDown={handleMouseDown("ai")}
+            onClick={() => setSelectedNode("ai")}
           >
             <div className="flex w-56 flex-col justify-center rounded-xl border border-blue-500/30 bg-[#2B2A3D] p-5 shadow-lg">
               <div className="mb-2 flex items-center gap-2">
@@ -464,34 +466,55 @@ export const Home = () => {
               </button>
             </div>
           </div>
-
         </div>
 
-        {/* Panel: Detalles del Nodo */}
-        <div className="w-full rounded-2xl border border-white/10 p-6 lg:w-80" style={{ backgroundColor: COLORS.panel }}>
-          <h3 className="mb-4 text-lg font-semibold text-white">Detalles del nodo</h3>
+        {/* Panel lateral (solo visible si hay nodo seleccionado) */}
+        {selectedNode && (
+          <div
+            className="w-full lg:w-80 rounded-2xl border border-white/10 p-6 relative transition-all duration-300"
+            style={{ backgroundColor: COLORS.panel }}
+          >
+            {/* Botón de cerrar */}
+            <button
+              onClick={() => setSelectedNode(null)}
+              className="absolute top-4 right-4 text-white/60 hover:text-white"
+            >
+              ✕
+            </button>
 
-          <div className="space-y-4">
-            <div>
-              <p className="text-xl font-bold text-white">Web Server 01</p>
-            </div>
+            <h3 className="mb-4 text-lg font-semibold text-white">Detalles del nodo</h3>
+            <div className="space-y-4">
+              <div>
+                <p className="text-xl font-bold text-white">
+                  {selectedNode === "firebase" && "Firebase"}
+                  {selectedNode === "webserver" && "Web Server 01"}
+                  {selectedNode === "ai" && "Análisis de AI"}
+                </p>
+              </div>
 
-            <div>
-              <p className="mb-2 text-sm text-white/60">Estado:</p>
-              <span className="inline-block rounded-full bg-blue-500 px-4 py-1 text-xs font-semibold text-white">
-                Saludable
-              </span>
-            </div>
+              <div>
+                <p className="mb-2 text-sm text-white/60">Estado:</p>
+                <span className="inline-block rounded-full bg-blue-500 px-4 py-1 text-xs font-semibold text-white">
+                  {selectedNode === "firebase" ? "Activo" : "Saludable"}
+                </span>
+              </div>
 
-            <div>
-              <p className="mb-2 text-sm text-white/60">Métricas:</p>
-              <div className="space-y-1 text-sm text-white">
-                <p>CPU: 45%</p>
-                <p>Memoria: 55%</p>
+              <div>
+                <p className="mb-2 text-sm text-white/60">Métricas:</p>
+                <div className="space-y-1 text-sm text-white">
+                  {selectedNode === "ai" ? (
+                    <p>Alertas activas: 1</p>
+                  ) : (
+                    <>
+                      <p>CPU: 45%</p>
+                      <p>Memoria: 55%</p>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   )
