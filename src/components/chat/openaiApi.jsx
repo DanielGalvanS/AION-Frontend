@@ -1,4 +1,4 @@
-const BACKEND_ENDPOINT = import.meta.env.VITE_BACKEND_LOCAL_URL;  // tu endpoint propio
+const BACKEND_ENDPOINT = import.meta.env.VITE_BACKEND_LOCAL_URL;
 
 export async function sendChatMessage(messages) {
   try {
