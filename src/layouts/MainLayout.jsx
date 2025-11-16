@@ -1,7 +1,10 @@
 import Sidebar from "../components/Sidebar"
 import { Outlet } from "react-router-dom"
+import FloatingChat from "@/components/chat/floatingchat"
+import { useAuth } from "@/lib/AuthContext"
 
 export default function MainLayout() {
+  const {session} = useAuth()
   return (
     <div className="flex h-screen overflow-hidden">
       {/* Sidebar - Fijo sin scroll */}
@@ -10,6 +13,7 @@ export default function MainLayout() {
       {/* Contenido principal - Con scroll vertical */}
       <main className="flex-1 overflow-y-auto">
         <Outlet />
+        {session && <FloatingChat/>}
       </main>
     </div>
   )
