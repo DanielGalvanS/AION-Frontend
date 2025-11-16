@@ -5,9 +5,11 @@ import LogsActivity from "./pages/logs-activity/LogsActivity";
 import LogDetail from "./pages/logs-activity/LogDetail";
 import Notifications from "./pages/notifications/Notifications";
 import Team from "./pages/teams/Teams";
+import TeamDetail from "./pages/teams/TeamDetail";
 import Config from "./pages/config/Config";
 import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
+import Unauthorized from "@/pages/Unauthorized";
 import PrivateRoute from "@/components/auth/PrivateRoute";
 import { AuthProvider } from "@/lib/AuthProvider";
 import { EmailProvider } from "./lib/email-context";
@@ -21,16 +23,37 @@ function App() {
             {/* Rutas públicas de auth */}
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/unauthorized" element={<Unauthorized />} />
 
-            {/* Rutas privadas */}
+            {/* Rutas privadas con permisos específicos */}
             <Route element={<PrivateRoute />}>
               <Route element={<MainLayout />}>
-                <Route path="/" element={<Home />} />
-                <Route path="/logs-activity" element={<LogsActivity />} />
-                <Route path="/logs-activity/:id" element={<LogDetail />} />
-                <Route path="/notifications" element={<Notifications />} />
-                <Route path="/team" element={<Team />} />
-                <Route path="/config" element={<Config />} />
+                {/* Dashboard - requiere permiso */}
+                <Route element={<PrivateRoute permission="dashboard:view" />}>
+                  <Route path="/" element={<Home />} />
+                </Route>
+
+                {/* Logs - requiere permiso específico */}
+                <Route element={<PrivateRoute permission="logs:view" />}>
+                  <Route path="/logs-activity" element={<LogsActivity />} />
+                  <Route path="/logs-activity/:id" element={<LogDetail />} />
+                </Route>
+
+                {/* Notificaciones - requiere permiso */}
+                <Route element={<PrivateRoute permission="notifications:view" />}>
+                  <Route path="/notifications" element={<Notifications />} />
+                </Route>
+
+                {/* Equipos - requiere permiso */}
+                <Route element={<PrivateRoute permission="team:view" />}>
+                  <Route path="/team" element={<Team />} />
+                  <Route path="/team/:id" element={<TeamDetail />} />
+                </Route>
+
+                {/* Configuración - requiere permiso */}
+                <Route element={<PrivateRoute permission="config:view" />}>
+                  <Route path="/config" element={<Config />} />
+                </Route>
               </Route>
             </Route>
           </Routes>

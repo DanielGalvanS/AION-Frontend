@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { supabase } from "@/lib/supabaseClient"
 import { AuthContext } from "@/lib/auth-context"
+import { api } from "@/lib/apiClient"
 
 export function AuthProvider({ children }) {
     const [session, setSession] = useState(null)
     const [loading, setLoading] = useState(true)
     const [role, setRole] = useState(null)
+    const [permissions, setPermissions] = useState([])
+    const [permissionsByResource, setPermissionsByResource] = useState({})
 
     useEffect(() => {
         let isMounted = true
@@ -24,6 +27,8 @@ export function AuthProvider({ children }) {
             setSession(newSession)
             if (!newSession) {
                 setRole(null)
+                setPermissions([])
+                setPermissionsByResource({})
             }
         })
 
@@ -33,35 +38,34 @@ export function AuthProvider({ children }) {
         }
     }, [])
 
-    // Carga el rol del usuario desde la tabla "user"
+    // Carga el rol y permisos del usuario desde el backend
     useEffect(() => {
         let isMounted = true
-        const fetchRole = async () => {
+        const fetchUserData = async () => {
             try {
-                const userId = session?.user?.id
-                if (!userId) {
+                if (!session?.user?.id) {
                     setRole(null)
+                    setPermissions([])
+                    setPermissionsByResource({})
                     return
                 }
-                const { data, error } = await supabase
-                    .from("users")
-                    .select("role")
-                    .eq("id", userId)
-                    .single()
-                if (error) {
-                    console.error("Error obteniendo rol del usuario:", error)
-                    setRole(null)
-                    return
-                }
-                if (isMounted) {
-                    setRole(data?.role ?? null)
+
+                // Llamar al endpoint /api/me para obtener usuario completo con permisos
+                const response = await api.get('/api/me')
+
+                if (isMounted && response.data) {
+                    setRole(response.data.user.role)
+                    setPermissions(response.data.permissions || [])
+                    setPermissionsByResource(response.data.permissionsByResource || {})
                 }
             } catch (err) {
-                console.error("Excepción obteniendo rol del usuario:", err)
+                console.error("Error obteniendo datos del usuario:", err)
                 setRole(null)
+                setPermissions([])
+                setPermissionsByResource({})
             }
         }
-        fetchRole()
+        fetchUserData()
         return () => {
             isMounted = false
         }
@@ -86,6 +90,23 @@ export function AuthProvider({ children }) {
         setSession(null)
     }, [])
 
+    // Helper functions para verificar permisos
+    const can = useCallback((permission) => {
+        return permissions.includes(permission)
+    }, [permissions])
+
+    const canDo = useCallback((resource, action) => {
+        return permissions.includes(`${resource}:${action}`)
+    }, [permissions])
+
+    const canAny = useCallback((...perms) => {
+        return perms.some(p => permissions.includes(p))
+    }, [permissions])
+
+    const canAll = useCallback((...perms) => {
+        return perms.every(p => permissions.includes(p))
+    }, [permissions])
+
     const value = useMemo(() => ({
         session,
         user: session?.user ?? null,
@@ -93,10 +114,16 @@ export function AuthProvider({ children }) {
         loading,
         role,
         isAdmin: role === "admin",
+        permissions,
+        permissionsByResource,
+        can,
+        canDo,
+        canAny,
+        canAll,
         signInWithPassword,
         signUpWithPassword,
         signOut,
-    }), [session, loading, role, signInWithPassword, signUpWithPassword, signOut])
+    }), [session, loading, role, permissions, permissionsByResource, can, canDo, canAny, canAll, signInWithPassword, signUpWithPassword, signOut])
 
     return (
         <AuthContext.Provider value={value}>

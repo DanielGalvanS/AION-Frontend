@@ -5,10 +5,11 @@ import { Separator } from "@/components/ui/separator";
 import UsersTab from "@/components/teams/UsersTab";
 import ServersTab from "@/components/teams/ServersTab";
 import MyAssignmentsTab from "@/components/teams/MyAssignmentsTab";
+import TeamsTab from "@/components/teams/TeamsTab";
 
 export default function Teams() {
   const { isAdmin, loading } = useAuth();
-  const [activeTab, setActiveTab] = useState("usuarios");
+  const [activeTab, setActiveTab] = useState("equipos");
 
   if (loading) {
     return (
@@ -26,6 +27,13 @@ export default function Teams() {
       </div>
 
       <div className="mt-4 flex gap-2">
+        <Button
+          variant={activeTab === "equipos" ? "default" : "outline"}
+          className={activeTab === "equipos" ? "bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90" : "border-gray-500 text-gray-100 bg-[var(--panel)] hover:bg-[var(--panel-hover)] focus-visible:ring-[var(--primary)]"}
+          onClick={() => setActiveTab("equipos")}
+        >
+          Equipos
+        </Button>
         {isAdmin && (
           <Button
             variant={activeTab === "usuarios" ? "default" : "outline"}
@@ -55,6 +63,7 @@ export default function Teams() {
 
       <Separator className="my-4 bg-[var(--sidebar-border)]" />
 
+      {activeTab === "equipos" && <TeamsTab />}
       {isAdmin && activeTab === "usuarios" && <UsersTab />}
       {isAdmin && activeTab === "servidores" && <ServersTab />}
       {activeTab === "mis-asignaciones" && <MyAssignmentsTab />}
