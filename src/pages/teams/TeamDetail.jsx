@@ -142,7 +142,7 @@ export default function TeamDetail() {
   return (
     <div className="p-8 space-y-6 bg-[var(--sidebar)] min-h-screen text-white">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between p-6 rounded-lg bg-gradient-to-r from-blue-600/10 via-purple-600/10 to-blue-600/10 border border-gray-600/50">
         <div className="flex items-center gap-4">
           <Button
             variant="ghost"
@@ -273,14 +273,14 @@ export default function TeamDetail() {
       </div>
 
       {/* Miembros del equipo */}
-      <div className="rounded-lg border border-gray-600 overflow-hidden bg-[var(--panel)]">
-        <div className="p-4 bg-[var(--panel-header)] flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-            <Users className="w-5 h-5" />
-            Miembros del equipo ({team.members?.length || 0})
-          </h2>
-        </div>
-        <Table>
+      <div className="space-y-4">
+        <h2 className="text-2xl font-semibold text-white flex items-center gap-2">
+          <Users className="w-5 h-5" />
+          Miembros del equipo ({team.members?.length || 0})
+        </h2>
+
+        <div className="rounded-lg border border-gray-600 overflow-hidden bg-[var(--panel)]">
+          <Table>
           <TableHeader className="bg-[var(--panel-header)]">
             <TableRow className="border-b border-gray-600 hover:bg-transparent">
               <TableHead className="text-gray-300 font-semibold">Miembro</TableHead>
@@ -331,7 +331,7 @@ export default function TeamDetail() {
                   <TableCell className="text-gray-100">
                     <Can permission="team:members" fallback={
                       <Badge className={member.teamRole === 'leader' ? "bg-purple-500" : "bg-blue-500"}>
-                        {member.teamRole === 'leader' ? '👑 Líder' : 'Miembro'}
+                        {member.teamRole === 'leader' ? 'Líder' : 'Miembro'}
                       </Badge>
                     }>
                       <Select
@@ -346,7 +346,7 @@ export default function TeamDetail() {
                             Miembro
                           </SelectItem>
                           <SelectItem value="leader" className="text-white focus:bg-[var(--panel-hover)]">
-                            👑 Líder
+                            Líder
                           </SelectItem>
                         </SelectContent>
                       </Select>
@@ -385,6 +385,7 @@ export default function TeamDetail() {
             )}
           </TableBody>
         </Table>
+        </div>
       </div>
     </div>
   );
