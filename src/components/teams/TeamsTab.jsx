@@ -8,7 +8,17 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter, SheetTrigger
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Can } from "@/components/auth/Can";
-import { Users } from "lucide-react";
+import { Users, Loader2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function TeamsTab() {
   const [teams, setTeams] = useState([]);
@@ -23,6 +33,10 @@ export default function TeamsTab() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const navigate = useNavigate();
+
+  // Estados para el modal de confirmación
+  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+  const [teamToDelete, setTeamToDelete] = useState(null);
 
   const fetchTeams = async () => {
     try {
@@ -89,14 +103,19 @@ export default function TeamsTab() {
     }
   };
 
-  const handleDelete = async (teamId) => {
-    if (!window.confirm("¿Estás seguro de que quieres eliminar este equipo?")) {
-      return;
-    }
+  const openDeleteDialog = (teamId) => {
+    setTeamToDelete(teamId);
+    setConfirmDialogOpen(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!teamToDelete) return;
 
     try {
-      await api.delete(`/api/teams/${teamId}`);
+      await api.delete(`/api/teams/${teamToDelete}`);
       fetchTeams();
+      setConfirmDialogOpen(false);
+      setTeamToDelete(null);
     } catch (err) {
       console.error("Error al eliminar equipo:", err);
     }
@@ -164,7 +183,7 @@ export default function TeamsTab() {
                     <Button
                       variant="destructive"
                       onClick={() => {
-                        handleDelete(activeTeam.id);
+                        openDeleteDialog(activeTeam.id);
                         setOpenSheet(false);
                       }}
                     >
@@ -183,7 +202,10 @@ export default function TeamsTab() {
 
       {loading ? (
         <div className="text-center text-gray-400 py-8">
-          Cargando equipos...
+          <div className="flex flex-col items-center gap-3">
+            <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+            <span>Cargando equipos...</span>
+          </div>
         </div>
       ) : filteredTeams.length === 0 ? (
         <div className="text-center text-gray-400 py-8">
@@ -243,6 +265,30 @@ export default function TeamsTab() {
           ))}
         </div>
       )}
+
+      {/* Modal de confirmación para eliminar equipo */}
+      <AlertDialog open={confirmDialogOpen} onOpenChange={setConfirmDialogOpen}>
+        <AlertDialogContent className="bg-[var(--panel)] border-gray-600 text-white">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-white">¿Eliminar equipo?</AlertDialogTitle>
+            <AlertDialogDescription className="text-gray-300">
+              Esta acción eliminará el equipo permanentemente.
+              Esta acción no se puede deshacer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="bg-transparent border border-gray-600 text-gray-300 hover:text-white hover:bg-gray-700/50">
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

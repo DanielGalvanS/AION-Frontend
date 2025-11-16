@@ -11,6 +11,16 @@ import { Badge } from "@/components/ui/badge";
 import { Can } from "@/components/auth/Can";
 import { ArrowLeft, UserPlus, Users, UserCheck, UserX, Calendar, Shield, Tag } from "lucide-react";
 import { ALLOWED_METRICS, prettyMetricName, getMetricGroup } from "@/lib/metrics";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function TeamDetail() {
   const { id } = useParams();
@@ -26,6 +36,10 @@ export default function TeamDetail() {
   const [editingMetricsUser, setEditingMetricsUser] = useState(null);
   const [selectedMetrics, setSelectedMetrics] = useState([]);
   const [openMetricsSheet, setOpenMetricsSheet] = useState(false);
+
+  // Estados para el modal de confirmacion
+  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+  const [memberToRemove, setMemberToRemove] = useState(null);
 
   const fetchTeamDetails = async () => {
     try {
@@ -81,14 +95,19 @@ export default function TeamDetail() {
     }
   };
 
-  const handleRemoveMember = async (userId) => {
-    if (!window.confirm("¿Estás seguro de que quieres quitar este miembro del equipo?")) {
-      return;
-    }
+  const openRemoveMemberDialog = (userId) => {
+    setMemberToRemove(userId);
+    setConfirmDialogOpen(true);
+  };
+
+  const confirmRemoveMember = async () => {
+    if (!memberToRemove) return;
 
     try {
-      await api.delete(`/api/teams/${id}/members/${userId}`);
+      await api.delete(`/api/teams/${id}/members/${memberToRemove}`);
       fetchTeamDetails();
+      setConfirmDialogOpen(false);
+      setMemberToRemove(null);
     } catch (err) {
       console.error("Error al quitar miembro:", err);
     }
@@ -505,7 +524,7 @@ export default function TeamDetail() {
                       <Button
                         variant="destructive"
                         size="sm"
-                        onClick={() => handleRemoveMember(member.userId)}
+                        onClick={() => openRemoveMemberDialog(member.userId)}
                       >
                         Quitar
                       </Button>
@@ -518,6 +537,30 @@ export default function TeamDetail() {
         </Table>
         </div>
       </div>
+
+      {/* Modal de confirmación para quitar miembro */}
+      <AlertDialog open={confirmDialogOpen} onOpenChange={setConfirmDialogOpen}>
+        <AlertDialogContent className="bg-[var(--panel)] border-gray-600 text-white">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-white">¿Quitar miembro del equipo?</AlertDialogTitle>
+            <AlertDialogDescription className="text-gray-300">
+              Esta acción quitará al miembro del equipo.
+              Podrás agregarlo nuevamente más tarde si es necesario.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="bg-transparent border border-gray-600 text-gray-300 hover:text-white hover:bg-gray-700/50">
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmRemoveMember}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              Quitar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

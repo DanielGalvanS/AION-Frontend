@@ -7,6 +7,17 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter, SheetTrigger } from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Loader2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function UsersTab() {
   const [users, setUsers] = useState([]);
@@ -25,9 +36,18 @@ export default function UsersTab() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const fetchUsers = async () => {
+  // Estados para el modal de confirmación
+  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+  const [userToToggle, setUserToToggle] = useState(null);
+
+  // Estado para el loading del botón específico
+  const [processingUserId, setProcessingUserId] = useState(null);
+
+  const fetchUsers = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) {
+        setLoading(true);
+      }
       const params = {
         search: query || undefined,
         role: roleFilter !== "all" ? roleFilter : undefined,
@@ -40,7 +60,9 @@ export default function UsersTab() {
       console.error("Error al cargar usuarios:", err);
       setError("Error al cargar usuarios");
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   };
 
@@ -96,16 +118,40 @@ export default function UsersTab() {
     }
   };
 
+  const openConfirmDialog = (userId, currentActive) => {
+    // Si está activando, no pedir confirmación
+    if (!currentActive) {
+      handleToggleActive(userId, currentActive);
+      return;
+    }
+
+    // Si está desactivando, mostrar modal de confirmación
+    setUserToToggle({ userId, currentActive });
+    setConfirmDialogOpen(true);
+  };
+
   const handleToggleActive = async (userId, currentActive) => {
+    setProcessingUserId(userId);
     try {
       if (currentActive) {
         await api.delete(`/api/admin/users/${userId}`);
       } else {
         await api.post(`/api/admin/users/${userId}/activate`);
       }
-      fetchUsers();
+      await fetchUsers(true); // Refresh silencioso sin mostrar loading en toda la tabla
     } catch (err) {
       console.error("Error al cambiar estado:", err);
+      setError(err.response?.data?.message || "Error al cambiar estado del usuario");
+    } finally {
+      setProcessingUserId(null);
+    }
+  };
+
+  const confirmToggleActive = async () => {
+    if (userToToggle) {
+      await handleToggleActive(userToToggle.userId, userToToggle.currentActive);
+      setConfirmDialogOpen(false);
+      setUserToToggle(null);
     }
   };
 
@@ -164,7 +210,7 @@ export default function UsersTab() {
             </SheetHeader>
             <div className="p-4 pt-0 space-y-3">
               <div>
-                <Label htmlFor="email" className="text-gray-300">Email</Label>
+                <Label htmlFor="email" className="text-gray-300 p-1">Email</Label>
                 <Input
                   id="email"
                   type="email"
@@ -178,7 +224,7 @@ export default function UsersTab() {
 
               {!activeUser && (
                 <div>
-                  <Label htmlFor="password" className="text-gray-300">Contraseña</Label>
+                  <Label htmlFor="password" className="text-gray-300 p-1">Contraseña</Label>
                   <Input
                     id="password"
                     type="password"
@@ -191,7 +237,7 @@ export default function UsersTab() {
               )}
 
               <div>
-                <Label htmlFor="displayName" className="text-gray-300">Nombre para mostrar</Label>
+                <Label htmlFor="displayName" className="text-gray-300 p-1">Nombre para mostrar</Label>
                 <Input
                   id="displayName"
                   placeholder="Nombre completo"
@@ -202,7 +248,7 @@ export default function UsersTab() {
               </div>
 
               <div>
-                <Label htmlFor="role" className="text-gray-300">Rol</Label>
+                <Label htmlFor="role" className="text-gray-300 p-1">Rol</Label>
                 <Select
                   value={formData.role}
                   onValueChange={(value) => setFormData({ ...formData, role: value })}
@@ -227,13 +273,22 @@ export default function UsersTab() {
               <div className="flex gap-2">
                 {activeUser && (
                   <Button
-                    variant="destructive"
+                    variant={activeUser.active ? "destructive" : "default"}
+                    className={`w-36 ${!activeUser.active ? "bg-green-600 hover:bg-green-700" : ""}`}
                     onClick={() => {
-                      handleToggleActive(activeUser.id, activeUser.active);
+                      openConfirmDialog(activeUser.id, activeUser.active);
                       setOpenSheet(false);
                     }}
+                    disabled={processingUserId === activeUser.id}
                   >
-                    {activeUser.active ? "Desactivar" : "Activar"}
+                    {processingUserId === activeUser.id ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Procesando...
+                      </>
+                    ) : (
+                      activeUser.active ? "Desactivar" : "Activar"
+                    )}
                   </Button>
                 )}
                 <Button onClick={handleSave} disabled={saving}>
@@ -262,7 +317,10 @@ export default function UsersTab() {
             {loading ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-center text-gray-400 py-8">
-                  Cargando usuarios...
+                  <div className="flex flex-col items-center gap-3">
+                    <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+                    <span>Cargando usuarios...</span>
+                  </div>
                 </TableCell>
               </TableRow>
             ) : users.length === 0 ? (
@@ -280,14 +338,20 @@ export default function UsersTab() {
                   <TableCell className="text-gray-100">{u.email}</TableCell>
                   <TableCell className="text-gray-100">{getRoleBadge(u.role)}</TableCell>
                   <TableCell className="text-gray-100">
-                    <Badge className={u.active ? "bg-green-500" : "bg-gray-500"}>
-                      {u.active ? "Activo" : "Inactivo"}
+                    <Badge className={u.active ? "bg-green-500" : "bg-red-500/80"}>
+                      {u.active ? "✓ Activo" : "✗ Inactivo"}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-gray-100">{u.teams?.length || 0}</TableCell>
                   <TableCell className="text-gray-100">
                     {u.lastActivityAt
-                      ? new Date(u.lastActivityAt).toLocaleDateString()
+                      ? new Date(u.lastActivityAt).toLocaleString('es-MX', {
+                          year: 'numeric',
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })
                       : "Nunca"}
                   </TableCell>
                   <TableCell>
@@ -301,11 +365,20 @@ export default function UsersTab() {
                         Editar
                       </Button>
                       <Button
-                        variant="destructive"
+                        variant={u.active ? "destructive" : "default"}
                         size="sm"
-                        onClick={() => handleToggleActive(u.id, u.active)}
+                        className={`w-32 ${!u.active ? "bg-green-600 hover:bg-green-700" : ""}`}
+                        onClick={() => openConfirmDialog(u.id, u.active)}
+                        disabled={processingUserId === u.id}
                       >
-                        {u.active ? "Desactivar" : "Activar"}
+                        {processingUserId === u.id ? (
+                          <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            Procesando...
+                          </>
+                        ) : (
+                          u.active ? "Desactivar" : "Activar"
+                        )}
                       </Button>
                     </div>
                   </TableCell>
@@ -315,6 +388,30 @@ export default function UsersTab() {
           </TableBody>
         </Table>
       </div>
+
+      {/* Modal de confirmación para desactivar usuario */}
+      <AlertDialog open={confirmDialogOpen} onOpenChange={setConfirmDialogOpen}>
+        <AlertDialogContent className="bg-[var(--panel)] border-gray-600 text-white">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-white">¿Desactivar usuario?</AlertDialogTitle>
+            <AlertDialogDescription className="text-gray-300">
+              Esta acción desactivará al usuario y no podrá acceder a la plataforma.
+              Podrás reactivarlo más tarde si es necesario.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="bg-transparent border border-gray-600 text-gray-300 hover:text-white hover:bg-gray-700/50">
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmToggleActive}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              Desactivar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

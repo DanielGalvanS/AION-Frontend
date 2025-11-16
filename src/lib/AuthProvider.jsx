@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { useNavigate } from "react-router-dom"
 import { supabase } from "@/lib/supabaseClient"
 import { AuthContext } from "@/lib/auth-context"
 import { api } from "@/lib/apiClient"
 
 export function AuthProvider({ children }) {
+    const navigate = useNavigate()
     const [session, setSession] = useState(null)
     const [loading, setLoading] = useState(true)
-    const [role, setRole] = useState(null)
+    const [appUser, setAppUser] = useState(null) // Usuario completo del backend
     const [permissions, setPermissions] = useState([])
     const [permissionsByResource, setPermissionsByResource] = useState({})
 
@@ -26,7 +28,7 @@ export function AuthProvider({ children }) {
         const { data: sub } = supabase.auth.onAuthStateChange(async (_event, newSession) => {
             setSession(newSession)
             if (!newSession) {
-                setRole(null)
+                setAppUser(null)
                 setPermissions([])
                 setPermissionsByResource({})
             }
@@ -38,31 +40,66 @@ export function AuthProvider({ children }) {
         }
     }, [])
 
-    // Carga el rol y permisos del usuario desde el backend
+    // Carga el usuario completo y permisos desde el backend
     useEffect(() => {
         let isMounted = true
+        let accountDisabled = false
+
         const fetchUserData = async () => {
             try {
                 if (!session?.user?.id) {
-                    setRole(null)
+                    setAppUser(null)
                     setPermissions([])
                     setPermissionsByResource({})
+                    setLoading(false)
                     return
                 }
+
+                // Activar loading mientras obtenemos datos del backend
+                setLoading(true)
 
                 // Llamar al endpoint /api/me para obtener usuario completo con permisos
                 const response = await api.get('/api/me')
 
                 if (isMounted && response.data) {
-                    setRole(response.data.user.role)
+                    setAppUser(response.data.user) // Guarda el objeto user completo
                     setPermissions(response.data.permissions || [])
                     setPermissionsByResource(response.data.permissionsByResource || {})
                 }
             } catch (err) {
                 console.error("Error obteniendo datos del usuario:", err)
-                setRole(null)
+
+                // Sesión expirada o no autenticado
+                if (err.response?.status === 401) {
+                    await supabase.auth.signOut()
+                    setSession(null)
+                    setAppUser(null)
+                    setPermissions([])
+                    setPermissionsByResource({})
+                    navigate('/login', { replace: true })
+                    return
+                }
+
+                // Usuario desactivado - mantener sesión pero redirigir
+                if (err.response?.data?.error === 'ACCOUNT_DISABLED') {
+                    accountDisabled = true
+                    setAppUser(null)
+                    setPermissions([])
+                    setPermissionsByResource({})
+                    // Mantener loading=true para evitar que PrivateRoute redirija a /unauthorized
+                    navigate('/account-disabled', { replace: true })
+                    return
+                }
+
+                // Otros errores
+                setAppUser(null)
                 setPermissions([])
                 setPermissionsByResource({})
+            } finally {
+                // Solo poner loading=false si NO es una cuenta desactivada
+                if (isMounted && !accountDisabled) {
+                    setLoading(false)
+                }
             }
         }
         fetchUserData()
@@ -109,11 +146,12 @@ export function AuthProvider({ children }) {
 
     const value = useMemo(() => ({
         session,
-        user: session?.user ?? null,
+        user: session?.user ?? null, // Usuario de Supabase Auth
+        appUser, // Usuario completo del backend con displayName, avatarUrl, active, etc.
         accessToken: session?.access_token ?? null,
         loading,
-        role,
-        isAdmin: role === "admin",
+        role: appUser?.role ?? null, // Mantener compatibilidad hacia atrás
+        isAdmin: appUser?.role === "admin",
         permissions,
         permissionsByResource,
         can,
@@ -123,7 +161,7 @@ export function AuthProvider({ children }) {
         signInWithPassword,
         signUpWithPassword,
         signOut,
-    }), [session, loading, role, permissions, permissionsByResource, can, canDo, canAny, canAll, signInWithPassword, signUpWithPassword, signOut])
+    }), [session, loading, appUser, permissions, permissionsByResource, can, canDo, canAny, canAll, signInWithPassword, signUpWithPassword, signOut])
 
     return (
         <AuthContext.Provider value={value}>
