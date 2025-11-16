@@ -17,7 +17,6 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <EmailProvider>
-
           <Routes>
             {/* Rutas públicas de auth */}
             <Route path="/login" element={<Login />} />

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { sendChatMessage } from "../chat/openaiApi";
+import { sendChatMessage } from "./openaiApi";
 import "./chat.css";
 
 const FloatingChat = () => {

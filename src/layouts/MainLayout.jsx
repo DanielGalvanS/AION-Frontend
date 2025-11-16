@@ -1,6 +1,6 @@
 import Sidebar from "../components/Sidebar"
 import { Outlet } from "react-router-dom"
-import FloatingChat from "@/components/chat/chatService"
+import FloatingChat from "@/components/chat/floatingchat"
 import { useAuth } from "@/lib/AuthContext"
 
 export default function MainLayout() {
