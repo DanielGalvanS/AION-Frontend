@@ -135,12 +135,46 @@ export const METRIC_GROUPS = {
     OPERATIVE: { key: 'OPERATIVE', label: 'Operativas', metrics: OPERATIVE_METRICS },
 }
 
-export const METRIC_GROUP_LABELS = Object.fromEntries(
-    Object.values(METRIC_GROUPS).map(g => [g.key, g.label])
-)
+export const METRIC_GROUP_LABELS = {
+    critica: "Crítica",
+    importante: "Importante",
+    media: "Media",
+    operativa: "Operativa",
+  };
+  
 
 export function getMetricsForGroup(groupKey) {
     return METRIC_GROUPS[groupKey]?.metrics ?? []
 }
 
-
+// Estilos visuales para Badges según el grupo
+export const getGroupBadgeClasses = (group) => {
+    switch (group) {
+      case "critica":
+        return "bg-red-500/15 text-red-200 border border-red-500/40";
+      case "importante":
+        return "bg-orange-500/15 text-orange-200 border border-orange-500/40";
+      case "media":
+        return "bg-amber-400/15 text-amber-100 border border-amber-400/30";
+      case "operativa":
+        return "bg-green-500/15 text-green-200 border border-green-500/40";
+      default:
+        return "bg-gray-500/15 text-gray-200 border border-gray-500/40";
+    }
+  };
+  
+  export const getGroupDotClasses = (group) => {
+    switch (group) {
+      case "critica":
+        return "bg-red-400";
+      case "importante":
+        return "bg-orange-400";
+      case "media":
+        return "bg-amber-300";
+      case "operativa":
+        return "bg-green-400";
+      default:
+        return "bg-gray-400";
+    }
+  };
+  
