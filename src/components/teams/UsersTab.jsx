@@ -7,6 +7,17 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter, SheetTrigger } from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Loader2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function UsersTab() {
   const [users, setUsers] = useState([]);
@@ -24,6 +35,13 @@ export default function UsersTab() {
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  // Estados para el modal de confirmación
+  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+  const [userToToggle, setUserToToggle] = useState(null);
+
+  // Estado para el loading del botón específico
+  const [processingUserId, setProcessingUserId] = useState(null);
 
   const fetchUsers = async () => {
     try {
@@ -96,16 +114,40 @@ export default function UsersTab() {
     }
   };
 
+  const openConfirmDialog = (userId, currentActive) => {
+    // Si está activando, no pedir confirmación
+    if (!currentActive) {
+      handleToggleActive(userId, currentActive);
+      return;
+    }
+
+    // Si está desactivando, mostrar modal de confirmación
+    setUserToToggle({ userId, currentActive });
+    setConfirmDialogOpen(true);
+  };
+
   const handleToggleActive = async (userId, currentActive) => {
+    setProcessingUserId(userId);
     try {
       if (currentActive) {
         await api.delete(`/api/admin/users/${userId}`);
       } else {
         await api.post(`/api/admin/users/${userId}/activate`);
       }
-      fetchUsers();
+      await fetchUsers();
     } catch (err) {
       console.error("Error al cambiar estado:", err);
+      setError(err.response?.data?.message || "Error al cambiar estado del usuario");
+    } finally {
+      setProcessingUserId(null);
+    }
+  };
+
+  const confirmToggleActive = async () => {
+    if (userToToggle) {
+      await handleToggleActive(userToToggle.userId, userToToggle.currentActive);
+      setConfirmDialogOpen(false);
+      setUserToToggle(null);
     }
   };
 
@@ -227,13 +269,22 @@ export default function UsersTab() {
               <div className="flex gap-2">
                 {activeUser && (
                   <Button
-                    variant="destructive"
+                    variant={activeUser.active ? "destructive" : "default"}
+                    className={!activeUser.active ? "bg-green-600 hover:bg-green-700" : ""}
                     onClick={() => {
-                      handleToggleActive(activeUser.id, activeUser.active);
+                      openConfirmDialog(activeUser.id, activeUser.active);
                       setOpenSheet(false);
                     }}
+                    disabled={processingUserId === activeUser.id}
                   >
-                    {activeUser.active ? "Desactivar" : "Activar"}
+                    {processingUserId === activeUser.id ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Procesando...
+                      </>
+                    ) : (
+                      activeUser.active ? "Desactivar" : "Activar"
+                    )}
                   </Button>
                 )}
                 <Button onClick={handleSave} disabled={saving}>
@@ -280,8 +331,8 @@ export default function UsersTab() {
                   <TableCell className="text-gray-100">{u.email}</TableCell>
                   <TableCell className="text-gray-100">{getRoleBadge(u.role)}</TableCell>
                   <TableCell className="text-gray-100">
-                    <Badge className={u.active ? "bg-green-500" : "bg-gray-500"}>
-                      {u.active ? "Activo" : "Inactivo"}
+                    <Badge className={u.active ? "bg-green-500" : "bg-red-500/80"}>
+                      {u.active ? "✓ Activo" : "✗ Inactivo"}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-gray-100">{u.teams?.length || 0}</TableCell>
@@ -301,11 +352,20 @@ export default function UsersTab() {
                         Editar
                       </Button>
                       <Button
-                        variant="destructive"
+                        variant={u.active ? "destructive" : "default"}
                         size="sm"
-                        onClick={() => handleToggleActive(u.id, u.active)}
+                        className={!u.active ? "bg-green-600 hover:bg-green-700" : ""}
+                        onClick={() => openConfirmDialog(u.id, u.active)}
+                        disabled={processingUserId === u.id}
                       >
-                        {u.active ? "Desactivar" : "Activar"}
+                        {processingUserId === u.id ? (
+                          <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            Procesando...
+                          </>
+                        ) : (
+                          u.active ? "Desactivar" : "Activar"
+                        )}
                       </Button>
                     </div>
                   </TableCell>
@@ -315,6 +375,30 @@ export default function UsersTab() {
           </TableBody>
         </Table>
       </div>
+
+      {/* Modal de confirmación para desactivar usuario */}
+      <AlertDialog open={confirmDialogOpen} onOpenChange={setConfirmDialogOpen}>
+        <AlertDialogContent className="bg-[var(--panel)] border-gray-600 text-white">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-white">¿Desactivar usuario?</AlertDialogTitle>
+            <AlertDialogDescription className="text-gray-300">
+              Esta acción desactivará al usuario y no podrá acceder a la plataforma.
+              Podrás reactivarlo más tarde si es necesario.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="bg-transparent border border-gray-600 text-gray-300 hover:text-white hover:bg-gray-700/50">
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmToggleActive}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              Desactivar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

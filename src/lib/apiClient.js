@@ -19,4 +19,26 @@ api.interceptors.request.use(async (config) => {
     return config
 })
 
+// Interceptor de respuesta para manejar errores globalmente
+api.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+        // Solo loguear los errores, el manejo se hace en AuthProvider
+        if (error.response?.status === 401) {
+            console.warn('Sesión expirada o no autenticado')
+        }
+
+        if (error.response?.data?.error === 'ACCOUNT_DISABLED') {
+            console.warn('Cuenta desactivada:', error.response.data.message)
+        }
+
+        if (error.response?.status === 403) {
+            console.warn('Acceso denegado:', error.response.data?.message)
+        }
+
+        // Dejar que el error se propague para que sea manejado por AuthProvider
+        return Promise.reject(error)
+    }
+)
+
 
