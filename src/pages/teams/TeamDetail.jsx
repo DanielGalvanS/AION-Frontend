@@ -9,7 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Can } from "@/components/auth/Can";
-import { ArrowLeft, UserPlus, Users, UserCheck, UserX, Calendar, Shield } from "lucide-react";
+import { ArrowLeft, UserPlus, Users, UserCheck, UserX, Calendar, Shield, Tag } from "lucide-react";
+import { ALLOWED_METRICS, prettyMetricName, getMetricGroup } from "@/lib/metrics";
 
 export default function TeamDetail() {
   const { id } = useParams();
@@ -22,6 +23,9 @@ export default function TeamDetail() {
   const [memberRole, setMemberRole] = useState("member");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [editingMetricsUser, setEditingMetricsUser] = useState(null);
+  const [selectedMetrics, setSelectedMetrics] = useState([]);
+  const [openMetricsSheet, setOpenMetricsSheet] = useState(false);
 
   const fetchTeamDetails = async () => {
     try {
@@ -97,6 +101,38 @@ export default function TeamDetail() {
     } catch (err) {
       console.error("Error al actualizar rol:", err);
     }
+  };
+
+  const handleOpenMetrics = (member) => {
+    setEditingMetricsUser(member);
+    setSelectedMetrics(member.assignedMetrics || []);
+    setOpenMetricsSheet(true);
+  };
+
+  const handleSaveMetrics = async () => {
+    if (!editingMetricsUser) return;
+
+    setSaving(true);
+    try {
+      await api.put(`/api/teams/${id}/members/${editingMetricsUser.userId}/metrics`, {
+        metrics: selectedMetrics
+      });
+      setOpenMetricsSheet(false);
+      fetchTeamDetails();
+    } catch (err) {
+      console.error("Error al actualizar métricas:", err);
+      setError("Error al actualizar métricas");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleMetric = (metric) => {
+    setSelectedMetrics(prev =>
+      prev.includes(metric)
+        ? prev.filter(m => m !== metric)
+        : [...prev, metric]
+    );
   };
 
   const getRoleBadge = (role) => {
@@ -230,6 +266,80 @@ export default function TeamDetail() {
         </Can>
       </div>
 
+      {/* Sheet para gestionar métricas */}
+      <Sheet open={openMetricsSheet} onOpenChange={setOpenMetricsSheet}>
+        <SheetContent className="bg-[var(--panel)] border-gray-600 text-white w-[600px] sm:max-w-[600px]">
+          <SheetHeader>
+            <SheetTitle className="text-white">
+              Asignar métricas a {editingMetricsUser?.displayName || editingMetricsUser?.email}
+            </SheetTitle>
+          </SheetHeader>
+          <div className="p-4 pt-0 space-y-3 max-h-[70vh] overflow-y-auto">
+            <div className="text-sm text-gray-400 mb-4">
+              Selecciona las métricas que este miembro monitoreará ({selectedMetrics.length} seleccionadas)
+            </div>
+            <div className="space-y-2">
+              {ALLOWED_METRICS.map((metric) => {
+                const group = getMetricGroup(metric);
+                const isSelected = selectedMetrics.includes(metric);
+                return (
+                  <div
+                    key={metric}
+                    onClick={() => toggleMetric(metric)}
+                    className={`
+                      p-3 rounded-lg border cursor-pointer transition-all
+                      ${isSelected
+                        ? 'bg-blue-500/20 border-blue-500/50'
+                        : 'bg-[var(--panel-hover)] border-gray-600 hover:border-gray-500'
+                      }
+                    `}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleMetric(metric)}
+                          className="w-4 h-4 accent-blue-500"
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                        <div>
+                          <div className="font-medium text-white">{prettyMetricName(metric)}</div>
+                          {group && (
+                            <div className="text-xs text-gray-400 mt-1">
+                              Grupo: <span className="capitalize">{group}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      {isSelected && (
+                        <Badge className="bg-blue-500">
+                          Asignada
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <SheetFooter>
+            <div className="flex gap-2 w-full">
+              <Button
+                variant="ghost"
+                onClick={() => setSelectedMetrics([])}
+                className="border border-gray-600 text-gray-200 hover:text-white hover:bg-[var(--panel-hover)]"
+              >
+                Limpiar todo
+              </Button>
+              <Button onClick={handleSaveMetrics} disabled={saving} className="flex-1">
+                {saving ? "Guardando..." : `Guardar ${selectedMetrics.length} métricas`}
+              </Button>
+            </div>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="bg-[var(--panel)] border-blue-500/30 hover:border-blue-500/50 transition-colors">
@@ -294,6 +404,7 @@ export default function TeamDetail() {
               <TableHead className="text-gray-300 font-semibold">Miembro</TableHead>
               <TableHead className="text-gray-300 font-semibold">Rol del sistema</TableHead>
               <TableHead className="text-gray-300 font-semibold">Rol en equipo</TableHead>
+              <TableHead className="text-gray-300 font-semibold">Métricas asignadas</TableHead>
               <TableHead className="text-gray-300 font-semibold">Estado</TableHead>
               <TableHead className="text-gray-300 font-semibold">Se unió</TableHead>
               <TableHead></TableHead>
@@ -302,7 +413,7 @@ export default function TeamDetail() {
           <TableBody>
             {!team.members || team.members.length === 0 ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={6} className="text-center text-gray-400 py-8">
+                <TableCell colSpan={7} className="text-center text-gray-400 py-8">
                   <div className="flex flex-col items-center gap-2 py-8">
                     <UserX className="w-12 h-12 text-gray-600" />
                     <p className="text-gray-400">No hay miembros en este equipo</p>
@@ -359,6 +470,18 @@ export default function TeamDetail() {
                         </SelectContent>
                       </Select>
                     </Can>
+                  </TableCell>
+
+                  <TableCell>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="border border-gray-600 text-gray-200 hover:text-white hover:bg-[var(--panel-hover)] flex items-center gap-2"
+                      onClick={() => handleOpenMetrics(member)}
+                    >
+                      <Tag className="w-4 h-4" />
+                      {member.assignedMetrics?.length || 0} métricas
+                    </Button>
                   </TableCell>
 
                   <TableCell>
