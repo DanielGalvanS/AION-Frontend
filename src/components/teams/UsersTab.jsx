@@ -43,9 +43,11 @@ export default function UsersTab() {
   // Estado para el loading del botón específico
   const [processingUserId, setProcessingUserId] = useState(null);
 
-  const fetchUsers = async () => {
+  const fetchUsers = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) {
+        setLoading(true);
+      }
       const params = {
         search: query || undefined,
         role: roleFilter !== "all" ? roleFilter : undefined,
@@ -58,7 +60,9 @@ export default function UsersTab() {
       console.error("Error al cargar usuarios:", err);
       setError("Error al cargar usuarios");
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   };
 
@@ -134,7 +138,7 @@ export default function UsersTab() {
       } else {
         await api.post(`/api/admin/users/${userId}/activate`);
       }
-      await fetchUsers();
+      await fetchUsers(true); // Refresh silencioso sin mostrar loading en toda la tabla
     } catch (err) {
       console.error("Error al cambiar estado:", err);
       setError(err.response?.data?.message || "Error al cambiar estado del usuario");
@@ -206,7 +210,7 @@ export default function UsersTab() {
             </SheetHeader>
             <div className="p-4 pt-0 space-y-3">
               <div>
-                <Label htmlFor="email" className="text-gray-300">Email</Label>
+                <Label htmlFor="email" className="text-gray-300 p-1">Email</Label>
                 <Input
                   id="email"
                   type="email"
@@ -220,7 +224,7 @@ export default function UsersTab() {
 
               {!activeUser && (
                 <div>
-                  <Label htmlFor="password" className="text-gray-300">Contraseña</Label>
+                  <Label htmlFor="password" className="text-gray-300 p-1">Contraseña</Label>
                   <Input
                     id="password"
                     type="password"
@@ -233,7 +237,7 @@ export default function UsersTab() {
               )}
 
               <div>
-                <Label htmlFor="displayName" className="text-gray-300">Nombre para mostrar</Label>
+                <Label htmlFor="displayName" className="text-gray-300 p-1">Nombre para mostrar</Label>
                 <Input
                   id="displayName"
                   placeholder="Nombre completo"
@@ -244,7 +248,7 @@ export default function UsersTab() {
               </div>
 
               <div>
-                <Label htmlFor="role" className="text-gray-300">Rol</Label>
+                <Label htmlFor="role" className="text-gray-300 p-1">Rol</Label>
                 <Select
                   value={formData.role}
                   onValueChange={(value) => setFormData({ ...formData, role: value })}
@@ -270,7 +274,7 @@ export default function UsersTab() {
                 {activeUser && (
                   <Button
                     variant={activeUser.active ? "destructive" : "default"}
-                    className={!activeUser.active ? "bg-green-600 hover:bg-green-700" : ""}
+                    className={`w-36 ${!activeUser.active ? "bg-green-600 hover:bg-green-700" : ""}`}
                     onClick={() => {
                       openConfirmDialog(activeUser.id, activeUser.active);
                       setOpenSheet(false);
@@ -313,7 +317,10 @@ export default function UsersTab() {
             {loading ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-center text-gray-400 py-8">
-                  Cargando usuarios...
+                  <div className="flex flex-col items-center gap-3">
+                    <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+                    <span>Cargando usuarios...</span>
+                  </div>
                 </TableCell>
               </TableRow>
             ) : users.length === 0 ? (
@@ -338,7 +345,13 @@ export default function UsersTab() {
                   <TableCell className="text-gray-100">{u.teams?.length || 0}</TableCell>
                   <TableCell className="text-gray-100">
                     {u.lastActivityAt
-                      ? new Date(u.lastActivityAt).toLocaleDateString()
+                      ? new Date(u.lastActivityAt).toLocaleString('es-MX', {
+                          year: 'numeric',
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })
                       : "Nunca"}
                   </TableCell>
                   <TableCell>
@@ -354,7 +367,7 @@ export default function UsersTab() {
                       <Button
                         variant={u.active ? "destructive" : "default"}
                         size="sm"
-                        className={!u.active ? "bg-green-600 hover:bg-green-700" : ""}
+                        className={`w-32 ${!u.active ? "bg-green-600 hover:bg-green-700" : ""}`}
                         onClick={() => openConfirmDialog(u.id, u.active)}
                         disabled={processingUserId === u.id}
                       >

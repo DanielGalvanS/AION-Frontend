@@ -8,7 +8,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter, SheetTrigger
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Can } from "@/components/auth/Can";
-import { Users } from "lucide-react";
+import { Users, Loader2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -202,7 +202,10 @@ export default function TeamsTab() {
 
       {loading ? (
         <div className="text-center text-gray-400 py-8">
-          Cargando equipos...
+          <div className="flex flex-col items-center gap-3">
+            <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+            <span>Cargando equipos...</span>
+          </div>
         </div>
       ) : filteredTeams.length === 0 ? (
         <div className="text-center text-gray-400 py-8">
