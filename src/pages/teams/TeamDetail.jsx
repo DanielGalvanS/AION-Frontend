@@ -2,13 +2,14 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { api } from "@/lib/apiClient";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter, SheetTrigger } from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Can } from "@/components/auth/Can";
-import { ArrowLeft, UserPlus } from "lucide-react";
+import { ArrowLeft, UserPlus, Users, UserCheck, UserX, Calendar, Shield } from "lucide-react";
 
 export default function TeamDetail() {
   const { id } = useParams();
@@ -133,6 +134,11 @@ export default function TeamDetail() {
     );
   }
 
+  // Calcular estadísticas
+  const totalMembers = team?.members?.length || 0;
+  const activeMembers = team?.members?.filter(m => m.active).length || 0;
+  const leaders = team?.members?.filter(m => m.teamRole === 'leader').length || 0;
+
   return (
     <div className="p-8 space-y-6 bg-[var(--sidebar)] min-h-screen text-white">
       {/* Header */}
@@ -147,10 +153,17 @@ export default function TeamDetail() {
             Volver
           </Button>
           <div>
-            <h1 className="text-2xl font-bold">{team.name}</h1>
-            {team.description && (
-              <p className="text-gray-400">{team.description}</p>
-            )}
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
+                <Users className="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h1 className="text-3xl font-bold">{team.name}</h1>
+                {team.description && (
+                  <p className="text-gray-400 mt-1">{team.description}</p>
+                )}
+              </div>
+            </div>
           </div>
         </div>
         <Can permission="team:members">
@@ -167,7 +180,7 @@ export default function TeamDetail() {
               </SheetHeader>
               <div className="p-4 pt-0 space-y-3">
                 <div>
-                  <Label htmlFor="user" className="text-gray-300">Usuario</Label>
+                  <Label htmlFor="user" className="text-gray-300 p-1">Usuario</Label>
                   <Select value={selectedUser} onValueChange={setSelectedUser}>
                     <SelectTrigger className="w-full bg-[var(--panel)] border-gray-600 text-white">
                       <SelectValue placeholder="Seleccionar usuario" />
@@ -187,7 +200,7 @@ export default function TeamDetail() {
                 </div>
 
                 <div>
-                  <Label htmlFor="role" className="text-gray-300">Rol en el equipo</Label>
+                  <Label htmlFor="role" className="text-gray-300 p-1">Rol en el equipo</Label>
                   <Select value={memberRole} onValueChange={setMemberRole}>
                     <SelectTrigger className="w-full bg-[var(--panel)] border-gray-600 text-white">
                       <SelectValue placeholder="Rol" />
@@ -217,30 +230,76 @@ export default function TeamDetail() {
         </Can>
       </div>
 
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="bg-[var(--panel)] border-gray-600">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-gray-400">Total Miembros</CardTitle>
+            <Users className="h-5 w-5 text-blue-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-white">{totalMembers}</div>
+            <p className="text-xs text-gray-500 mt-1">
+              {activeMembers} activos
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-[var(--panel)] border-gray-600">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-gray-400">Miembros Activos</CardTitle>
+            <UserCheck className="h-5 w-5 text-green-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-white">{activeMembers}</div>
+            <p className="text-xs text-gray-500 mt-1">
+              {totalMembers - activeMembers} inactivos
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-[var(--panel)] border-gray-600">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-gray-400">Líderes</CardTitle>
+            <Shield className="h-5 w-5 text-purple-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-white">{leaders}</div>
+            <p className="text-xs text-gray-500 mt-1">
+              {totalMembers - leaders} miembros
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
       {/* Miembros del equipo */}
       <div className="rounded-lg border border-gray-600 overflow-hidden bg-[var(--panel)]">
-        <div className="p-4 bg-[var(--panel-header)]">
-          <h2 className="text-lg font-semibold text-white">
+        <div className="p-4 bg-[var(--panel-header)] flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-white flex items-center gap-2">
+            <Users className="w-5 h-5" />
             Miembros del equipo ({team.members?.length || 0})
           </h2>
         </div>
         <Table>
           <TableHeader className="bg-[var(--panel-header)]">
             <TableRow className="border-b border-gray-600 hover:bg-transparent">
-              <TableHead className="text-gray-300 font-semibold">Nombre</TableHead>
-              <TableHead className="text-gray-300 font-semibold">Email</TableHead>
-              <TableHead className="text-gray-300 font-semibold">Rol en sistema</TableHead>
+              <TableHead className="text-gray-300 font-semibold">Miembro</TableHead>
+              <TableHead className="text-gray-300 font-semibold">Rol del sistema</TableHead>
               <TableHead className="text-gray-300 font-semibold">Rol en equipo</TableHead>
-              <TableHead className="text-gray-300 font-semibold">Se unió</TableHead>
               <TableHead className="text-gray-300 font-semibold">Estado</TableHead>
+              <TableHead className="text-gray-300 font-semibold">Se unió</TableHead>
               <TableHead></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {!team.members || team.members.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="text-center text-gray-400 py-8">
-                  No hay miembros en este equipo
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={6} className="text-center text-gray-400 py-8">
+                  <div className="flex flex-col items-center gap-2 py-8">
+                    <UserX className="w-12 h-12 text-gray-600" />
+                    <p className="text-gray-400">No hay miembros en este equipo</p>
+                    <p className="text-sm text-gray-500">Agrega miembros para empezar a colaborar</p>
+                  </div>
                 </TableCell>
               </TableRow>
             ) : (
@@ -250,21 +309,36 @@ export default function TeamDetail() {
                   className="border-b border-gray-700 hover:bg-[var(--panel-hover)] transition-colors"
                 >
                   <TableCell className="font-medium text-white">
-                    {member.displayName || "Sin nombre"}
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-semibold">
+                        {(member.displayName || member.email)?.[0]?.toUpperCase() || "?"}
+                      </div>
+                      <div>
+                        <div className="font-medium text-white">
+                          {member.displayName || "Sin nombre"}
+                        </div>
+                        <div className="text-xs text-gray-400">
+                          {member.email}
+                        </div>
+                      </div>
+                    </div>
                   </TableCell>
-                  <TableCell className="text-gray-100">{member.email}</TableCell>
+
                   <TableCell className="text-gray-100">
                     {getRoleBadge(member.systemRole)}
                   </TableCell>
+
                   <TableCell className="text-gray-100">
                     <Can permission="team:members" fallback={
-                      <Badge className="bg-purple-500">{member.teamRole}</Badge>
+                      <Badge className={member.teamRole === 'leader' ? "bg-purple-500" : "bg-blue-500"}>
+                        {member.teamRole === 'leader' ? '👑 Líder' : 'Miembro'}
+                      </Badge>
                     }>
                       <Select
                         value={member.teamRole}
                         onValueChange={(value) => handleUpdateMemberRole(member.userId, value)}
                       >
-                        <SelectTrigger className="w-32 bg-[var(--panel)] border-gray-600 text-white">
+                        <SelectTrigger className="w-36 bg-[var(--panel)] border-gray-600 text-white">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent className="bg-[var(--panel)] border-gray-600">
@@ -272,19 +346,28 @@ export default function TeamDetail() {
                             Miembro
                           </SelectItem>
                           <SelectItem value="leader" className="text-white focus:bg-[var(--panel-hover)]">
-                            Líder
+                            👑 Líder
                           </SelectItem>
                         </SelectContent>
                       </Select>
                     </Can>
                   </TableCell>
-                  <TableCell className="text-gray-100">
-                    {new Date(member.joinedAt).toLocaleDateString()}
-                  </TableCell>
+
                   <TableCell>
                     <Badge className={member.active ? "bg-green-500" : "bg-gray-500"}>
-                      {member.active ? "Activo" : "Inactivo"}
+                      {member.active ? "✓ Activo" : "✗ Inactivo"}
                     </Badge>
+                  </TableCell>
+
+                  <TableCell className="text-gray-100">
+                    <div className="flex items-center gap-2 text-sm">
+                      <Calendar className="w-4 h-4 text-gray-500" />
+                      {new Date(member.joinedAt).toLocaleDateString('es-MX', {
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric'
+                      })}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <Can permission="team:members">

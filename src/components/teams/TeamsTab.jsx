@@ -194,7 +194,7 @@ export default function TeamsTab() {
           {filteredTeams.map((team) => (
             <Card
               key={team.id}
-              className="bg-[var(--panel)] border-gray-600 hover:bg-[var(--panel-hover)] transition-colors cursor-pointer"
+              className="bg-[var(--panel)] border-gray-600 hover:border-blue-500 hover:shadow-lg hover:shadow-blue-500/20 transition-all duration-300 cursor-pointer"
               onClick={() => navigate(`/team/${team.id}`)}
             >
               <CardHeader>
