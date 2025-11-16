@@ -232,10 +232,12 @@ export default function TeamDetail() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="bg-[var(--panel)] border-gray-600">
+        <Card className="bg-[var(--panel)] border-blue-500/30 hover:border-blue-500/50 transition-colors">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-gray-400">Total Miembros</CardTitle>
-            <Users className="h-5 w-5 text-blue-500" />
+            <div className="p-2 bg-blue-500/10 rounded-lg">
+              <Users className="h-5 w-5 text-blue-400" />
+            </div>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-white">{totalMembers}</div>
@@ -245,10 +247,12 @@ export default function TeamDetail() {
           </CardContent>
         </Card>
 
-        <Card className="bg-[var(--panel)] border-gray-600">
+        <Card className="bg-[var(--panel)] border-green-500/30 hover:border-green-500/50 transition-colors">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-gray-400">Miembros Activos</CardTitle>
-            <UserCheck className="h-5 w-5 text-green-500" />
+            <div className="p-2 bg-green-500/10 rounded-lg">
+              <UserCheck className="h-5 w-5 text-green-400" />
+            </div>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-white">{activeMembers}</div>
@@ -258,10 +262,12 @@ export default function TeamDetail() {
           </CardContent>
         </Card>
 
-        <Card className="bg-[var(--panel)] border-gray-600">
+        <Card className="bg-[var(--panel)] border-purple-500/30 hover:border-purple-500/50 transition-colors">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-gray-400">Líderes</CardTitle>
-            <Shield className="h-5 w-5 text-purple-500" />
+            <div className="p-2 bg-purple-500/10 rounded-lg">
+              <Shield className="h-5 w-5 text-purple-400" />
+            </div>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-white">{leaders}</div>
@@ -274,12 +280,14 @@ export default function TeamDetail() {
 
       {/* Miembros del equipo */}
       <div className="space-y-4">
-        <h2 className="text-2xl font-semibold text-white flex items-center gap-2">
-          <Users className="w-5 h-5" />
+        <h2 className="text-2xl font-semibold text-white flex items-center gap-3">
+          <div className="p-2 bg-blue-500/10 rounded-lg">
+            <Users className="w-5 h-5 text-blue-400" />
+          </div>
           Miembros del equipo ({team.members?.length || 0})
         </h2>
 
-        <div className="rounded-lg border border-gray-600 overflow-hidden bg-[var(--panel)]">
+        <div className="rounded-lg border border-gray-600/50 overflow-hidden bg-[var(--panel)]">
           <Table>
           <TableHeader className="bg-[var(--panel-header)]">
             <TableRow className="border-b border-gray-600 hover:bg-transparent">
