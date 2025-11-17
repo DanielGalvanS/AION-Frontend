@@ -1,4 +1,6 @@
-const BACKEND_ENDPOINT = import.meta.env.VITE_BACKEND_LOCAL_URL;
+const BASE_URL = import.meta.env.VITE_BACKEND_BASE_URL;
+const ENDPOINT = 'api/ai/chat'
+const BACKEND_ENDPOINT = new URL(ENDPOINT, BASE_URL);
 
 export async function sendChatMessage(messages) {
   try {
