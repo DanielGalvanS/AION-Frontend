@@ -1,7 +1,7 @@
-const BACKEND_BASE_URL = import.meta.env.VITE_BACKEND_BASE_URL || "http://localhost:8080";
+import { baseURL } from "@/lib/apiClient";
 
 // Construir el endpoint completo del chat
-const CHAT_ENDPOINT = `${BACKEND_BASE_URL}/api/ai/chat`;
+const CHAT_ENDPOINT = baseURL !== "/api" ? `${baseURL}/api/ai/chat` : "http://localhost:8080/api/ai/chat";
 
 export async function sendChatMessage(messages) {
   try {
