@@ -2,7 +2,7 @@ import axios from "axios"
 import { supabase } from "@/lib/supabaseClient"
 
 // baseURL dinámico por entorno a través de VITE
-const baseURL = import.meta.env.VITE_BACKEND_BASE_URL || "/api"
+export const baseURL = import.meta.env.VITE_BACKEND_BASE_URL || "/api"
 
 export const api = axios.create({
     baseURL,
