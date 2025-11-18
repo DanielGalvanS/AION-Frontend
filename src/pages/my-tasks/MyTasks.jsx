@@ -730,15 +730,15 @@ export default function MyTasks() {
                 return (
                   <Card
                     key={column.id}
-                    className={`border-gray-200 transition-all duration-300 kanban-column-card ${
+                    className={`border-gray-200 transition-all duration-300 pt-0 kanban-column-card ${
                       draggedColumn?.id === column.id ? 'opacity-50 scale-95' : ''
                     }`}
                     onDragOver={handleColumnDragOver}
                     onDragEnter={(e) => handleColumnDragEnter(e, column, index)}
                     onDrop={(e) => handleColumnDrop(e, column)}
                   >
-                    <CardHeader className={`pb-3 ${colorClasses.bg} border-b ${colorClasses.border}`}>
-                      <CardTitle className="text-sm font-semibold flex items-center justify-between">
+                    <CardHeader className={`p-3 border-b ${colorClasses.border}`}>
+                      <CardTitle className="text-sm font-semibold flex items-center justify-between m-0">
                         <div className="flex items-center gap-2">
                           <div
                             className="column-drag-handle"
