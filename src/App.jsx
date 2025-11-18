@@ -19,13 +19,15 @@ import AccountDisabled from "@/pages/AccountDisabled";
 import PrivateRoute from "@/components/auth/PrivateRoute";
 import { AuthProvider } from "@/lib/AuthProvider";
 import { EmailProvider } from "./lib/email-context";
+import { NotificationsProvider } from "./lib/notifications-context";
 
 function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <EmailProvider>
-          <Routes>
+        <NotificationsProvider>
+          <EmailProvider>
+            <Routes>
             {/* Rutas públicas de auth */}
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
@@ -75,7 +77,8 @@ function App() {
               </Route>
             </Route>
           </Routes>
-        </EmailProvider>
+          </EmailProvider>
+        </NotificationsProvider>
       </AuthProvider>
     </BrowserRouter>
   );

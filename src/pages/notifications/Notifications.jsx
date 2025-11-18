@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import {
     Table,
     TableBody,
@@ -9,137 +9,127 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Search, Bell, CheckCheck, Ticket, AlertTriangle, Settings2 } from "lucide-react";
+import { Search, Bell, CheckCheck, Ticket, AlertTriangle, Settings2, MessageSquare, CheckCircle2, Trash2 } from "lucide-react";
+import { useNotifications } from "@/lib/notifications-context";
+import { NOTIFICATION_TYPE, NOTIFICATION_TYPE_LABELS } from "@/constants/tasks";
+import { formatDistanceToNow } from "date-fns";
+import { es } from "date-fns/locale";
 
 export default function Notifications() {
-    const [notifications] = useState([
-        {
-            id: 1,
-            titulo: "Nueva tarea asignada",
-            descripcion: "Se te ha asignado el log-01",
-            tipo: "Ticket",
-            tiempo: "Hace 10 minutos",
-            minutosAtras: 10,
-            estatus: "Leído",
-            leido: true,
-        },
-        {
-            id: 2,
-            titulo: "Alerta de CPU",
-            descripcion: "El servidor web-01 ha superado el 80% de uso",
-            tipo: "Alerta",
-            tiempo: "Hace 25 minutos",
-            minutosAtras: 25,
-            estatus: "Nuevo",
-            leido: false,
-        },
-        {
-            id: 3,
-            titulo: "Mantenimiento programado",
-            descripcion: "El sistema estará en mantenimiento mañana a las 2 AM",
-            tipo: "Sistema",
-            tiempo: "Hace 1 hora",
-            minutosAtras: 60,
-            estatus: "Leído",
-            leido: true,
-        },
-        {
-            id: 4,
-            titulo: "Backup completado",
-            descripcion: "El backup automático se completó exitosamente",
-            tipo: "Sistema",
-            tiempo: "Hace 2 horas",
-            minutosAtras: 120,
-            estatus: "Leído",
-            leido: true,
-        },
-        {
-            id: 5,
-            titulo: "Ticket #234 actualizado",
-            descripcion: "El ticket ha sido asignado a otro usuario",
-            tipo: "Ticket",
-            tiempo: "Hace 5 minutos",
-            minutosAtras: 5,
-            estatus: "Nuevo",
-            leido: false,
-        },
-        {
-            id: 6,
-            titulo: "Alerta de memoria",
-            descripcion: "Firebase está usando el 90% de memoria disponible",
-            tipo: "Alerta",
-            tiempo: "Hace 3 horas",
-            minutosAtras: 180,
-            estatus: "Archivado",
-            leido: true,
-        },
-    ]);
+    const {
+        notifications,
+        markAllAsRead,
+        markAsRead,
+        archiveNotification,
+        unreadCount,
+        loading,
+        error
+    } = useNotifications();
 
-    // Estados de filtros
+    const [searchQuery, setSearchQuery] = useState("");
     const [filtroTipo, setFiltroTipo] = useState("Todos");
-    const [filtroTiempo, setFiltroTiempo] = useState("Todos");
     const [filtroEstatus, setFiltroEstatus] = useState("Todos");
 
     // Obtener valores únicos para los filtros
-    const tipos = ["Todos", ...new Set(notifications.map(n => n.tipo))];
-    const estatus = ["Todos", ...new Set(notifications.map(n => n.estatus))];
-    const tiempos = ["Todos", "Última hora", "Últimas 24 horas", "Última semana"];
+    const tipos = useMemo(() => {
+        const uniqueTypes = [...new Set(notifications.map(n => n.type))];
+        return ["Todos", ...uniqueTypes];
+    }, [notifications]);
+
+    const estatus = ["Todos", "No leídas", "Leídas"];
 
     // Filtrar notificaciones
-    const notificacionesFiltradas = notifications.filter(notification => {
-        // Filtro por tipo
-        if (filtroTipo !== "Todos" && notification.tipo !== filtroTipo) {
-            return false;
-        }
-
-        // Filtro por estatus
-        if (filtroEstatus !== "Todos" && notification.estatus !== filtroEstatus) {
-            return false;
-        }
-
-        // Filtro por tiempo
-        if (filtroTiempo !== "Todos") {
-            if (filtroTiempo === "Última hora" && notification.minutosAtras > 60) {
+    const notificacionesFiltradas = useMemo(() => {
+        return notifications.filter(notification => {
+            // Filtro de búsqueda
+            if (searchQuery !== "" &&
+                !notification.title?.toLowerCase().includes(searchQuery.toLowerCase()) &&
+                !notification.description?.toLowerCase().includes(searchQuery.toLowerCase())) {
                 return false;
             }
-            if (filtroTiempo === "Últimas 24 horas" && notification.minutosAtras > 1440) {
-                return false;
-            }
-            if (filtroTiempo === "Última semana" && notification.minutosAtras > 10080) {
-                return false;
-            }
-        }
 
-        return true;
-    });
+            // Filtro por tipo
+            if (filtroTipo !== "Todos" && notification.type !== filtroTipo) {
+                return false;
+            }
+
+            // Filtro por estatus
+            if (filtroEstatus === "No leídas" && notification.read) {
+                return false;
+            }
+            if (filtroEstatus === "Leídas" && !notification.read) {
+                return false;
+            }
+
+            return true;
+        });
+    }, [notifications, searchQuery, filtroTipo, filtroEstatus]);
 
     const getNotificationIcon = (tipo) => {
         switch (tipo) {
-            case "Ticket":
+            case NOTIFICATION_TYPE.TASK_ASSIGNED:
                 return { icon: Ticket, color: "text-blue-500", bg: "bg-blue-100" };
-            case "Alerta":
-                return { icon: AlertTriangle, color: "text-red-500", bg: "bg-red-100" };
-            case "Sistema":
+            case NOTIFICATION_TYPE.TASK_UPDATED:
+                return { icon: AlertTriangle, color: "text-purple-500", bg: "bg-purple-100" };
+            case NOTIFICATION_TYPE.TASK_COMPLETED:
+                return { icon: CheckCircle2, color: "text-green-500", bg: "bg-green-100" };
+            case NOTIFICATION_TYPE.TASK_DELETED:
+                return { icon: Trash2, color: "text-red-500", bg: "bg-red-100" };
+            case NOTIFICATION_TYPE.MENTION:
+                return { icon: MessageSquare, color: "text-orange-500", bg: "bg-orange-100" };
+            case NOTIFICATION_TYPE.SYSTEM:
                 return { icon: Settings2, color: "text-gray-500", bg: "bg-gray-100" };
             default:
                 return { icon: Bell, color: "text-gray-500", bg: "bg-gray-100" };
         }
     };
 
-    const getStatusBadgeClasses = (estatus) => {
-        switch (estatus) {
-            case "Nuevo":
-                return "bg-blue-100 text-blue-700 border-blue-200";
-            case "Leído":
-                return "bg-gray-100 text-gray-700 border-gray-200";
-            case "Archivado":
-                return "bg-amber-100 text-amber-700 border-amber-200";
-            default:
-                return "bg-gray-100 text-gray-700 border-gray-200";
+    const handleNotificationClick = async (notification) => {
+        if (!notification.read) {
+            try {
+                await markAsRead(notification.id);
+            } catch (err) {
+                console.error('Error al marcar como leída:', err);
+            }
+        }
+
+        // Navigate to related entity if exists
+        if (notification.related_entity_type === 'task' && notification.related_entity_id) {
+            // TODO: Navigate to task detail
+            console.log('Navigate to task:', notification.related_entity_id);
         }
     };
 
-    const unreadCount = notifications.filter(n => !n.leido).length;
+    const handleArchive = async (notificationId, e) => {
+        e.stopPropagation();
+        try {
+            await archiveNotification(notificationId);
+        } catch (err) {
+            console.error('Error al archivar:', err);
+        }
+    };
+
+    if (loading) {
+        return (
+            <div className="min-h-screen bg-background flex items-center justify-center">
+                <div className="text-center">
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+                    <p className="mt-4 text-gray-600">Cargando notificaciones...</p>
+                </div>
+            </div>
+        );
+    }
+
+    if (error) {
+        return (
+            <div className="min-h-screen bg-background flex items-center justify-center">
+                <div className="text-center">
+                    <AlertTriangle className="h-12 w-12 text-red-500 mx-auto mb-4" />
+                    <p className="text-gray-600">{error}</p>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="min-h-screen bg-background">
@@ -159,12 +149,19 @@ export default function Notifications() {
                                 <Search className="w-4 h-4 text-gray-400" />
                                 <input
                                     type="text"
-                                    placeholder="Search notifications..."
+                                    placeholder="Buscar notificaciones..."
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
                                     className="bg-transparent border-none outline-none text-sm w-64"
                                 />
                             </div>
                         </div>
-                        <Button variant="outline" size="sm">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={markAllAsRead}
+                            disabled={unreadCount === 0}
+                        >
                             <CheckCheck className="w-4 h-4 mr-2" />
                             Marcar todo como leído
                         </Button>
@@ -190,27 +187,7 @@ export default function Notifications() {
                                                 : "text-gray-600 hover:bg-gray-100"
                                         }`}
                                     >
-                                        {tipo}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Filtro por Tiempo */}
-                        <div className="flex flex-col gap-2">
-                            <label className="text-xs font-medium text-gray-600">Tiempo</label>
-                            <div className="flex overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
-                                {tiempos.map((tiempo) => (
-                                    <button
-                                        key={tiempo}
-                                        onClick={() => setFiltroTiempo(tiempo)}
-                                        className={`px-4 py-2 text-xs font-medium transition-all sm:text-sm ${
-                                            filtroTiempo === tiempo
-                                                ? "bg-blue-600 text-white"
-                                                : "text-gray-600 hover:bg-gray-100"
-                                        }`}
-                                    >
-                                        {tiempo}
+                                        {tipo === "Todos" ? tipo : NOTIFICATION_TYPE_LABELS[tipo] || tipo}
                                     </button>
                                 ))}
                             </div>
@@ -250,20 +227,21 @@ export default function Notifications() {
                                     <TableHead className="font-semibold text-gray-700 text-xs">Notificación</TableHead>
                                     <TableHead className="font-semibold text-gray-700 text-xs">Tipo</TableHead>
                                     <TableHead className="font-semibold text-gray-700 text-xs">Tiempo</TableHead>
-                                    <TableHead className="font-semibold text-gray-700 text-xs">Estatus</TableHead>
+                                    <TableHead className="font-semibold text-gray-700 text-xs">Acciones</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {notificacionesFiltradas.length > 0 ? (
                                     notificacionesFiltradas.map((notification) => {
-                                        const iconData = getNotificationIcon(notification.tipo);
+                                        const iconData = getNotificationIcon(notification.type);
                                         const Icon = iconData.icon;
 
                                         return (
                                             <TableRow
                                                 key={notification.id}
-                                                className={`border-gray-100 transition-colors hover:bg-gray-50/50 ${
-                                                    !notification.leido ? 'bg-blue-50/30' : ''
+                                                onClick={() => handleNotificationClick(notification)}
+                                                className={`border-gray-100 transition-colors hover:bg-gray-50/50 cursor-pointer ${
+                                                    !notification.read ? 'bg-blue-50/30' : ''
                                                 }`}
                                             >
                                                 <TableCell className="py-4">
@@ -272,13 +250,13 @@ export default function Notifications() {
                                                             <Icon className={`h-5 w-5 ${iconData.color}`} />
                                                         </div>
                                                         <div className="flex items-center gap-2">
-                                                            {!notification.leido && (
+                                                            {!notification.read && (
                                                                 <div className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0" />
                                                             )}
                                                             <div>
-                                                                <p className="font-medium text-gray-900 text-sm">{notification.titulo}</p>
+                                                                <p className="font-medium text-gray-900 text-sm">{notification.title}</p>
                                                                 <p className="text-sm text-gray-600">
-                                                                    {notification.descripcion}
+                                                                    {notification.description}
                                                                 </p>
                                                             </div>
                                                         </div>
@@ -289,18 +267,24 @@ export default function Notifications() {
                                                         variant="outline"
                                                         className="border text-xs font-medium"
                                                     >
-                                                        {notification.tipo}
+                                                        {NOTIFICATION_TYPE_LABELS[notification.type] || notification.type}
                                                     </Badge>
                                                 </TableCell>
                                                 <TableCell className="text-gray-600 text-sm">
-                                                    {notification.tiempo}
+                                                    {formatDistanceToNow(new Date(notification.created_at), {
+                                                        addSuffix: true,
+                                                        locale: es
+                                                    })}
                                                 </TableCell>
                                                 <TableCell>
-                                                    <Badge
-                                                        className={`${getStatusBadgeClasses(notification.estatus)} border text-xs font-medium`}
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        onClick={(e) => handleArchive(notification.id, e)}
+                                                        className="text-gray-500 hover:text-gray-700"
                                                     >
-                                                        {notification.estatus}
-                                                    </Badge>
+                                                        Archivar
+                                                    </Button>
                                                 </TableCell>
                                             </TableRow>
                                         );

@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useNotifications } from "@/lib/notifications-context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -55,10 +56,21 @@ import {
   Trash,
   Palette,
   GripVertical,
-  Move
+  Move,
+  Download,
+  FileText,
+  File,
+  Image as ImageIcon,
+  FileCode,
+  FileSpreadsheet,
+  Eye,
+  Calendar as CalendarIcon,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react";
 
 export default function MyTasks() {
+  const { addNotification } = useNotifications();
   const [viewMode, setViewMode] = useState("table"); // "table" or "kanban"
 
   // Available team members for assignment
@@ -88,13 +100,14 @@ export default function MyTasks() {
       assignee: { name: "Carlos Pérez", initials: "CP", color: "bg-blue-500" },
       status: "In Progress",
       statusColor: "bg-emerald-100 text-emerald-700 border-emerald-200",
+      dueDate: new Date(2025, 0, 20).toISOString(), // 20 de enero 2025
       commentsList: [
         { id: 1, author: "María García", text: "Encontré varios errores críticos en los logs. @Carlos podrías revisarlos?", time: "2 hours ago" },
         { id: 2, author: "Carlos Pérez", text: "Revisando ahora mismo. Creo que está relacionado con #PROJ-123", time: "1 hour ago" }
       ],
       attachmentsList: [
-        { id: 1, name: "error-logs.txt", size: "2.4 MB", type: "text/plain" },
-        { id: 2, name: "screenshot.png", size: "1.2 MB", type: "image/png" }
+        { id: 1, name: "error-logs.txt", size: "2.4 MB", type: "text/plain", url: "data:text/plain;base64,RXJyb3IgbG9ncyBleGFtcGxl", uploadedAt: "2024-01-15T10:30:00Z" },
+        { id: 2, name: "screenshot.png", size: "1.2 MB", type: "image/png", url: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", uploadedAt: "2024-01-15T11:00:00Z" }
       ]
     },
     {
@@ -103,11 +116,12 @@ export default function MyTasks() {
       assignee: { name: "María García", initials: "MG", color: "bg-pink-500" },
       status: "Pending",
       statusColor: "bg-amber-100 text-amber-700 border-amber-200",
+      dueDate: new Date(2025, 0, 22).toISOString(), // 22 de enero 2025
       commentsList: [
         { id: 1, author: "Ana López", text: "¿Qué métricas necesitamos monitorear? @María García esto es similar a #PROJ-124", time: "3 hours ago" }
       ],
       attachmentsList: [
-        { id: 1, name: "config.json", size: "45 KB", type: "application/json" }
+        { id: 1, name: "config.json", size: "45 KB", type: "application/json", url: "data:application/json;base64,eyJjb25maWciOiAidGVzdCJ9", uploadedAt: "2024-01-14T09:15:00Z" }
       ]
     },
     {
@@ -116,6 +130,7 @@ export default function MyTasks() {
       assignee: { name: "Ana López", initials: "AL", color: "bg-purple-500" },
       status: "Completed",
       statusColor: "bg-blue-100 text-blue-700 border-blue-200",
+      dueDate: new Date(2025, 0, 18).toISOString(), // 18 de enero 2025
       commentsList: [],
       attachmentsList: []
     }
@@ -124,6 +139,8 @@ export default function MyTasks() {
   // Search and Filter State
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [assigneeFilter, setAssigneeFilter] = useState("All");
+  const [showFilters, setShowFilters] = useState(false);
 
   // Drag and Drop State
   const [draggedTask, setDraggedTask] = useState(null);
@@ -157,6 +174,7 @@ export default function MyTasks() {
     name: "",
     status: "Pending",
     assignee: { name: "Carlos Pérez", initials: "CP", color: "bg-blue-500" },
+    dueDate: "",
     commentsList: [],
     attachmentsList: []
   });
@@ -169,6 +187,11 @@ export default function MyTasks() {
   const [mentionSearch, setMentionSearch] = useState("");
   const [cursorPosition, setCursorPosition] = useState(0);
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0);
+  const [previewImage, setPreviewImage] = useState(null);
+  const [showImagePreview, setShowImagePreview] = useState(false);
+
+  // Notifications State
+  const [notifications, setNotifications] = useState([]);
 
   // Available colors for columns
   const columnColors = [
@@ -239,6 +262,7 @@ export default function MyTasks() {
       name: "",
       status: "Pending",
       assignee: { name: "Carlos Pérez", initials: "CP", color: "bg-blue-500" },
+      dueDate: "",
       commentsList: [],
       attachmentsList: []
     });
@@ -260,6 +284,7 @@ export default function MyTasks() {
       status: taskForm.status,
       statusColor: statusColorMap[taskForm.status],
       assignee: taskForm.assignee,
+      dueDate: taskForm.dueDate || null,
       commentsList: [],
       attachmentsList: []
     };
@@ -281,6 +306,7 @@ export default function MyTasks() {
       name: task.name,
       status: task.status,
       assignee: task.assignee,
+      dueDate: task.dueDate || "",
       commentsList: task.commentsList || [],
       attachmentsList: task.attachmentsList || []
     });
@@ -298,6 +324,15 @@ export default function MyTasks() {
       "Completed": "bg-blue-100 text-blue-700 border-blue-200"
     };
 
+    // Verificar si el asignado cambió
+    if (selectedTask.assignee.name !== taskForm.assignee.name) {
+      addNotification({
+        titulo: "Nueva tarea asignada",
+        descripcion: `Se te ha asignado la tarea "${taskForm.name}"`,
+        tipo: "Ticket"
+      });
+    }
+
     setMyTasks(myTasks.map(task =>
       task.id === selectedTask.id
         ? {
@@ -306,6 +341,7 @@ export default function MyTasks() {
             status: taskForm.status,
             statusColor: statusColorMap[taskForm.status],
             assignee: taskForm.assignee,
+            dueDate: taskForm.dueDate || null,
             commentsList: taskForm.commentsList,
             attachmentsList: taskForm.attachmentsList
           }
@@ -454,6 +490,24 @@ export default function MyTasks() {
       attachments: [] // Adjuntos del comentario
     };
 
+    // Detectar menciones en el comentario
+    const mentionRegex = /@([A-Za-zÀ-ÿ\s]+?)(?=\s|$)/g;
+    const mentions = [];
+    let match;
+    while ((match = mentionRegex.exec(newComment)) !== null) {
+      const mentionedName = match[1].trim();
+      mentions.push(mentionedName);
+    }
+
+    // Crear notificaciones para los usuarios mencionados
+    mentions.forEach(mentionedName => {
+      addNotification({
+        titulo: "Te mencionaron en un comentario",
+        descripcion: `${comment.author} te mencionó en "${selectedTask?.name}"`,
+        tipo: "Ticket"
+      });
+    });
+
     setTaskForm({
       ...taskForm,
       commentsList: [...taskForm.commentsList, comment]
@@ -479,20 +533,35 @@ export default function MyTasks() {
   };
 
   const handleAddAttachment = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+    const files = Array.from(e.target.files);
+    if (files.length === 0) return;
 
-    const attachment = {
-      id: Date.now(),
-      name: file.name,
-      size: `${(file.size / 1024 / 1024).toFixed(2)} MB`,
-      type: file.type
-    };
+    files.forEach((file) => {
+      const reader = new FileReader();
 
-    setTaskForm({
-      ...taskForm,
-      attachmentsList: [...taskForm.attachmentsList, attachment]
+      reader.onload = (event) => {
+        const attachment = {
+          id: Date.now() + Math.random(), // Asegurar IDs únicos para múltiples archivos
+          name: file.name,
+          size: file.size < 1024 * 1024
+            ? `${(file.size / 1024).toFixed(1)} KB`
+            : `${(file.size / 1024 / 1024).toFixed(2)} MB`,
+          type: file.type,
+          url: event.target.result, // Data URL para previsualización y descarga
+          uploadedAt: new Date().toISOString()
+        };
+
+        setTaskForm((prev) => ({
+          ...prev,
+          attachmentsList: [...prev.attachmentsList, attachment]
+        }));
+      };
+
+      reader.readAsDataURL(file);
     });
+
+    // Reset input para permitir subir el mismo archivo otra vez
+    e.target.value = '';
   };
 
   const handleRemoveAttachment = (attachmentId) => {
@@ -500,6 +569,36 @@ export default function MyTasks() {
       ...taskForm,
       attachmentsList: taskForm.attachmentsList.filter(att => att.id !== attachmentId)
     });
+  };
+
+  const handleDownloadAttachment = (attachment) => {
+    const link = document.createElement('a');
+    link.href = attachment.url;
+    link.download = attachment.name;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handlePreviewImage = (attachment) => {
+    setPreviewImage(attachment);
+    setShowImagePreview(true);
+  };
+
+  const getFileIcon = (fileType) => {
+    if (fileType.startsWith('image/')) {
+      return <ImageIcon className="w-4 h-4 text-blue-500" />;
+    } else if (fileType.includes('pdf')) {
+      return <FileText className="w-4 h-4 text-red-500" />;
+    } else if (fileType.includes('json') || fileType.includes('javascript') || fileType.includes('html') || fileType.includes('css')) {
+      return <FileCode className="w-4 h-4 text-green-500" />;
+    } else if (fileType.includes('sheet') || fileType.includes('excel') || fileType.includes('csv')) {
+      return <FileSpreadsheet className="w-4 h-4 text-emerald-500" />;
+    } else if (fileType.includes('text')) {
+      return <FileText className="w-4 h-4 text-gray-500" />;
+    } else {
+      return <File className="w-4 h-4 text-gray-500" />;
+    }
   };
 
   // Función para resaltar menciones en comentarios
@@ -759,9 +858,12 @@ export default function MyTasks() {
       // Status filter
       const matchesStatus = statusFilter === "All" || task.status === statusFilter;
 
-      return matchesSearch && matchesStatus;
+      // Assignee filter
+      const matchesAssignee = assigneeFilter === "All" || task.assignee.name === assigneeFilter;
+
+      return matchesSearch && matchesStatus && matchesAssignee;
     });
-  }, [myTasks, searchQuery, statusFilter]);
+  }, [myTasks, searchQuery, statusFilter, assigneeFilter]);
 
   // Group tasks by status for Kanban view (using filtered tasks) - Dynamic based on columns
   const tasksByStatus = useMemo(() => {
@@ -776,6 +878,49 @@ export default function MyTasks() {
   const clearAllFilters = () => {
     setSearchQuery("");
     setStatusFilter("All");
+    setAssigneeFilter("All");
+  };
+
+  // Contador de filtros activos
+  const activeFiltersCount = useMemo(() => {
+    let count = 0;
+    if (statusFilter !== "All") count++;
+    if (assigneeFilter !== "All") count++;
+    return count;
+  }, [statusFilter, assigneeFilter]);
+
+  // Due date helper functions
+  const getDueDateStatus = (dueDate) => {
+    if (!dueDate) return null;
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const due = new Date(dueDate);
+    due.setHours(0, 0, 0, 0);
+
+    const diffTime = due - today;
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    if (diffDays < 0) return { status: 'overdue', text: 'Vencida', color: 'text-red-600 bg-red-50' };
+    if (diffDays === 0) return { status: 'today', text: 'Hoy', color: 'text-orange-600 bg-orange-50' };
+    if (diffDays === 1) return { status: 'tomorrow', text: 'Mañana', color: 'text-amber-600 bg-amber-50' };
+    if (diffDays <= 3) return { status: 'soon', text: `${diffDays} días`, color: 'text-yellow-600 bg-yellow-50' };
+    return { status: 'normal', text: new Date(dueDate).toLocaleDateString('es-ES', { month: 'short', day: 'numeric' }), color: 'text-gray-600 bg-gray-50' };
+  };
+
+  const getUpcomingTasks = () => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    return filteredTasks
+      .filter(task => task.dueDate)
+      .map(task => ({
+        ...task,
+        dueDateObj: new Date(task.dueDate)
+      }))
+      .filter(task => task.dueDateObj >= today)
+      .sort((a, b) => a.dueDateObj - b.dueDateObj)
+      .slice(0, 5);
   };
 
   // Mock Data - Schedule
@@ -992,37 +1137,23 @@ export default function MyTasks() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              {/* Status Filter */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm">
-                    <Filter className="w-4 h-4 mr-2" />
-                    {statusFilter === "All" ? "Status" : statusFilter}
-                    {statusFilter !== "All" && (
-                      <Badge className="ml-2 bg-blue-500 text-white px-1.5 py-0 text-xs">1</Badge>
-                    )}
-                    <ChevronDown className="w-3 h-3 ml-1" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => setStatusFilter("All")}>
-                    <span className={statusFilter === "All" ? "font-semibold" : ""}>All</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setStatusFilter("Pending")}>
-                    <span className={statusFilter === "Pending" ? "font-semibold" : ""}>Pending</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setStatusFilter("In Progress")}>
-                    <span className={statusFilter === "In Progress" ? "font-semibold" : ""}>In Progress</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setStatusFilter("Completed")}>
-                    <span className={statusFilter === "Completed" ? "font-semibold" : ""}>Completed</span>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {/* Filters Button */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowFilters(!showFilters)}
+                className={activeFiltersCount > 0 ? "border-blue-500" : ""}
+              >
+                <Filter className="w-4 h-4 mr-2" />
+                Filters
+                {activeFiltersCount > 0 && (
+                  <Badge className="ml-2 bg-blue-500 text-white px-1.5 py-0 text-xs">{activeFiltersCount}</Badge>
+                )}
+              </Button>
 
-              {statusFilter !== "All" && (
+              {activeFiltersCount > 0 && (
                 <Button variant="ghost" size="sm" onClick={clearAllFilters}>
-                  Clear Filter
+                  Clear All
                 </Button>
               )}
 
@@ -1061,6 +1192,119 @@ export default function MyTasks() {
       {/* Content - Scrollable */}
       <div className="flex-1 overflow-y-auto" style={{ scrollbarGutter: 'stable' }}>
         <div className="container mx-auto px-6 py-6">
+          {/* Filters Panel */}
+          {showFilters && (
+            <Card className="mb-6 border-blue-200">
+              <CardContent className="pt-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {/* Status Filter */}
+                  <div>
+                    <Label className="text-xs font-semibold text-gray-600 mb-2 block">Status</Label>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="w-full justify-between">
+                          {statusFilter === "All" ? "All Statuses" : statusFilter}
+                          <ChevronDown className="w-3 h-3 ml-2" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent className="w-full">
+                        <DropdownMenuItem onClick={() => setStatusFilter("All")}>
+                          <span className={statusFilter === "All" ? "font-semibold" : ""}>All Statuses</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={() => setStatusFilter("Pending")}>
+                          <Circle className="w-3 h-3 mr-2 text-amber-500" />
+                          <span className={statusFilter === "Pending" ? "font-semibold" : ""}>Pending</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setStatusFilter("In Progress")}>
+                          <Circle className="w-3 h-3 mr-2 text-emerald-500" />
+                          <span className={statusFilter === "In Progress" ? "font-semibold" : ""}>In Progress</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setStatusFilter("Completed")}>
+                          <CheckCircle2 className="w-3 h-3 mr-2 text-blue-500" />
+                          <span className={statusFilter === "Completed" ? "font-semibold" : ""}>Completed</span>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+
+                  {/* Assignee Filter */}
+                  <div>
+                    <Label className="text-xs font-semibold text-gray-600 mb-2 block">Assigned To</Label>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="w-full justify-between">
+                          {assigneeFilter === "All" ? "All Users" : assigneeFilter}
+                          <ChevronDown className="w-3 h-3 ml-2" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent className="w-full">
+                        <DropdownMenuItem onClick={() => setAssigneeFilter("All")}>
+                          <span className={assigneeFilter === "All" ? "font-semibold" : ""}>All Users</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        {availableUsers.map((user) => (
+                          <DropdownMenuItem key={user.name} onClick={() => setAssigneeFilter(user.name)}>
+                            <Avatar className="h-4 w-4 mr-2">
+                              <AvatarFallback className={`${user.color} text-white text-[8px] font-semibold`}>
+                                {user.initials}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className={assigneeFilter === user.name ? "font-semibold" : ""}>{user.name}</span>
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+
+                  {/* Quick Actions */}
+                  <div className="flex items-end gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-1"
+                      onClick={clearAllFilters}
+                    >
+                      Reset Filters
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowFilters(false)}
+                    >
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Active Filters Display */}
+                {activeFiltersCount > 0 && (
+                  <div className="mt-4 pt-4 border-t border-gray-200">
+                    <p className="text-xs text-gray-500 mb-2">Active Filters:</p>
+                    <div className="flex flex-wrap gap-2">
+                      {statusFilter !== "All" && (
+                        <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                          Status: {statusFilter}
+                          <button onClick={() => setStatusFilter("All")} className="ml-1.5">
+                            <X className="w-2.5 h-2.5" />
+                          </button>
+                        </Badge>
+                      )}
+                      {assigneeFilter !== "All" && (
+                        <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">
+                          Assignee: {assigneeFilter}
+                          <button onClick={() => setAssigneeFilter("All")} className="ml-1.5">
+                            <X className="w-2.5 h-2.5" />
+                          </button>
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
           {/* Greeting Section */}
           <div className="mb-6">
             <p className="text-sm text-gray-500 mb-1">
@@ -1216,6 +1460,21 @@ export default function MyTasks() {
                                 {column.status}
                               </Badge>
                             </div>
+                            {/* Due Date Badge */}
+                            {task.dueDate && (
+                              <div className="mb-2">
+                                {(() => {
+                                  const dueDateInfo = getDueDateStatus(task.dueDate);
+                                  return (
+                                    <Badge variant="outline" className={`${dueDateInfo.color} border text-[10px] px-1.5 py-0.5`}>
+                                      <Clock className="w-2.5 h-2.5 mr-1" />
+                                      {dueDateInfo.text}
+                                    </Badge>
+                                  );
+                                })()}
+                              </div>
+                            )}
+
                             <div className="flex items-center justify-between mb-3">
                               <div className={`flex items-center gap-3 text-xs ${
                                 column.status === "Completed" ? "text-gray-400" : "text-gray-500"
@@ -1335,7 +1594,7 @@ export default function MyTasks() {
                   {filteredTasks.length === 0 ? (
                     <div className="text-center py-8">
                       <p className="text-gray-500 text-sm">No tasks found matching your filters</p>
-                      {(searchQuery || statusFilter !== "All") && (
+                      {(searchQuery || statusFilter !== "All" || assigneeFilter !== "All") && (
                         <Button variant="link" size="sm" onClick={clearAllFilters} className="mt-2">
                           Clear filters
                         </Button>
@@ -1347,6 +1606,7 @@ export default function MyTasks() {
                       <TableRow className="border-gray-200 hover:bg-transparent">
                         <TableHead className="text-xs font-medium text-gray-600">Task Name</TableHead>
                         <TableHead className="text-xs font-medium text-gray-600 text-center">Assignee</TableHead>
+                        <TableHead className="text-xs font-medium text-gray-600 text-center">Due Date</TableHead>
                         <TableHead className="text-xs font-medium text-gray-600 text-center">Status</TableHead>
                         <TableHead className="w-[50px]"></TableHead>
                       </TableRow>
@@ -1388,6 +1648,21 @@ export default function MyTasks() {
                             </div>
                           </TableCell>
                           <TableCell className="text-center">
+                            {task.dueDate ? (
+                              (() => {
+                                const dueDateInfo = getDueDateStatus(task.dueDate);
+                                return (
+                                  <Badge variant="outline" className={`${dueDateInfo.color} border font-medium text-xs px-2 py-1`}>
+                                    <Clock className="w-3 h-3 mr-1" />
+                                    {dueDateInfo.text}
+                                  </Badge>
+                                );
+                              })()
+                            ) : (
+                              <span className="text-xs text-gray-400">-</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-center">
                             <Badge variant="outline" className={`${task.statusColor} border font-medium`}>
                               {task.status}
                             </Badge>
@@ -1423,6 +1698,61 @@ export default function MyTasks() {
 
             {/* Sidebar - Schedule & Notes */}
             <div className="col-span-1 space-y-4">
+              {/* Upcoming Deadlines Widget */}
+              <Card className="border-gray-200">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-orange-500" />
+                      Próximos Vencimientos
+                    </CardTitle>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {(() => {
+                    const upcomingTasks = getUpcomingTasks();
+                    if (upcomingTasks.length === 0) {
+                      return (
+                        <p className="text-xs text-gray-500 text-center py-4">
+                          No hay tareas con fecha de vencimiento próxima
+                        </p>
+                      );
+                    }
+                    return upcomingTasks.map((task) => {
+                      const dueDateInfo = getDueDateStatus(task.dueDate);
+                      return (
+                        <div
+                          key={task.id}
+                          onClick={() => handleEditTask(task)}
+                          className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 cursor-pointer transition-colors"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-medium text-gray-900 truncate mb-1">
+                                {task.name}
+                              </p>
+                              <div className="flex items-center gap-2">
+                                <Avatar className="h-4 w-4">
+                                  <AvatarFallback className={`${task.assignee.color} text-white text-[8px]`}>
+                                    {task.assignee.initials}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <Badge variant="outline" className={`${dueDateInfo.color} border text-[9px] px-1 py-0`}>
+                                  {dueDateInfo.text}
+                                </Badge>
+                              </div>
+                            </div>
+                            <Badge variant="outline" className={`${task.statusColor} border text-[9px] px-1.5 py-0 flex-shrink-0`}>
+                              {task.status}
+                            </Badge>
+                          </div>
+                        </div>
+                      );
+                    });
+                  })()}
+                </CardContent>
+              </Card>
+
               {/* Schedule Widget */}
               <Card className="border-gray-200">
                 <CardHeader className="pb-3">
@@ -1696,6 +2026,16 @@ export default function MyTasks() {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
+          <div>
+            <Label htmlFor="task-due-date">Due Date (Optional)</Label>
+            <Input
+              id="task-due-date"
+              type="date"
+              value={taskForm.dueDate ? new Date(taskForm.dueDate).toISOString().split('T')[0] : ''}
+              onChange={(e) => setTaskForm({ ...taskForm, dueDate: e.target.value ? new Date(e.target.value).toISOString() : '' })}
+              className="mt-2"
+            />
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setAddTaskDialog(false)}>Cancel</Button>
@@ -1724,28 +2064,43 @@ export default function MyTasks() {
             />
           </div>
 
-          {/* Status */}
-          <div>
-            <Label htmlFor="edit-task-status" className="text-sm font-semibold">Status</Label>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="w-full mt-2 justify-between">
-                  {taskForm.status}
-                  <ChevronDown className="w-4 h-4 ml-2" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-full">
-                <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "Pending" })}>
-                  Pending
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "In Progress" })}>
-                  In Progress
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "Completed" })}>
-                  Completed
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+          {/* Status and Due Date Row */}
+          <div className="grid grid-cols-2 gap-4">
+            {/* Status */}
+            <div>
+              <Label htmlFor="edit-task-status" className="text-sm font-semibold">Status</Label>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" className="w-full mt-2 justify-between">
+                    {taskForm.status}
+                    <ChevronDown className="w-4 h-4 ml-2" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-full">
+                  <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "Pending" })}>
+                    Pending
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "In Progress" })}>
+                    In Progress
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "Completed" })}>
+                    Completed
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
+            {/* Due Date */}
+            <div>
+              <Label htmlFor="edit-task-due-date" className="text-sm font-semibold">Due Date</Label>
+              <Input
+                id="edit-task-due-date"
+                type="date"
+                value={taskForm.dueDate ? new Date(taskForm.dueDate).toISOString().split('T')[0] : ''}
+                onChange={(e) => setTaskForm({ ...taskForm, dueDate: e.target.value ? new Date(e.target.value).toISOString() : '' })}
+                className="mt-2"
+              />
+            </div>
           </div>
 
           {/* Assignee Info */}
@@ -1937,22 +2292,45 @@ export default function MyTasks() {
               {taskForm.attachmentsList.length > 0 && (
                 <div className="space-y-2 p-3 bg-gray-50 rounded-lg border border-gray-200">
                   {taskForm.attachmentsList.map((attachment) => (
-                    <div key={attachment.id} className="flex items-center justify-between bg-white p-2 rounded-lg border border-gray-200">
-                      <div className="flex items-center gap-2">
-                        <Paperclip className="w-4 h-4 text-gray-400" />
-                        <div>
-                          <p className="text-sm font-medium text-gray-900">{attachment.name}</p>
+                    <div key={attachment.id} className="flex items-center justify-between bg-white p-2.5 rounded-lg border border-gray-200 hover:shadow-sm transition-shadow">
+                      <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                        {getFileIcon(attachment.type)}
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-gray-900 truncate">{attachment.name}</p>
                           <p className="text-xs text-gray-500">{attachment.size}</p>
                         </div>
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 w-6 p-0"
-                        onClick={() => handleRemoveAttachment(attachment.id)}
-                      >
-                        <X className="w-3.5 h-3.5 text-red-500" />
-                      </Button>
+                      <div className="flex items-center gap-1 ml-2">
+                        {attachment.type.startsWith('image/') && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 w-7 p-0"
+                            onClick={() => handlePreviewImage(attachment)}
+                            title="Preview image"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-blue-600" />
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 w-7 p-0"
+                          onClick={() => handleDownloadAttachment(attachment)}
+                          title="Download file"
+                        >
+                          <Download className="w-3.5 h-3.5 text-green-600" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 w-7 p-0"
+                          onClick={() => handleRemoveAttachment(attachment.id)}
+                          title="Remove file"
+                        >
+                          <X className="w-3.5 h-3.5 text-red-500" />
+                        </Button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1962,6 +2340,7 @@ export default function MyTasks() {
                   type="file"
                   id="file-upload"
                   className="hidden"
+                  multiple
                   onChange={handleAddAttachment}
                 />
                 <Button
@@ -1971,7 +2350,7 @@ export default function MyTasks() {
                   onClick={() => document.getElementById('file-upload').click()}
                 >
                   <Paperclip className="w-4 h-4 mr-2" />
-                  Add Attachment
+                  Add Attachment(s)
                 </Button>
               </div>
             </div>
@@ -2009,6 +2388,40 @@ export default function MyTasks() {
         <DialogFooter>
           <Button variant="outline" onClick={() => setDeleteTaskDialog(false)}>Cancel</Button>
           <Button variant="destructive" onClick={handleConfirmDeleteTask}>Delete</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    {/* Image Preview Dialog */}
+    <Dialog open={showImagePreview} onOpenChange={setShowImagePreview}>
+      <DialogContent className="max-w-4xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center justify-between">
+            <span>{previewImage?.name}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleDownloadAttachment(previewImage)}
+            >
+              <Download className="w-4 h-4 mr-2" />
+              Download
+            </Button>
+          </DialogTitle>
+        </DialogHeader>
+        <div className="flex items-center justify-center bg-gray-50 rounded-lg p-4">
+          {previewImage?.url && (
+            <img
+              src={previewImage.url}
+              alt={previewImage.name}
+              className="max-w-full max-h-[70vh] object-contain rounded-lg"
+            />
+          )}
+        </div>
+        <DialogFooter>
+          <div className="flex items-center justify-between w-full">
+            <p className="text-xs text-gray-500">{previewImage?.size}</p>
+            <Button variant="outline" onClick={() => setShowImagePreview(false)}>Close</Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
