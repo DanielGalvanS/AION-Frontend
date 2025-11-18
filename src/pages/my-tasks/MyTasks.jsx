@@ -1,4 +1,7 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { tasksService } from "@/services/tasksService";
+import { usersService } from "@/services/usersService";
+import { useAuth } from "@/lib/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -59,38 +62,25 @@ import {
 } from "lucide-react";
 
 export default function MyTasks() {
+  const { user } = useAuth();
   const [viewMode, setViewMode] = useState("table"); // "table" or "kanban"
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  // Mock Data - My Tasks (esto se reemplazará con datos reales de tu API)
-  const [myTasks, setMyTasks] = useState([
-    {
-      id: 1,
-      name: "Revisar logs críticos del servidor API",
-      comments: 7,
-      attachments: 2,
-      assignee: { name: "Carlos Pérez", initials: "CP", color: "bg-blue-500" },
-      status: "In Progress",
-      statusColor: "bg-emerald-100 text-emerald-700 border-emerald-200"
-    },
-    {
-      id: 2,
-      name: "Configurar alertas para base de datos",
-      comments: 3,
-      attachments: 1,
-      assignee: { name: "María García", initials: "MG", color: "bg-pink-500" },
-      status: "Pending",
-      statusColor: "bg-amber-100 text-amber-700 border-amber-200"
-    },
-    {
-      id: 3,
-      name: "Actualizar documentación de métricas",
-      comments: 5,
-      attachments: 8,
-      assignee: { name: "Ana López", initials: "AL", color: "bg-purple-500" },
-      status: "Completed",
-      statusColor: "bg-blue-100 text-blue-700 border-blue-200"
-    }
-  ]);
+  // Available team members for assignment - will be populated from tasks
+  const [availableUsers, setAvailableUsers] = useState([]);
+
+  // Mock Jira tickets
+  const jiraTickets = [
+    { key: "PROJ-123", summary: "Implement OAuth2 authentication flow" },
+    { key: "PROJ-124", summary: "Fix memory leak in API server" },
+    { key: "PROJ-125", summary: "Update API documentation" },
+    { key: "PROJ-126", summary: "Refactor claims processing pipeline" },
+    { key: "PROJ-127", summary: "Add dark mode to dashboard" }
+  ];
+
+  // Tasks from backend
+  const [myTasks, setMyTasks] = useState([]);
 
   // Search and Filter State
   const [searchQuery, setSearchQuery] = useState("");
@@ -119,6 +109,28 @@ export default function MyTasks() {
   const [editingColumnName, setEditingColumnName] = useState("");
   const [newColumnColor, setNewColumnColor] = useState("gray");
 
+  // Task Dialog States
+  const [addTaskDialog, setAddTaskDialog] = useState(false);
+  const [editTaskDialog, setEditTaskDialog] = useState(false);
+  const [deleteTaskDialog, setDeleteTaskDialog] = useState(false);
+  const [selectedTask, setSelectedTask] = useState(null);
+  const [taskForm, setTaskForm] = useState({
+    name: "",
+    status: "Pending",
+    assignee: { name: "Carlos Pérez", initials: "CP", color: "bg-blue-500" },
+    commentsList: [],
+    attachmentsList: []
+  });
+  const [newComment, setNewComment] = useState("");
+  const [showAssigneeDropdown, setShowAssigneeDropdown] = useState(false);
+  const [assigneeSearch, setAssigneeSearch] = useState("");
+  const [selectedAssigneeIndex, setSelectedAssigneeIndex] = useState(0);
+  const [assigneeUserStartedTyping, setAssigneeUserStartedTyping] = useState(false);
+  const [showMentionDropdown, setShowMentionDropdown] = useState(false);
+  const [mentionSearch, setMentionSearch] = useState("");
+  const [cursorPosition, setCursorPosition] = useState(0);
+  const [selectedMentionIndex, setSelectedMentionIndex] = useState(0);
+
   // Available colors for columns
   const columnColors = [
     { name: "amber", label: "Amber", class: "bg-amber-500" },
@@ -131,6 +143,109 @@ export default function MyTasks() {
     { name: "teal", label: "Teal", class: "bg-teal-500" },
     { name: "indigo", label: "Indigo", class: "bg-indigo-500" },
   ];
+
+  // Helper: Map backend status to frontend display status
+  const backendToFrontendStatus = (backendStatus) => {
+    const map = {
+      'pending': 'Pending',
+      'in_progress': 'In Progress',
+      'completed': 'Completed',
+      'cancelled': 'Completed'
+    };
+    return map[backendStatus] || 'Pending';
+  };
+
+  // Helper: Map frontend status to backend status
+  const frontendToBackendStatus = (frontendStatus) => {
+    const map = {
+      'Pending': 'pending',
+      'In Progress': 'in_progress',
+      'Completed': 'completed'
+    };
+    return map[frontendStatus] || 'pending';
+  };
+
+  // Helper: Get status color
+  const getStatusColor = (status) => {
+    const colorMap = {
+      "Pending": "bg-amber-100 text-amber-700 border-amber-200",
+      "In Progress": "bg-emerald-100 text-emerald-700 border-emerald-200",
+      "Completed": "bg-blue-100 text-blue-700 border-blue-200"
+    };
+    return colorMap[status] || "bg-gray-100 text-gray-700 border-gray-200";
+  };
+
+  // Helper: Map backend task to frontend format
+  const mapBackendTaskToFrontend = (backendTask) => {
+    const frontendStatus = backendToFrontendStatus(backendTask.status);
+    return {
+      id: backendTask.id,
+      name: backendTask.title,
+      status: frontendStatus,
+      statusColor: getStatusColor(frontendStatus),
+      assignee: backendTask.assignee ? {
+        id: backendTask.assignee.id, // Save user ID
+        name: backendTask.assignee.display_name,
+        initials: backendTask.assignee.display_name
+          .split(' ')
+          .map(n => n[0])
+          .join('')
+          .toUpperCase()
+          .slice(0, 2),
+        color: "bg-blue-500"
+      } : null,
+      // Use mock arrays with length from backend counters for display
+      commentsList: Array(backendTask.comments_count || 0).fill(null),
+      attachmentsList: Array(backendTask.attachments_count || 0).fill(null)
+    };
+  };
+
+  // Fetch tasks from backend
+  const fetchTasks = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await tasksService.getAll();
+      const tasks = (response.tasks || []).map(mapBackendTaskToFrontend);
+      setMyTasks(tasks);
+    } catch (err) {
+      console.error('Error fetching tasks:', err);
+      setError('Error al cargar las tareas');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Fetch users from backend
+  const fetchUsers = async () => {
+    try {
+      const response = await usersService.getAll();
+      const users = (response.users || []).map(user => ({
+        id: user.id,
+        name: user.display_name,
+        email: user.email,
+        initials: user.display_name
+          .split(' ')
+          .map(n => n[0])
+          .join('')
+          .toUpperCase()
+          .slice(0, 2),
+        color: "bg-blue-500", // Podrías asignar colores diferentes basados en algún criterio
+        avatar_url: user.avatar_url,
+        role: user.role
+      }));
+      setAvailableUsers(users);
+    } catch (err) {
+      console.error('Error fetching users:', err);
+      // No mostrar error crítico, solo log
+    }
+  };
+
+  // Load tasks and users on mount
+  useEffect(() => {
+    fetchTasks();
+    fetchUsers();
+  }, []);
 
   // Column Management Functions
   const handleEditColumn = (column) => {
@@ -180,6 +295,430 @@ export default function MyTasks() {
     setAddColumnDialog(false);
     setEditingColumnName("");
     setNewColumnColor("gray");
+  };
+
+  // Task Management Functions
+  const handleAddTask = () => {
+    // Assign to current user by default
+    const currentUserAssignee = availableUsers.find(u => u.id === user?.id) || availableUsers[0] || null;
+
+    setTaskForm({
+      name: "",
+      status: "Pending",
+      assignee: currentUserAssignee,
+      commentsList: [],
+      attachmentsList: []
+    });
+    setAddTaskDialog(true);
+  };
+
+  const handleSaveNewTask = async () => {
+    if (!taskForm.name.trim()) return;
+
+    try {
+      const backendStatus = frontendToBackendStatus(taskForm.status);
+      const newTaskData = {
+        title: taskForm.name,
+        status: backendStatus,
+        priority: 'medium', // Default priority
+      };
+
+      // Add assigned_to if assignee has an ID
+      if (taskForm.assignee && taskForm.assignee.id) {
+        newTaskData.assigned_to = taskForm.assignee.id;
+      }
+
+      const createdTask = await tasksService.create(newTaskData);
+      const frontendTask = mapBackendTaskToFrontend(createdTask);
+
+      setMyTasks([...myTasks, frontendTask]);
+      setAddTaskDialog(false);
+
+      // Reset form with current user as assignee
+      const currentUserAssignee = availableUsers.find(u => u.id === user?.id) || availableUsers[0] || null;
+      setTaskForm({
+        name: "",
+        status: "Pending",
+        assignee: currentUserAssignee,
+        commentsList: [],
+        attachmentsList: []
+      });
+    } catch (err) {
+      console.error('Error creating task:', err);
+      alert('Error al crear la tarea');
+    }
+  };
+
+  const handleEditTask = async (task) => {
+    setSelectedTask(task);
+    setTaskForm({
+      name: task.name,
+      status: task.status,
+      assignee: task.assignee || { name: "Sin asignar", initials: "?", color: "bg-gray-400" },
+      commentsList: [],
+      attachmentsList: []
+    });
+    setNewComment("");
+    setAssigneeSearch(task.assignee ? task.assignee.name : ""); // Inicializar con el nombre del usuario asignado
+    setEditTaskDialog(true);
+
+    // Load comments and attachments from backend
+    try {
+      const [commentsData, attachmentsData] = await Promise.all([
+        tasksService.getComments(task.id),
+        tasksService.getAttachments(task.id)
+      ]);
+
+      setTaskForm(prev => ({
+        ...prev,
+        commentsList: commentsData.comments || [],
+        attachmentsList: attachmentsData.attachments || []
+      }));
+    } catch (err) {
+      console.error('Error loading task details:', err);
+    }
+  };
+
+  const handleSaveEditTask = async () => {
+    if (!taskForm.name.trim()) return;
+
+    try {
+      const backendStatus = frontendToBackendStatus(taskForm.status);
+      const updateData = {
+        title: taskForm.name,
+        status: backendStatus,
+      };
+
+      // Add assigned_to if assignee has an ID
+      if (taskForm.assignee && taskForm.assignee.id) {
+        updateData.assigned_to = taskForm.assignee.id;
+      }
+
+      const updatedTask = await tasksService.update(selectedTask.id, updateData);
+      const frontendTask = mapBackendTaskToFrontend(updatedTask);
+
+      setMyTasks(myTasks.map(task =>
+        task.id === selectedTask.id ? frontendTask : task
+      ));
+      setEditTaskDialog(false);
+      setSelectedTask(null);
+    } catch (err) {
+      console.error('Error updating task:', err);
+      alert('Error al actualizar la tarea');
+    }
+  };
+
+  const handleCommentChange = (e) => {
+    const value = e.target.value;
+    const cursorPos = e.target.selectionStart;
+
+    setNewComment(value);
+    setCursorPosition(cursorPos);
+
+    // Detectar si estamos escribiendo una mención
+    const textBeforeCursor = value.substring(0, cursorPos);
+    const atIndex = textBeforeCursor.lastIndexOf('@');
+    const hashIndex = textBeforeCursor.lastIndexOf('#');
+
+    // Verificar mención de usuario (@)
+    if (atIndex > -1 && atIndex > hashIndex) {
+      const afterAt = textBeforeCursor.substring(atIndex + 1);
+      if (!afterAt.includes(' ') && afterAt.length >= 0) {
+        setMentionSearch(afterAt.toLowerCase());
+        setShowMentionDropdown(true);
+        setSelectedMentionIndex(0); // Reset a la primera opción
+      } else {
+        setShowMentionDropdown(false);
+      }
+    }
+    // Verificar mención de ticket Jira (#)
+    else if (hashIndex > -1 && hashIndex > atIndex) {
+      const afterHash = textBeforeCursor.substring(hashIndex + 1);
+      if (!afterHash.includes(' ') && afterHash.length >= 0) {
+        setMentionSearch(afterHash.toUpperCase());
+        setShowMentionDropdown(true);
+        setSelectedMentionIndex(0); // Reset a la primera opción
+      } else {
+        setShowMentionDropdown(false);
+      }
+    } else {
+      setShowMentionDropdown(false);
+    }
+  };
+
+  const insertMention = (mention, type) => {
+    const textBeforeCursor = newComment.substring(0, cursorPosition);
+    const textAfterCursor = newComment.substring(cursorPosition);
+
+    const symbol = type === 'user' ? '@' : '#';
+    const lastSymbolIndex = textBeforeCursor.lastIndexOf(symbol);
+
+    const beforeMention = newComment.substring(0, lastSymbolIndex);
+    const mentionText = type === 'user' ? `@${mention.name}` : `#${mention.key}`;
+    const newText = beforeMention + mentionText + ' ' + textAfterCursor;
+
+    setNewComment(newText);
+    setShowMentionDropdown(false);
+    setMentionSearch("");
+    setSelectedMentionIndex(0);
+  };
+
+  const handleCommentKeyDown = (e, filteredOptions, isMentionMode) => {
+    // Si hay dropdown abierto, manejar navegación de menciones
+    if (showMentionDropdown) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedMentionIndex((prev) =>
+          prev < filteredOptions.length - 1 ? prev + 1 : 0
+        );
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedMentionIndex((prev) =>
+          prev > 0 ? prev - 1 : filteredOptions.length - 1
+        );
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const selected = filteredOptions[selectedMentionIndex];
+        if (selected) {
+          insertMention(selected, isMentionMode ? 'user' : 'jira');
+        }
+      } else if (e.key === 'Escape') {
+        setShowMentionDropdown(false);
+        setSelectedMentionIndex(0);
+      }
+    } else {
+      // Si NO hay dropdown, Enter envía el comentario
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        handleAddComment();
+      }
+      // Shift+Enter agrega nueva línea (comportamiento por defecto)
+    }
+  };
+
+  const handleAssigneeSearchChange = (e) => {
+    const value = e.target.value;
+    setAssigneeSearch(value);
+    setAssigneeUserStartedTyping(true);
+    setShowAssigneeDropdown(true);
+    setSelectedAssigneeIndex(0);
+  };
+
+  const handleAssigneeFocus = (e) => {
+    // Mostrar dropdown al hacer focus
+    setShowAssigneeDropdown(true);
+    setSelectedAssigneeIndex(0);
+    setAssigneeUserStartedTyping(false); // Reset typing flag to show all users
+    // Seleccionar todo el texto para facilitar el reemplazo
+    e.target.select();
+  };
+
+  const handleAssigneeKeyDown = (e, filteredUsers) => {
+    if (!showAssigneeDropdown) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedAssigneeIndex((prev) =>
+        prev < filteredUsers.length - 1 ? prev + 1 : 0
+      );
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedAssigneeIndex((prev) =>
+        prev > 0 ? prev - 1 : filteredUsers.length - 1
+      );
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const selected = filteredUsers[selectedAssigneeIndex];
+      if (selected) {
+        setTaskForm({ ...taskForm, assignee: selected });
+        setAssigneeSearch(selected.name);
+        setShowAssigneeDropdown(false);
+        setSelectedAssigneeIndex(0);
+        setAssigneeUserStartedTyping(false);
+      }
+    } else if (e.key === 'Escape') {
+      setShowAssigneeDropdown(false);
+      setAssigneeSearch(taskForm.assignee.name); // Restaurar el nombre del asignado actual
+      setSelectedAssigneeIndex(0);
+      setAssigneeUserStartedTyping(false);
+    }
+  };
+
+  const handleAddComment = async () => {
+    if (!newComment.trim() || !selectedTask) return;
+
+    // Optimistic update: mostrar comentario inmediatamente
+    const tempComment = {
+      id: `temp-${Date.now()}`,
+      content: newComment,
+      author: {
+        display_name: user?.user_metadata?.full_name || user?.email || 'Tú'
+      },
+      created_at: new Date().toISOString(),
+      _isTemp: true // Marca para identificarlo
+    };
+
+    // Agregar a la UI inmediatamente
+    setTaskForm(prev => ({
+      ...prev,
+      commentsList: [...prev.commentsList, tempComment]
+    }));
+
+    const commentText = newComment;
+    setNewComment("");
+    setShowMentionDropdown(false);
+
+    // Enviar al backend en segundo plano
+    try {
+      const commentData = {
+        content: commentText
+      };
+
+      const createdComment = await tasksService.createComment(selectedTask.id, commentData);
+
+      // Reemplazar comentario temporal con el real
+      setTaskForm(prev => ({
+        ...prev,
+        commentsList: prev.commentsList.map(c =>
+          c.id === tempComment.id ? createdComment : c
+        )
+      }));
+    } catch (err) {
+      console.error('Error creating comment:', err);
+      // Remover comentario temporal si falla
+      setTaskForm(prev => ({
+        ...prev,
+        commentsList: prev.commentsList.filter(c => c.id !== tempComment.id)
+      }));
+      alert('Error al crear el comentario');
+    }
+  };
+
+  const handleAddCommentAttachment = (e, commentId) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const attachment = {
+      id: Date.now(),
+      name: file.name,
+      size: `${(file.size / 1024).toFixed(1)} KB`,
+      type: file.type
+    };
+
+    // Si commentId es null, estamos agregando al nuevo comentario
+    // En producción, esto se manejaría diferente
+    console.log("Attachment for comment:", attachment);
+  };
+
+  const handleAddAttachment = async (e) => {
+    const file = e.target.files[0];
+    if (!file || !selectedTask) return;
+
+    try {
+      const uploadedFile = await tasksService.uploadAttachment(selectedTask.id, file);
+
+      setTaskForm({
+        ...taskForm,
+        attachmentsList: [...taskForm.attachmentsList, uploadedFile]
+      });
+    } catch (err) {
+      console.error('Error uploading attachment:', err);
+      alert('Error al subir el archivo');
+    }
+  };
+
+  const handleRemoveAttachment = async (attachmentId) => {
+    if (!selectedTask) return;
+
+    try {
+      await tasksService.deleteAttachment(selectedTask.id, attachmentId);
+      setTaskForm({
+        ...taskForm,
+        attachmentsList: taskForm.attachmentsList.filter(att => att.id !== attachmentId)
+      });
+    } catch (err) {
+      console.error('Error deleting attachment:', err);
+      alert('Error al eliminar el archivo');
+    }
+  };
+
+  // Función para resaltar menciones en comentarios
+  const highlightMentions = (text) => {
+    if (!text) return text;
+
+    const parts = [];
+    let lastIndex = 0;
+
+    // Regex para encontrar posibles @menciones y #tickets
+    const mentionRegex = /(@[^\s@]+(?:\s+[^\s@]+)*?)(?=\s|$|[.,!?;:])|#([A-Z]+-\d+)/g;
+    let match;
+
+    while ((match = mentionRegex.exec(text)) !== null) {
+      const fullMatch = match[0];
+      const isMention = fullMatch.startsWith('@');
+      const isTicket = fullMatch.startsWith('#');
+
+      // Si es una mención, verificar que el usuario exista en availableUsers
+      if (isMention) {
+        const mentionedName = fullMatch.substring(1); // Quitar el @
+        const userExists = availableUsers.some(user =>
+          user.name.toLowerCase() === mentionedName.toLowerCase() ||
+          user.email?.toLowerCase() === mentionedName.toLowerCase()
+        );
+
+        // Solo resaltar si el usuario existe
+        if (!userExists) {
+          continue; // Saltar esta mención, no resaltarla
+        }
+      }
+
+      // Agregar texto antes de la mención
+      if (match.index > lastIndex) {
+        parts.push(
+          <span key={`text-${lastIndex}`}>{text.substring(lastIndex, match.index)}</span>
+        );
+      }
+
+      // Agregar la mención resaltada
+      parts.push(
+        <span
+          key={`mention-${match.index}`}
+          className={`font-semibold ${
+            isMention
+              ? 'text-blue-600 bg-blue-50'
+              : 'text-purple-600 bg-purple-50'
+          } px-1 rounded`}
+        >
+          {fullMatch}
+        </span>
+      );
+
+      lastIndex = match.index + fullMatch.length;
+    }
+
+    // Agregar texto restante
+    if (lastIndex < text.length) {
+      parts.push(<span key={`text-${lastIndex}`}>{text.substring(lastIndex)}</span>);
+    }
+
+    return parts.length > 0 ? parts : text;
+  };
+
+  const handleDeleteTask = (task) => {
+    setSelectedTask(task);
+    setDeleteTaskDialog(true);
+  };
+
+  const handleConfirmDeleteTask = async () => {
+    try {
+      await tasksService.delete(selectedTask.id);
+      setMyTasks(myTasks.filter(task => task.id !== selectedTask.id));
+      setDeleteTaskDialog(false);
+      setSelectedTask(null);
+    } catch (err) {
+      console.error('Error deleting task:', err);
+      alert('Error al eliminar la tarea');
+    }
   };
 
   // Column Drag and Drop
@@ -238,7 +777,8 @@ export default function MyTasks() {
   };
 
   // Helper function to move and reorder tasks
-  const moveTask = (taskId, newStatus, targetTaskId = null, insertAfter = false) => {
+  const moveTask = async (taskId, newStatus, targetTaskId = null, insertAfter = false) => {
+    // Optimistic update - update UI immediately
     setMyTasks(prevTasks => {
       const tasksCopy = [...prevTasks];
       const draggedTaskIndex = tasksCopy.findIndex(t => t.id === taskId);
@@ -248,12 +788,7 @@ export default function MyTasks() {
       const updatedTask = {
         ...draggedTaskObj,
         status: newStatus,
-        statusColor:
-          newStatus === "In Progress"
-            ? "bg-emerald-100 text-emerald-700 border-emerald-200"
-            : newStatus === "Pending"
-            ? "bg-amber-100 text-amber-700 border-amber-200"
-            : "bg-blue-100 text-blue-700 border-blue-200"
+        statusColor: getStatusColor(newStatus)
       };
 
       // Remove from original position
@@ -285,6 +820,16 @@ export default function MyTasks() {
 
       return tasksCopy;
     });
+
+    // Update backend
+    try {
+      const backendStatus = frontendToBackendStatus(newStatus);
+      await tasksService.update(taskId, { status: backendStatus });
+    } catch (err) {
+      console.error('Error updating task status:', err);
+      // Revert on error - refetch tasks
+      fetchTasks();
+    }
   };
 
   // Drag and Drop Handlers
@@ -592,6 +1137,35 @@ export default function MyTasks() {
     return colorMap[color] || colorMap.gray;
   };
 
+  // Show loading state
+  if (loading) {
+    return (
+      <div className="h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Cargando tareas...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error state
+  if (error) {
+    return (
+      <div className="h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-red-500 mb-4">
+            <svg className="w-16 h-16 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+          <h3 className="text-lg font-semibold text-gray-900 mb-2">{error}</h3>
+          <Button onClick={fetchTasks}>Reintentar</Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <TooltipProvider>
     <div className="h-screen bg-background flex flex-col">
@@ -676,9 +1250,11 @@ export default function MyTasks() {
                   Kanban
                 </Button>
               </div>
-              <Button size="sm" className="bg-blue-600 hover:bg-blue-700">
+
+              {/* Add Task Button */}
+              <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={handleAddTask}>
                 <Plus className="w-4 h-4 mr-2" />
-                New Task
+                Add Task
               </Button>
             </div>
           </div>
@@ -827,9 +1403,15 @@ export default function MyTasks() {
                             >
                           <CardContent className="p-4">
                             <div className="flex items-start justify-between mb-3">
-                              <p className={`text-sm font-semibold flex-1 pr-2 ${
-                                column.status === "Completed" ? "text-gray-500 line-through" : "text-gray-900"
-                              }`}>
+                              <p
+                                className={`text-sm font-semibold flex-1 pr-2 cursor-pointer hover:underline ${
+                                  column.status === "Completed" ? "text-gray-500 line-through" : "text-gray-900"
+                                }`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleEditTask(task);
+                                }}
+                              >
                                 {task.name}
                               </p>
                               <Badge variant="outline" className={`${colorClasses.badgeBg} ${colorClasses.badgeText} ${colorClasses.badgeBorder} text-xs`}>
@@ -841,33 +1423,42 @@ export default function MyTasks() {
                               <div className={`flex items-center gap-3 text-xs ${
                                 column.status === "Completed" ? "text-gray-400" : "text-gray-500"
                               }`}>
-                                {task.comments > 0 && (
+                                {task.commentsList && task.commentsList.length > 0 && (
                                   <div className="flex items-center gap-1">
                                     <MessageSquare className="w-3.5 h-3.5" />
-                                    <span>{task.comments}</span>
+                                    <span>{task.commentsList.length}</span>
                                   </div>
                                 )}
-                                {task.attachments > 0 && (
+                                {task.attachmentsList && task.attachmentsList.length > 0 && (
                                   <div className="flex items-center gap-1">
                                     <Paperclip className="w-3.5 h-3.5" />
-                                    <span>{task.attachments}</span>
+                                    <span>{task.attachmentsList.length}</span>
                                   </div>
                                 )}
                               </div>
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <Avatar className={`h-7 w-7 border-2 border-white shadow-sm cursor-pointer ${
-                                    column.status === "Completed" ? "opacity-70" : ""
-                                  }`}>
-                                    <AvatarFallback className={`${task.assignee.color} text-white text-xs font-semibold`}>
-                                      {task.assignee.initials}
-                                    </AvatarFallback>
-                                  </Avatar>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                  <p>{task.assignee.name}</p>
-                                </TooltipContent>
-                              </Tooltip>
+                              {task.assignee && (
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Avatar className={`h-7 w-7 border-2 border-white shadow-sm cursor-pointer ${
+                                      column.status === "Completed" ? "opacity-70" : ""
+                                    }`}>
+                                      <AvatarFallback className={`${task.assignee.color} text-white text-xs font-semibold`}>
+                                        {task.assignee.initials}
+                                      </AvatarFallback>
+                                    </Avatar>
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    <p>{task.assignee.name}</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              )}
+                              {!task.assignee && (
+                                <Avatar className="h-7 w-7 border-2 border-white shadow-sm">
+                                  <AvatarFallback className="bg-gray-400 text-white text-xs font-semibold">
+                                    ?
+                                  </AvatarFallback>
+                                </Avatar>
+                              )}
                             </div>
                             {/* Dynamic action buttons based on column */}
                             {column.status === "Pending" && (
@@ -978,27 +1569,32 @@ export default function MyTasks() {
                           <TableCell>
                             <div className="flex items-center gap-3">
                               <div className="flex items-center gap-2 text-gray-400">
-                                {task.comments > 0 && (
+                                {task.commentsList && task.commentsList.length > 0 && (
                                   <div className="flex items-center gap-1">
                                     <MessageSquare className="w-3.5 h-3.5" />
-                                    <span className="text-xs">{task.comments}</span>
+                                    <span className="text-xs">{task.commentsList.length}</span>
                                   </div>
                                 )}
-                                {task.attachments > 0 && (
+                                {task.attachmentsList && task.attachmentsList.length > 0 && (
                                   <div className="flex items-center gap-1">
                                     <Paperclip className="w-3.5 h-3.5" />
-                                    <span className="text-xs">{task.attachments}</span>
+                                    <span className="text-xs">{task.attachmentsList.length}</span>
                                   </div>
                                 )}
                               </div>
-                              <span className="text-sm font-medium">{task.name}</span>
+                              <span
+                                className="text-sm font-medium cursor-pointer hover:underline"
+                                onClick={() => handleEditTask(task)}
+                              >
+                                {task.name}
+                              </span>
                             </div>
                           </TableCell>
                           <TableCell className="text-center">
                             <div className="flex items-center justify-center">
                               <Avatar className="h-7 w-7">
-                                <AvatarFallback className={`${task.assignee.color} text-white text-xs font-semibold`}>
-                                  {task.assignee.initials}
+                                <AvatarFallback className={`${task.assignee ? task.assignee.color : 'bg-gray-400'} text-white text-xs font-semibold`}>
+                                  {task.assignee ? task.assignee.initials : '?'}
                                 </AvatarFallback>
                               </Avatar>
                             </div>
@@ -1016,9 +1612,15 @@ export default function MyTasks() {
                                 </Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
-                                <DropdownMenuItem>View details</DropdownMenuItem>
-                                <DropdownMenuItem>Edit task</DropdownMenuItem>
-                                <DropdownMenuItem>Mark as complete</DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => handleEditTask(task)}>
+                                  <Edit className="w-4 h-4 mr-2" />
+                                  Edit task
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={() => handleDeleteTask(task)} className="text-red-600">
+                                  <Trash className="w-4 h-4 mr-2" />
+                                  Delete task
+                                </DropdownMenuItem>
                               </DropdownMenuContent>
                             </DropdownMenu>
                           </TableCell>
@@ -1262,6 +1864,385 @@ export default function MyTasks() {
             setNewColumnColor("gray");
           }}>Cancel</Button>
           <Button onClick={handleAddColumn}>Add Column</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    {/* Add Task Dialog */}
+    <Dialog open={addTaskDialog} onOpenChange={setAddTaskDialog}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add New Task</DialogTitle>
+          <DialogDescription>Create a new task for your workflow</DialogDescription>
+        </DialogHeader>
+        <div className="py-4 space-y-4">
+          <div>
+            <Label htmlFor="task-name">Task Name</Label>
+            <Input
+              id="task-name"
+              value={taskForm.name}
+              onChange={(e) => setTaskForm({ ...taskForm, name: e.target.value })}
+              placeholder="Enter task name..."
+              className="mt-2"
+            />
+          </div>
+          <div>
+            <Label htmlFor="task-status">Status</Label>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="w-full mt-2 justify-between">
+                  {taskForm.status}
+                  <ChevronDown className="w-4 h-4 ml-2" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-full">
+                <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "Pending" })}>
+                  Pending
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "In Progress" })}>
+                  In Progress
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "Completed" })}>
+                  Completed
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setAddTaskDialog(false)}>Cancel</Button>
+          <Button onClick={handleSaveNewTask}>Add Task</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    {/* Edit Task Dialog */}
+    <Dialog open={editTaskDialog} onOpenChange={setEditTaskDialog}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Task Details</DialogTitle>
+          <DialogDescription>View and edit task information</DialogDescription>
+        </DialogHeader>
+        <div className="py-4 space-y-5">
+          {/* Task Name */}
+          <div>
+            <Label htmlFor="edit-task-name" className="text-sm font-semibold">Task Name</Label>
+            <Input
+              id="edit-task-name"
+              value={taskForm.name}
+              onChange={(e) => setTaskForm({ ...taskForm, name: e.target.value })}
+              placeholder="Enter task name..."
+              className="mt-2"
+            />
+          </div>
+
+          {/* Status */}
+          <div>
+            <Label htmlFor="edit-task-status" className="text-sm font-semibold">Status</Label>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="w-full mt-2 justify-between">
+                  {taskForm.status}
+                  <ChevronDown className="w-4 h-4 ml-2" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-full">
+                <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "Pending" })}>
+                  Pending
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "In Progress" })}>
+                  In Progress
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "Completed" })}>
+                  Completed
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          {/* Assignee Info */}
+          <div>
+            <Label className="text-sm font-semibold">Assigned To</Label>
+            <div className="relative mt-2">
+              <div className="flex items-center gap-2">
+                <Avatar className="h-6 w-6 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none z-10">
+                  <AvatarFallback className={`${taskForm.assignee.color} text-white text-[10px] font-semibold`}>
+                    {taskForm.assignee.initials}
+                  </AvatarFallback>
+                </Avatar>
+                <Input
+                  placeholder="Unassigned"
+                  value={assigneeSearch}
+                  onChange={handleAssigneeSearchChange}
+                  onKeyDown={(e) => {
+                    const filteredUsers = assigneeUserStartedTyping && assigneeSearch.trim()
+                      ? availableUsers.filter(user =>
+                          user.name.toLowerCase().includes(assigneeSearch.toLowerCase()) &&
+                          user.name !== taskForm.assignee.name
+                        )
+                      : availableUsers.filter(user => user.name !== taskForm.assignee.name);
+                    handleAssigneeKeyDown(e, filteredUsers);
+                  }}
+                  onFocus={handleAssigneeFocus}
+                  onBlur={() => setTimeout(() => setShowAssigneeDropdown(false), 200)}
+                  className="pl-10 text-sm"
+                />
+              </div>
+
+              {/* Dropdown */}
+              {showAssigneeDropdown && (
+                <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+                  {(assigneeUserStartedTyping && assigneeSearch.trim()
+                    ? availableUsers.filter(user =>
+                        user.name.toLowerCase().includes(assigneeSearch.toLowerCase()) &&
+                        user.name !== taskForm.assignee.name
+                      )
+                    : availableUsers.filter(user => user.name !== taskForm.assignee.name)
+                  ).map((user, index) => (
+                    <div
+                      key={user.name}
+                      className={`px-3 py-2.5 cursor-pointer flex items-center gap-2.5 ${
+                        index === selectedAssigneeIndex ? 'bg-blue-50 border-l-2 border-blue-500' : 'hover:bg-gray-50'
+                      }`}
+                      onClick={() => {
+                        setTaskForm({ ...taskForm, assignee: user });
+                        setAssigneeSearch(user.name);
+                        setShowAssigneeDropdown(false);
+                        setSelectedAssigneeIndex(0);
+                        setAssigneeUserStartedTyping(false);
+                      }}
+                    >
+                      <Avatar className="h-6 w-6">
+                        <AvatarFallback className={`${user.color} text-white text-[10px] font-semibold`}>
+                          {user.initials}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="text-sm">{user.name}</span>
+                    </div>
+                  ))}
+                  {assigneeUserStartedTyping && assigneeSearch.trim() &&
+                   availableUsers.filter(user =>
+                     user.name.toLowerCase().includes(assigneeSearch.toLowerCase()) &&
+                     user.name !== taskForm.assignee.name
+                   ).length === 0 && (
+                    <div className="px-3 py-2.5 text-sm text-gray-500 text-center">
+                      No users found
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Comments Section */}
+          <div>
+            <Label className="text-sm font-semibold">Comments ({taskForm.commentsList.length})</Label>
+            <div className="mt-2 space-y-3">
+              {taskForm.commentsList.length > 0 ? (
+                <div className="max-h-48 overflow-y-auto space-y-2 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                  {taskForm.commentsList.map((comment) => {
+                    // Handle backend comment structure
+                    const authorName = comment.author?.display_name || comment.author || 'Usuario';
+                    const commentText = comment.content || comment.text || '';
+                    const commentTime = comment.created_at
+                      ? new Date(comment.created_at).toLocaleString('es-ES', {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })
+                      : comment.time || '';
+
+                    return (
+                      <div key={comment.id} className="bg-white p-3 rounded-lg border border-gray-200">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-xs font-semibold text-gray-900">{authorName}</span>
+                          <span className="text-xs text-gray-500">{commentTime}</span>
+                        </div>
+                        <div className="text-sm text-gray-700">{highlightMentions(commentText)}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-sm text-gray-500 italic p-3 bg-gray-50 rounded-lg border border-gray-200">No comments yet</p>
+              )}
+              <div className="relative">
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    {(() => {
+                      const isMentionMode = newComment.substring(0, cursorPosition).lastIndexOf('@') > newComment.substring(0, cursorPosition).lastIndexOf('#');
+                      const filteredOptions = isMentionMode
+                        ? availableUsers.filter(user => user.name.toLowerCase().includes(mentionSearch))
+                        : jiraTickets.filter(ticket => ticket.key.includes(mentionSearch) || ticket.summary.toLowerCase().includes(mentionSearch.toLowerCase()));
+
+                      return (
+                        <>
+                          <Input
+                            placeholder="Add a comment... (use @ for mentions, # for Jira tickets)"
+                            value={newComment}
+                            onChange={handleCommentChange}
+                            onKeyDown={(e) => handleCommentKeyDown(e, filteredOptions, isMentionMode)}
+                          />
+                          {/* Dropdown de menciones */}
+                          {showMentionDropdown && (
+                            <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                              {isMentionMode ? (
+                                // Mostrar usuarios
+                                <>
+                                  <div className="px-3 py-2 text-xs font-semibold text-gray-500 border-b">Mention user</div>
+                                  {filteredOptions.map((user, index) => (
+                                    <div
+                                      key={user.name}
+                                      className={`px-3 py-2 cursor-pointer flex items-center gap-2 ${
+                                        index === selectedMentionIndex ? 'bg-blue-50 border-l-2 border-blue-500' : 'hover:bg-gray-50'
+                                      }`}
+                                      onClick={() => insertMention(user, 'user')}
+                                    >
+                                      <Avatar className="h-6 w-6">
+                                        <AvatarFallback className={`${user.color} text-white text-xs font-semibold`}>
+                                          {user.initials}
+                                        </AvatarFallback>
+                                      </Avatar>
+                                      <span className="text-sm">{user.name}</span>
+                                    </div>
+                                  ))}
+                                </>
+                              ) : (
+                                // Mostrar tickets de Jira
+                                <>
+                                  <div className="px-3 py-2 text-xs font-semibold text-gray-500 border-b">Jira tickets</div>
+                                  {filteredOptions.map((ticket, index) => (
+                                    <div
+                                      key={ticket.key}
+                                      className={`px-3 py-2 cursor-pointer ${
+                                        index === selectedMentionIndex ? 'bg-purple-50 border-l-2 border-purple-500' : 'hover:bg-gray-50'
+                                      }`}
+                                      onClick={() => insertMention(ticket, 'jira')}
+                                    >
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-sm font-semibold text-purple-600">{ticket.key}</span>
+                                      </div>
+                                      <p className="text-xs text-gray-600 truncate">{ticket.summary}</p>
+                                    </div>
+                                  ))}
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </div>
+                  <label htmlFor="comment-attachment" className="cursor-pointer">
+                    <Button type="button" variant="outline" size="sm" onClick={() => document.getElementById('comment-attachment').click()}>
+                      <Paperclip className="w-4 h-4" />
+                    </Button>
+                  </label>
+                  <input
+                    type="file"
+                    id="comment-attachment"
+                    className="hidden"
+                    onChange={handleAddCommentAttachment}
+                  />
+                  <Button onClick={handleAddComment} size="sm">
+                    <MessageSquare className="w-4 h-4" />
+                  </Button>
+                </div>
+                <p className="text-xs text-gray-500 mt-1">
+                  Tip: Use @ to mention users, # to reference Jira tickets
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Attachments Section */}
+          <div>
+            <Label className="text-sm font-semibold">Attachments ({taskForm.attachmentsList.length})</Label>
+            <div className="mt-2 space-y-3">
+              {taskForm.attachmentsList.length > 0 && (
+                <div className="space-y-2 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                  {taskForm.attachmentsList.map((attachment) => {
+                    // Handle backend attachment structure
+                    const fileName = attachment.original_name || attachment.name || 'archivo';
+                    const fileSize = attachment.size_bytes
+                      ? `${(attachment.size_bytes / 1024 / 1024).toFixed(2)} MB`
+                      : attachment.size || '';
+
+                    return (
+                      <div key={attachment.id} className="flex items-center justify-between bg-white p-2 rounded-lg border border-gray-200">
+                        <div className="flex items-center gap-2">
+                          <Paperclip className="w-4 h-4 text-gray-400" />
+                          <div>
+                            <p className="text-sm font-medium text-gray-900">{fileName}</p>
+                            <p className="text-xs text-gray-500">{fileSize}</p>
+                          </div>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 w-6 p-0"
+                          onClick={() => handleRemoveAttachment(attachment.id)}
+                        >
+                          <X className="w-3.5 h-3.5 text-red-500" />
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              <div>
+                <input
+                  type="file"
+                  id="file-upload"
+                  className="hidden"
+                  onChange={handleAddAttachment}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => document.getElementById('file-upload').click()}
+                >
+                  <Paperclip className="w-4 h-4 mr-2" />
+                  Add Attachment
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <DialogFooter className="flex items-center justify-between">
+          <Button
+            variant="destructive"
+            onClick={() => {
+              setEditTaskDialog(false);
+              handleDeleteTask(selectedTask);
+            }}
+            className="mr-auto"
+          >
+            <Trash className="w-4 h-4 mr-2" />
+            Delete Task
+          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setEditTaskDialog(false)}>Cancel</Button>
+            <Button onClick={handleSaveEditTask}>Save Changes</Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    {/* Delete Task Dialog */}
+    <Dialog open={deleteTaskDialog} onOpenChange={setDeleteTaskDialog}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Delete Task</DialogTitle>
+          <DialogDescription>
+            Are you sure you want to delete "{selectedTask?.name}"? This action cannot be undone.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setDeleteTaskDialog(false)}>Cancel</Button>
+          <Button variant="destructive" onClick={handleConfirmDeleteTask}>Delete</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
