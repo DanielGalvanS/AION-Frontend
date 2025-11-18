@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { AlertTriangle, Star, Clock } from "lucide-react";
+import {api} from "@/lib/apiClient";
 
 const AnomalyAnalysis = ({ logId }) => {
   const [loading, setLoading] = useState(false);
@@ -12,15 +13,9 @@ const AnomalyAnalysis = ({ logId }) => {
     setAnalysis(null);
 
     try {
-      const res = await fetch("http://localhost:8080/api/anomalies/analyze-one", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ logId }),
-      });
+      const { data } = await api.post("/api/anomalies/analyze-one", { logId });
 
-      const data = await res.json();
-
-      if (!res.ok || data.error) {
+      if (data.error) {
         throw new Error(data.error || "Error en el análisis");
       }
 
