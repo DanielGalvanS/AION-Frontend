@@ -61,34 +61,63 @@ import {
 export default function MyTasks() {
   const [viewMode, setViewMode] = useState("table"); // "table" or "kanban"
 
+  // Available team members for assignment
+  const availableUsers = [
+    { name: "Carlos Pérez", initials: "CP", color: "bg-blue-500" },
+    { name: "María García", initials: "MG", color: "bg-pink-500" },
+    { name: "Ana López", initials: "AL", color: "bg-purple-500" },
+    { name: "Luis Hernández", initials: "LH", color: "bg-green-500" },
+    { name: "Sofia Rodríguez", initials: "SR", color: "bg-orange-500" },
+    { name: "Pedro Martínez", initials: "PM", color: "bg-indigo-500" }
+  ];
+
+  // Mock Jira tickets
+  const jiraTickets = [
+    { key: "PROJ-123", summary: "Implement OAuth2 authentication flow" },
+    { key: "PROJ-124", summary: "Fix memory leak in API server" },
+    { key: "PROJ-125", summary: "Update API documentation" },
+    { key: "PROJ-126", summary: "Refactor claims processing pipeline" },
+    { key: "PROJ-127", summary: "Add dark mode to dashboard" }
+  ];
+
   // Mock Data - My Tasks (esto se reemplazará con datos reales de tu API)
   const [myTasks, setMyTasks] = useState([
     {
       id: 1,
       name: "Revisar logs críticos del servidor API",
-      comments: 7,
-      attachments: 2,
       assignee: { name: "Carlos Pérez", initials: "CP", color: "bg-blue-500" },
       status: "In Progress",
-      statusColor: "bg-emerald-100 text-emerald-700 border-emerald-200"
+      statusColor: "bg-emerald-100 text-emerald-700 border-emerald-200",
+      commentsList: [
+        { id: 1, author: "María García", text: "Encontré varios errores críticos en los logs. @Carlos podrías revisarlos?", time: "2 hours ago" },
+        { id: 2, author: "Carlos Pérez", text: "Revisando ahora mismo. Creo que está relacionado con #PROJ-123", time: "1 hour ago" }
+      ],
+      attachmentsList: [
+        { id: 1, name: "error-logs.txt", size: "2.4 MB", type: "text/plain" },
+        { id: 2, name: "screenshot.png", size: "1.2 MB", type: "image/png" }
+      ]
     },
     {
       id: 2,
       name: "Configurar alertas para base de datos",
-      comments: 3,
-      attachments: 1,
       assignee: { name: "María García", initials: "MG", color: "bg-pink-500" },
       status: "Pending",
-      statusColor: "bg-amber-100 text-amber-700 border-amber-200"
+      statusColor: "bg-amber-100 text-amber-700 border-amber-200",
+      commentsList: [
+        { id: 1, author: "Ana López", text: "¿Qué métricas necesitamos monitorear? @María García esto es similar a #PROJ-124", time: "3 hours ago" }
+      ],
+      attachmentsList: [
+        { id: 1, name: "config.json", size: "45 KB", type: "application/json" }
+      ]
     },
     {
       id: 3,
       name: "Actualizar documentación de métricas",
-      comments: 5,
-      attachments: 8,
       assignee: { name: "Ana López", initials: "AL", color: "bg-purple-500" },
       status: "Completed",
-      statusColor: "bg-blue-100 text-blue-700 border-blue-200"
+      statusColor: "bg-blue-100 text-blue-700 border-blue-200",
+      commentsList: [],
+      attachmentsList: []
     }
   ]);
 
@@ -118,6 +147,28 @@ export default function MyTasks() {
   const [selectedColumn, setSelectedColumn] = useState(null);
   const [editingColumnName, setEditingColumnName] = useState("");
   const [newColumnColor, setNewColumnColor] = useState("gray");
+
+  // Task Dialog States
+  const [addTaskDialog, setAddTaskDialog] = useState(false);
+  const [editTaskDialog, setEditTaskDialog] = useState(false);
+  const [deleteTaskDialog, setDeleteTaskDialog] = useState(false);
+  const [selectedTask, setSelectedTask] = useState(null);
+  const [taskForm, setTaskForm] = useState({
+    name: "",
+    status: "Pending",
+    assignee: { name: "Carlos Pérez", initials: "CP", color: "bg-blue-500" },
+    commentsList: [],
+    attachmentsList: []
+  });
+  const [newComment, setNewComment] = useState("");
+  const [showAssigneeDropdown, setShowAssigneeDropdown] = useState(false);
+  const [assigneeSearch, setAssigneeSearch] = useState("");
+  const [selectedAssigneeIndex, setSelectedAssigneeIndex] = useState(0);
+  const [assigneeUserStartedTyping, setAssigneeUserStartedTyping] = useState(false);
+  const [showMentionDropdown, setShowMentionDropdown] = useState(false);
+  const [mentionSearch, setMentionSearch] = useState("");
+  const [cursorPosition, setCursorPosition] = useState(0);
+  const [selectedMentionIndex, setSelectedMentionIndex] = useState(0);
 
   // Available colors for columns
   const columnColors = [
@@ -180,6 +231,326 @@ export default function MyTasks() {
     setAddColumnDialog(false);
     setEditingColumnName("");
     setNewColumnColor("gray");
+  };
+
+  // Task Management Functions
+  const handleAddTask = () => {
+    setTaskForm({
+      name: "",
+      status: "Pending",
+      assignee: { name: "Carlos Pérez", initials: "CP", color: "bg-blue-500" },
+      commentsList: [],
+      attachmentsList: []
+    });
+    setAddTaskDialog(true);
+  };
+
+  const handleSaveNewTask = () => {
+    if (!taskForm.name.trim()) return;
+
+    const statusColorMap = {
+      "Pending": "bg-amber-100 text-amber-700 border-amber-200",
+      "In Progress": "bg-emerald-100 text-emerald-700 border-emerald-200",
+      "Completed": "bg-blue-100 text-blue-700 border-blue-200"
+    };
+
+    const newTask = {
+      id: Date.now(),
+      name: taskForm.name,
+      status: taskForm.status,
+      statusColor: statusColorMap[taskForm.status],
+      assignee: taskForm.assignee,
+      commentsList: [],
+      attachmentsList: []
+    };
+
+    setMyTasks([...myTasks, newTask]);
+    setAddTaskDialog(false);
+    setTaskForm({
+      name: "",
+      status: "Pending",
+      assignee: { name: "Carlos Pérez", initials: "CP", color: "bg-blue-500" },
+      commentsList: [],
+      attachmentsList: []
+    });
+  };
+
+  const handleEditTask = (task) => {
+    setSelectedTask(task);
+    setTaskForm({
+      name: task.name,
+      status: task.status,
+      assignee: task.assignee,
+      commentsList: task.commentsList || [],
+      attachmentsList: task.attachmentsList || []
+    });
+    setNewComment("");
+    setAssigneeSearch(task.assignee.name); // Inicializar con el nombre del usuario asignado
+    setEditTaskDialog(true);
+  };
+
+  const handleSaveEditTask = () => {
+    if (!taskForm.name.trim()) return;
+
+    const statusColorMap = {
+      "Pending": "bg-amber-100 text-amber-700 border-amber-200",
+      "In Progress": "bg-emerald-100 text-emerald-700 border-emerald-200",
+      "Completed": "bg-blue-100 text-blue-700 border-blue-200"
+    };
+
+    setMyTasks(myTasks.map(task =>
+      task.id === selectedTask.id
+        ? {
+            ...task,
+            name: taskForm.name,
+            status: taskForm.status,
+            statusColor: statusColorMap[taskForm.status],
+            assignee: taskForm.assignee,
+            commentsList: taskForm.commentsList,
+            attachmentsList: taskForm.attachmentsList
+          }
+        : task
+    ));
+    setEditTaskDialog(false);
+    setSelectedTask(null);
+  };
+
+  const handleCommentChange = (e) => {
+    const value = e.target.value;
+    const cursorPos = e.target.selectionStart;
+
+    setNewComment(value);
+    setCursorPosition(cursorPos);
+
+    // Detectar si estamos escribiendo una mención
+    const textBeforeCursor = value.substring(0, cursorPos);
+    const atIndex = textBeforeCursor.lastIndexOf('@');
+    const hashIndex = textBeforeCursor.lastIndexOf('#');
+
+    // Verificar mención de usuario (@)
+    if (atIndex > -1 && atIndex > hashIndex) {
+      const afterAt = textBeforeCursor.substring(atIndex + 1);
+      if (!afterAt.includes(' ') && afterAt.length >= 0) {
+        setMentionSearch(afterAt.toLowerCase());
+        setShowMentionDropdown(true);
+        setSelectedMentionIndex(0); // Reset a la primera opción
+      } else {
+        setShowMentionDropdown(false);
+      }
+    }
+    // Verificar mención de ticket Jira (#)
+    else if (hashIndex > -1 && hashIndex > atIndex) {
+      const afterHash = textBeforeCursor.substring(hashIndex + 1);
+      if (!afterHash.includes(' ') && afterHash.length >= 0) {
+        setMentionSearch(afterHash.toUpperCase());
+        setShowMentionDropdown(true);
+        setSelectedMentionIndex(0); // Reset a la primera opción
+      } else {
+        setShowMentionDropdown(false);
+      }
+    } else {
+      setShowMentionDropdown(false);
+    }
+  };
+
+  const insertMention = (mention, type) => {
+    const textBeforeCursor = newComment.substring(0, cursorPosition);
+    const textAfterCursor = newComment.substring(cursorPosition);
+
+    const symbol = type === 'user' ? '@' : '#';
+    const lastSymbolIndex = textBeforeCursor.lastIndexOf(symbol);
+
+    const beforeMention = newComment.substring(0, lastSymbolIndex);
+    const mentionText = type === 'user' ? `@${mention.name}` : `#${mention.key}`;
+    const newText = beforeMention + mentionText + ' ' + textAfterCursor;
+
+    setNewComment(newText);
+    setShowMentionDropdown(false);
+    setMentionSearch("");
+    setSelectedMentionIndex(0);
+  };
+
+  const handleCommentKeyDown = (e, filteredOptions, isMentionMode) => {
+    if (!showMentionDropdown) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedMentionIndex((prev) =>
+        prev < filteredOptions.length - 1 ? prev + 1 : 0
+      );
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedMentionIndex((prev) =>
+        prev > 0 ? prev - 1 : filteredOptions.length - 1
+      );
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const selected = filteredOptions[selectedMentionIndex];
+      if (selected) {
+        insertMention(selected, isMentionMode ? 'user' : 'jira');
+      }
+    } else if (e.key === 'Escape') {
+      setShowMentionDropdown(false);
+      setSelectedMentionIndex(0);
+    }
+  };
+
+  const handleAssigneeSearchChange = (e) => {
+    const value = e.target.value;
+    setAssigneeSearch(value);
+    setAssigneeUserStartedTyping(true);
+    setShowAssigneeDropdown(true);
+    setSelectedAssigneeIndex(0);
+  };
+
+  const handleAssigneeFocus = (e) => {
+    // Mostrar dropdown al hacer focus
+    setShowAssigneeDropdown(true);
+    setSelectedAssigneeIndex(0);
+    setAssigneeUserStartedTyping(false); // Reset typing flag to show all users
+    // Seleccionar todo el texto para facilitar el reemplazo
+    e.target.select();
+  };
+
+  const handleAssigneeKeyDown = (e, filteredUsers) => {
+    if (!showAssigneeDropdown) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedAssigneeIndex((prev) =>
+        prev < filteredUsers.length - 1 ? prev + 1 : 0
+      );
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedAssigneeIndex((prev) =>
+        prev > 0 ? prev - 1 : filteredUsers.length - 1
+      );
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const selected = filteredUsers[selectedAssigneeIndex];
+      if (selected) {
+        setTaskForm({ ...taskForm, assignee: selected });
+        setAssigneeSearch(selected.name);
+        setShowAssigneeDropdown(false);
+        setSelectedAssigneeIndex(0);
+        setAssigneeUserStartedTyping(false);
+      }
+    } else if (e.key === 'Escape') {
+      setShowAssigneeDropdown(false);
+      setAssigneeSearch(taskForm.assignee.name); // Restaurar el nombre del asignado actual
+      setSelectedAssigneeIndex(0);
+      setAssigneeUserStartedTyping(false);
+    }
+  };
+
+  const handleAddComment = () => {
+    if (!newComment.trim()) return;
+
+    const comment = {
+      id: Date.now(),
+      author: "Current User", // En producción, esto vendría del usuario autenticado
+      text: newComment,
+      time: "Just now",
+      attachments: [] // Adjuntos del comentario
+    };
+
+    setTaskForm({
+      ...taskForm,
+      commentsList: [...taskForm.commentsList, comment]
+    });
+    setNewComment("");
+    setShowMentionDropdown(false);
+  };
+
+  const handleAddCommentAttachment = (e, commentId) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const attachment = {
+      id: Date.now(),
+      name: file.name,
+      size: `${(file.size / 1024).toFixed(1)} KB`,
+      type: file.type
+    };
+
+    // Si commentId es null, estamos agregando al nuevo comentario
+    // En producción, esto se manejaría diferente
+    console.log("Attachment for comment:", attachment);
+  };
+
+  const handleAddAttachment = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const attachment = {
+      id: Date.now(),
+      name: file.name,
+      size: `${(file.size / 1024 / 1024).toFixed(2)} MB`,
+      type: file.type
+    };
+
+    setTaskForm({
+      ...taskForm,
+      attachmentsList: [...taskForm.attachmentsList, attachment]
+    });
+  };
+
+  const handleRemoveAttachment = (attachmentId) => {
+    setTaskForm({
+      ...taskForm,
+      attachmentsList: taskForm.attachmentsList.filter(att => att.id !== attachmentId)
+    });
+  };
+
+  // Función para resaltar menciones en comentarios
+  const highlightMentions = (text) => {
+    const parts = [];
+    let lastIndex = 0;
+
+    // Regex para encontrar @menciones y #tickets
+    const mentionRegex = /(@[A-Za-zÀ-ÿ\s]+?)(?=\s|$)|(#PROJ-\d+)/g;
+    let match;
+
+    while ((match = mentionRegex.exec(text)) !== null) {
+      // Agregar texto antes de la mención
+      if (match.index > lastIndex) {
+        parts.push(
+          <span key={`text-${lastIndex}`}>{text.substring(lastIndex, match.index)}</span>
+        );
+      }
+
+      // Agregar la mención resaltada
+      const mention = match[0];
+      const isMention = mention.startsWith('@');
+      parts.push(
+        <span
+          key={`mention-${match.index}`}
+          className={`font-semibold ${isMention ? 'text-blue-600 bg-blue-50' : 'text-purple-600 bg-purple-50'} px-1 rounded`}
+        >
+          {mention}
+        </span>
+      );
+
+      lastIndex = match.index + mention.length;
+    }
+
+    // Agregar texto restante
+    if (lastIndex < text.length) {
+      parts.push(<span key={`text-${lastIndex}`}>{text.substring(lastIndex)}</span>);
+    }
+
+    return parts.length > 0 ? parts : text;
+  };
+
+  const handleDeleteTask = (task) => {
+    setSelectedTask(task);
+    setDeleteTaskDialog(true);
+  };
+
+  const handleConfirmDeleteTask = () => {
+    setMyTasks(myTasks.filter(task => task.id !== selectedTask.id));
+    setDeleteTaskDialog(false);
+    setSelectedTask(null);
   };
 
   // Column Drag and Drop
@@ -676,9 +1047,11 @@ export default function MyTasks() {
                   Kanban
                 </Button>
               </div>
-              <Button size="sm" className="bg-blue-600 hover:bg-blue-700">
+
+              {/* Add Task Button */}
+              <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={handleAddTask}>
                 <Plus className="w-4 h-4 mr-2" />
-                New Task
+                Add Task
               </Button>
             </div>
           </div>
@@ -827,9 +1200,15 @@ export default function MyTasks() {
                             >
                           <CardContent className="p-4">
                             <div className="flex items-start justify-between mb-3">
-                              <p className={`text-sm font-semibold flex-1 pr-2 ${
-                                column.status === "Completed" ? "text-gray-500 line-through" : "text-gray-900"
-                              }`}>
+                              <p
+                                className={`text-sm font-semibold flex-1 pr-2 cursor-pointer hover:underline ${
+                                  column.status === "Completed" ? "text-gray-500 line-through" : "text-gray-900"
+                                }`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleEditTask(task);
+                                }}
+                              >
                                 {task.name}
                               </p>
                               <Badge variant="outline" className={`${colorClasses.badgeBg} ${colorClasses.badgeText} ${colorClasses.badgeBorder} text-xs`}>
@@ -841,16 +1220,16 @@ export default function MyTasks() {
                               <div className={`flex items-center gap-3 text-xs ${
                                 column.status === "Completed" ? "text-gray-400" : "text-gray-500"
                               }`}>
-                                {task.comments > 0 && (
+                                {task.commentsList && task.commentsList.length > 0 && (
                                   <div className="flex items-center gap-1">
                                     <MessageSquare className="w-3.5 h-3.5" />
-                                    <span>{task.comments}</span>
+                                    <span>{task.commentsList.length}</span>
                                   </div>
                                 )}
-                                {task.attachments > 0 && (
+                                {task.attachmentsList && task.attachmentsList.length > 0 && (
                                   <div className="flex items-center gap-1">
                                     <Paperclip className="w-3.5 h-3.5" />
-                                    <span>{task.attachments}</span>
+                                    <span>{task.attachmentsList.length}</span>
                                   </div>
                                 )}
                               </div>
@@ -978,20 +1357,25 @@ export default function MyTasks() {
                           <TableCell>
                             <div className="flex items-center gap-3">
                               <div className="flex items-center gap-2 text-gray-400">
-                                {task.comments > 0 && (
+                                {task.commentsList && task.commentsList.length > 0 && (
                                   <div className="flex items-center gap-1">
                                     <MessageSquare className="w-3.5 h-3.5" />
-                                    <span className="text-xs">{task.comments}</span>
+                                    <span className="text-xs">{task.commentsList.length}</span>
                                   </div>
                                 )}
-                                {task.attachments > 0 && (
+                                {task.attachmentsList && task.attachmentsList.length > 0 && (
                                   <div className="flex items-center gap-1">
                                     <Paperclip className="w-3.5 h-3.5" />
-                                    <span className="text-xs">{task.attachments}</span>
+                                    <span className="text-xs">{task.attachmentsList.length}</span>
                                   </div>
                                 )}
                               </div>
-                              <span className="text-sm font-medium">{task.name}</span>
+                              <span
+                                className="text-sm font-medium cursor-pointer hover:underline"
+                                onClick={() => handleEditTask(task)}
+                              >
+                                {task.name}
+                              </span>
                             </div>
                           </TableCell>
                           <TableCell className="text-center">
@@ -1016,9 +1400,15 @@ export default function MyTasks() {
                                 </Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
-                                <DropdownMenuItem>View details</DropdownMenuItem>
-                                <DropdownMenuItem>Edit task</DropdownMenuItem>
-                                <DropdownMenuItem>Mark as complete</DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => handleEditTask(task)}>
+                                  <Edit className="w-4 h-4 mr-2" />
+                                  Edit task
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={() => handleDeleteTask(task)} className="text-red-600">
+                                  <Trash className="w-4 h-4 mr-2" />
+                                  Delete task
+                                </DropdownMenuItem>
                               </DropdownMenuContent>
                             </DropdownMenu>
                           </TableCell>
@@ -1262,6 +1652,363 @@ export default function MyTasks() {
             setNewColumnColor("gray");
           }}>Cancel</Button>
           <Button onClick={handleAddColumn}>Add Column</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    {/* Add Task Dialog */}
+    <Dialog open={addTaskDialog} onOpenChange={setAddTaskDialog}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add New Task</DialogTitle>
+          <DialogDescription>Create a new task for your workflow</DialogDescription>
+        </DialogHeader>
+        <div className="py-4 space-y-4">
+          <div>
+            <Label htmlFor="task-name">Task Name</Label>
+            <Input
+              id="task-name"
+              value={taskForm.name}
+              onChange={(e) => setTaskForm({ ...taskForm, name: e.target.value })}
+              placeholder="Enter task name..."
+              className="mt-2"
+            />
+          </div>
+          <div>
+            <Label htmlFor="task-status">Status</Label>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="w-full mt-2 justify-between">
+                  {taskForm.status}
+                  <ChevronDown className="w-4 h-4 ml-2" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-full">
+                <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "Pending" })}>
+                  Pending
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "In Progress" })}>
+                  In Progress
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "Completed" })}>
+                  Completed
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setAddTaskDialog(false)}>Cancel</Button>
+          <Button onClick={handleSaveNewTask}>Add Task</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    {/* Edit Task Dialog */}
+    <Dialog open={editTaskDialog} onOpenChange={setEditTaskDialog}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Task Details</DialogTitle>
+          <DialogDescription>View and edit task information</DialogDescription>
+        </DialogHeader>
+        <div className="py-4 space-y-5">
+          {/* Task Name */}
+          <div>
+            <Label htmlFor="edit-task-name" className="text-sm font-semibold">Task Name</Label>
+            <Input
+              id="edit-task-name"
+              value={taskForm.name}
+              onChange={(e) => setTaskForm({ ...taskForm, name: e.target.value })}
+              placeholder="Enter task name..."
+              className="mt-2"
+            />
+          </div>
+
+          {/* Status */}
+          <div>
+            <Label htmlFor="edit-task-status" className="text-sm font-semibold">Status</Label>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="w-full mt-2 justify-between">
+                  {taskForm.status}
+                  <ChevronDown className="w-4 h-4 ml-2" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-full">
+                <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "Pending" })}>
+                  Pending
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "In Progress" })}>
+                  In Progress
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "Completed" })}>
+                  Completed
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          {/* Assignee Info */}
+          <div>
+            <Label className="text-sm font-semibold">Assigned To</Label>
+            <div className="relative mt-2">
+              <div className="flex items-center gap-2">
+                <Avatar className="h-6 w-6 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none z-10">
+                  <AvatarFallback className={`${taskForm.assignee.color} text-white text-[10px] font-semibold`}>
+                    {taskForm.assignee.initials}
+                  </AvatarFallback>
+                </Avatar>
+                <Input
+                  placeholder="Unassigned"
+                  value={assigneeSearch}
+                  onChange={handleAssigneeSearchChange}
+                  onKeyDown={(e) => {
+                    const filteredUsers = assigneeUserStartedTyping && assigneeSearch.trim()
+                      ? availableUsers.filter(user =>
+                          user.name.toLowerCase().includes(assigneeSearch.toLowerCase()) &&
+                          user.name !== taskForm.assignee.name
+                        )
+                      : availableUsers.filter(user => user.name !== taskForm.assignee.name);
+                    handleAssigneeKeyDown(e, filteredUsers);
+                  }}
+                  onFocus={handleAssigneeFocus}
+                  onBlur={() => setTimeout(() => setShowAssigneeDropdown(false), 200)}
+                  className="pl-10 text-sm"
+                />
+              </div>
+
+              {/* Dropdown */}
+              {showAssigneeDropdown && (
+                <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+                  {(assigneeUserStartedTyping && assigneeSearch.trim()
+                    ? availableUsers.filter(user =>
+                        user.name.toLowerCase().includes(assigneeSearch.toLowerCase()) &&
+                        user.name !== taskForm.assignee.name
+                      )
+                    : availableUsers.filter(user => user.name !== taskForm.assignee.name)
+                  ).map((user, index) => (
+                    <div
+                      key={user.name}
+                      className={`px-3 py-2.5 cursor-pointer flex items-center gap-2.5 ${
+                        index === selectedAssigneeIndex ? 'bg-blue-50 border-l-2 border-blue-500' : 'hover:bg-gray-50'
+                      }`}
+                      onClick={() => {
+                        setTaskForm({ ...taskForm, assignee: user });
+                        setAssigneeSearch(user.name);
+                        setShowAssigneeDropdown(false);
+                        setSelectedAssigneeIndex(0);
+                        setAssigneeUserStartedTyping(false);
+                      }}
+                    >
+                      <Avatar className="h-6 w-6">
+                        <AvatarFallback className={`${user.color} text-white text-[10px] font-semibold`}>
+                          {user.initials}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="text-sm">{user.name}</span>
+                    </div>
+                  ))}
+                  {assigneeUserStartedTyping && assigneeSearch.trim() &&
+                   availableUsers.filter(user =>
+                     user.name.toLowerCase().includes(assigneeSearch.toLowerCase()) &&
+                     user.name !== taskForm.assignee.name
+                   ).length === 0 && (
+                    <div className="px-3 py-2.5 text-sm text-gray-500 text-center">
+                      No users found
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Comments Section */}
+          <div>
+            <Label className="text-sm font-semibold">Comments ({taskForm.commentsList.length})</Label>
+            <div className="mt-2 space-y-3">
+              {taskForm.commentsList.length > 0 ? (
+                <div className="max-h-48 overflow-y-auto space-y-2 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                  {taskForm.commentsList.map((comment) => (
+                    <div key={comment.id} className="bg-white p-3 rounded-lg border border-gray-200">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs font-semibold text-gray-900">{comment.author}</span>
+                        <span className="text-xs text-gray-500">{comment.time}</span>
+                      </div>
+                      <p className="text-sm text-gray-700">{highlightMentions(comment.text)}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-gray-500 italic p-3 bg-gray-50 rounded-lg border border-gray-200">No comments yet</p>
+              )}
+              <div className="relative">
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    {(() => {
+                      const isMentionMode = newComment.substring(0, cursorPosition).lastIndexOf('@') > newComment.substring(0, cursorPosition).lastIndexOf('#');
+                      const filteredOptions = isMentionMode
+                        ? availableUsers.filter(user => user.name.toLowerCase().includes(mentionSearch))
+                        : jiraTickets.filter(ticket => ticket.key.includes(mentionSearch) || ticket.summary.toLowerCase().includes(mentionSearch.toLowerCase()));
+
+                      return (
+                        <>
+                          <Input
+                            placeholder="Add a comment... (use @ for mentions, # for Jira tickets)"
+                            value={newComment}
+                            onChange={handleCommentChange}
+                            onKeyDown={(e) => handleCommentKeyDown(e, filteredOptions, isMentionMode)}
+                          />
+                          {/* Dropdown de menciones */}
+                          {showMentionDropdown && (
+                            <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                              {isMentionMode ? (
+                                // Mostrar usuarios
+                                <>
+                                  <div className="px-3 py-2 text-xs font-semibold text-gray-500 border-b">Mention user</div>
+                                  {filteredOptions.map((user, index) => (
+                                    <div
+                                      key={user.name}
+                                      className={`px-3 py-2 cursor-pointer flex items-center gap-2 ${
+                                        index === selectedMentionIndex ? 'bg-blue-50 border-l-2 border-blue-500' : 'hover:bg-gray-50'
+                                      }`}
+                                      onClick={() => insertMention(user, 'user')}
+                                    >
+                                      <Avatar className="h-6 w-6">
+                                        <AvatarFallback className={`${user.color} text-white text-xs font-semibold`}>
+                                          {user.initials}
+                                        </AvatarFallback>
+                                      </Avatar>
+                                      <span className="text-sm">{user.name}</span>
+                                    </div>
+                                  ))}
+                                </>
+                              ) : (
+                                // Mostrar tickets de Jira
+                                <>
+                                  <div className="px-3 py-2 text-xs font-semibold text-gray-500 border-b">Jira tickets</div>
+                                  {filteredOptions.map((ticket, index) => (
+                                    <div
+                                      key={ticket.key}
+                                      className={`px-3 py-2 cursor-pointer ${
+                                        index === selectedMentionIndex ? 'bg-purple-50 border-l-2 border-purple-500' : 'hover:bg-gray-50'
+                                      }`}
+                                      onClick={() => insertMention(ticket, 'jira')}
+                                    >
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-sm font-semibold text-purple-600">{ticket.key}</span>
+                                      </div>
+                                      <p className="text-xs text-gray-600 truncate">{ticket.summary}</p>
+                                    </div>
+                                  ))}
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </div>
+                  <label htmlFor="comment-attachment" className="cursor-pointer">
+                    <Button type="button" variant="outline" size="sm" onClick={() => document.getElementById('comment-attachment').click()}>
+                      <Paperclip className="w-4 h-4" />
+                    </Button>
+                  </label>
+                  <input
+                    type="file"
+                    id="comment-attachment"
+                    className="hidden"
+                    onChange={handleAddCommentAttachment}
+                  />
+                  <Button onClick={handleAddComment} size="sm">
+                    <MessageSquare className="w-4 h-4" />
+                  </Button>
+                </div>
+                <p className="text-xs text-gray-500 mt-1">
+                  Tip: Use @ to mention users, # to reference Jira tickets
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Attachments Section */}
+          <div>
+            <Label className="text-sm font-semibold">Attachments ({taskForm.attachmentsList.length})</Label>
+            <div className="mt-2 space-y-3">
+              {taskForm.attachmentsList.length > 0 && (
+                <div className="space-y-2 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                  {taskForm.attachmentsList.map((attachment) => (
+                    <div key={attachment.id} className="flex items-center justify-between bg-white p-2 rounded-lg border border-gray-200">
+                      <div className="flex items-center gap-2">
+                        <Paperclip className="w-4 h-4 text-gray-400" />
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">{attachment.name}</p>
+                          <p className="text-xs text-gray-500">{attachment.size}</p>
+                        </div>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 w-6 p-0"
+                        onClick={() => handleRemoveAttachment(attachment.id)}
+                      >
+                        <X className="w-3.5 h-3.5 text-red-500" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div>
+                <input
+                  type="file"
+                  id="file-upload"
+                  className="hidden"
+                  onChange={handleAddAttachment}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => document.getElementById('file-upload').click()}
+                >
+                  <Paperclip className="w-4 h-4 mr-2" />
+                  Add Attachment
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <DialogFooter className="flex items-center justify-between">
+          <Button
+            variant="destructive"
+            onClick={() => {
+              setEditTaskDialog(false);
+              handleDeleteTask(selectedTask);
+            }}
+            className="mr-auto"
+          >
+            <Trash className="w-4 h-4 mr-2" />
+            Delete Task
+          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setEditTaskDialog(false)}>Cancel</Button>
+            <Button onClick={handleSaveEditTask}>Save Changes</Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    {/* Delete Task Dialog */}
+    <Dialog open={deleteTaskDialog} onOpenChange={setDeleteTaskDialog}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Delete Task</DialogTitle>
+          <DialogDescription>
+            Are you sure you want to delete "{selectedTask?.name}"? This action cannot be undone.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setDeleteTaskDialog(false)}>Cancel</Button>
+          <Button variant="destructive" onClick={handleConfirmDeleteTask}>Delete</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
