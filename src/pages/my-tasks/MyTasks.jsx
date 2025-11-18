@@ -602,7 +602,7 @@ export default function MyTasks() {
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2">
                 <ListTodo className="w-5 h-5" />
-                <h1 className="text-lg font-semibold">My Tasks</h1>
+                <h1 className="text-lg font-semibold">Mis tareas</h1>
               </div>
               <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 rounded-lg">
                 <Search className="w-4 h-4 text-gray-400" />
@@ -940,7 +940,7 @@ export default function MyTasks() {
                 <CardHeader className="pb-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <CardTitle className="text-base font-semibold">My Tasks</CardTitle>
+                      <CardTitle className="text-base font-semibold">Mis tareas</CardTitle>
                       {stats.showing !== stats.total && (
                         <span className="text-xs text-gray-500">
                           Showing {stats.showing} of {stats.total}
