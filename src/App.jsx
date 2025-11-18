@@ -3,10 +3,14 @@ import MainLayout from "./layouts/MainLayout";
 import Home from "./pages/home/Home";
 import LogsActivity from "./pages/logs-activity/LogsActivity";
 import LogDetail from "./pages/logs-activity/LogDetail";
+import MyTasks from "./pages/my-tasks/MyTasks";
 import Notifications from "./pages/notifications/Notifications";
 import Team from "./pages/teams/Teams";
 import TeamDetail from "./pages/teams/TeamDetail";
 import Config from "./pages/config/Config";
+import Integrations from "./pages/integrations/Integrations";
+import JiraIntegration from "./pages/integrations/JiraIntegration";
+import GitHubIntegration from "./pages/integrations/GitHubIntegration";
 import ComponentsDemo from "./pages/demo/ComponentsDemo";
 import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
@@ -42,6 +46,9 @@ function App() {
                   <Route path="/logs-activity/:id" element={<LogDetail />} />
                 </Route>
 
+                {/* My Tasks - accesible para todos los usuarios autenticados */}
+                <Route path="/my-tasks" element={<MyTasks />} />
+
                 {/* Notificaciones - requiere permiso */}
                 <Route element={<PrivateRoute permission="notifications:view" />}>
                   <Route path="/notifications" element={<Notifications />} />
@@ -57,6 +64,11 @@ function App() {
                 <Route element={<PrivateRoute permission="config:view" />}>
                   <Route path="/config" element={<Config />} />
                 </Route>
+
+                {/* Integrations - accesible para todos los usuarios autenticados */}
+                <Route path="/integrations" element={<Integrations />} />
+                <Route path="/integrations/jira" element={<JiraIntegration />} />
+                <Route path="/integrations/github" element={<GitHubIntegration />} />
 
                 {/* Demo de componentes - accesible para todos los usuarios autenticados */}
                 <Route path="/demo" element={<ComponentsDemo />} />
