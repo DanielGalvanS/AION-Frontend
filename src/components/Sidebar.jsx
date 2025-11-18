@@ -13,12 +13,15 @@ import {
   LogOutIcon,
   AionIcon,
 } from "@/assets/icons/Icons"
+import { ListTodo, Link2 } from "lucide-react"
 
 const navItems = [
   { label: "Panel", icon: HomeIcon, href: "/", permission: "dashboard:view" },
   { label: "Actividad de registros", icon: LogActIcon, href: "/logs-activity", permission: "logs:view" },
+  { label: "Mis tareas", icon: ListTodo, href: "/my-tasks" }, // Accesible para todos
   { label: "Notificaciones", icon: NotisIcon, href: "/notifications", permission: "notifications:view" },
   { label: "Equipo", icon: TeamIcon, href: "/team", permission: "team:view" },
+  { label: "Integraciones", icon: Link2, href: "/integrations" }, // Accesible para todos
 ]
 
 const bottomItems = [

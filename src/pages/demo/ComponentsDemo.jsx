@@ -360,7 +360,7 @@ export default function ComponentsDemo() {
               value="tasks"
               className="data-[state=active]:border-b-2 data-[state=active]:border-blue-600 rounded-none"
             >
-              My Tasks
+              Mis tareas
             </TabsTrigger>
             <TabsTrigger
               value="incidents"
