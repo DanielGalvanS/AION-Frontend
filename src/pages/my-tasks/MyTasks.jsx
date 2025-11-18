@@ -1,4 +1,7 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { tasksService } from "@/services/tasksService";
+import { usersService } from "@/services/usersService";
+import { useAuth } from "@/lib/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -59,17 +62,13 @@ import {
 } from "lucide-react";
 
 export default function MyTasks() {
+  const { user } = useAuth();
   const [viewMode, setViewMode] = useState("table"); // "table" or "kanban"
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  // Available team members for assignment
-  const availableUsers = [
-    { name: "Carlos Pérez", initials: "CP", color: "bg-blue-500" },
-    { name: "María García", initials: "MG", color: "bg-pink-500" },
-    { name: "Ana López", initials: "AL", color: "bg-purple-500" },
-    { name: "Luis Hernández", initials: "LH", color: "bg-green-500" },
-    { name: "Sofia Rodríguez", initials: "SR", color: "bg-orange-500" },
-    { name: "Pedro Martínez", initials: "PM", color: "bg-indigo-500" }
-  ];
+  // Available team members for assignment - will be populated from tasks
+  const [availableUsers, setAvailableUsers] = useState([]);
 
   // Mock Jira tickets
   const jiraTickets = [
@@ -80,46 +79,8 @@ export default function MyTasks() {
     { key: "PROJ-127", summary: "Add dark mode to dashboard" }
   ];
 
-  // Mock Data - My Tasks (esto se reemplazará con datos reales de tu API)
-  const [myTasks, setMyTasks] = useState([
-    {
-      id: 1,
-      name: "Revisar logs críticos del servidor API",
-      assignee: { name: "Carlos Pérez", initials: "CP", color: "bg-blue-500" },
-      status: "In Progress",
-      statusColor: "bg-emerald-100 text-emerald-700 border-emerald-200",
-      commentsList: [
-        { id: 1, author: "María García", text: "Encontré varios errores críticos en los logs. @Carlos podrías revisarlos?", time: "2 hours ago" },
-        { id: 2, author: "Carlos Pérez", text: "Revisando ahora mismo. Creo que está relacionado con #PROJ-123", time: "1 hour ago" }
-      ],
-      attachmentsList: [
-        { id: 1, name: "error-logs.txt", size: "2.4 MB", type: "text/plain" },
-        { id: 2, name: "screenshot.png", size: "1.2 MB", type: "image/png" }
-      ]
-    },
-    {
-      id: 2,
-      name: "Configurar alertas para base de datos",
-      assignee: { name: "María García", initials: "MG", color: "bg-pink-500" },
-      status: "Pending",
-      statusColor: "bg-amber-100 text-amber-700 border-amber-200",
-      commentsList: [
-        { id: 1, author: "Ana López", text: "¿Qué métricas necesitamos monitorear? @María García esto es similar a #PROJ-124", time: "3 hours ago" }
-      ],
-      attachmentsList: [
-        { id: 1, name: "config.json", size: "45 KB", type: "application/json" }
-      ]
-    },
-    {
-      id: 3,
-      name: "Actualizar documentación de métricas",
-      assignee: { name: "Ana López", initials: "AL", color: "bg-purple-500" },
-      status: "Completed",
-      statusColor: "bg-blue-100 text-blue-700 border-blue-200",
-      commentsList: [],
-      attachmentsList: []
-    }
-  ]);
+  // Tasks from backend
+  const [myTasks, setMyTasks] = useState([]);
 
   // Search and Filter State
   const [searchQuery, setSearchQuery] = useState("");
@@ -183,6 +144,108 @@ export default function MyTasks() {
     { name: "indigo", label: "Indigo", class: "bg-indigo-500" },
   ];
 
+  // Helper: Map backend status to frontend display status
+  const backendToFrontendStatus = (backendStatus) => {
+    const map = {
+      'pending': 'Pending',
+      'in_progress': 'In Progress',
+      'completed': 'Completed',
+      'cancelled': 'Completed'
+    };
+    return map[backendStatus] || 'Pending';
+  };
+
+  // Helper: Map frontend status to backend status
+  const frontendToBackendStatus = (frontendStatus) => {
+    const map = {
+      'Pending': 'pending',
+      'In Progress': 'in_progress',
+      'Completed': 'completed'
+    };
+    return map[frontendStatus] || 'pending';
+  };
+
+  // Helper: Get status color
+  const getStatusColor = (status) => {
+    const colorMap = {
+      "Pending": "bg-amber-100 text-amber-700 border-amber-200",
+      "In Progress": "bg-emerald-100 text-emerald-700 border-emerald-200",
+      "Completed": "bg-blue-100 text-blue-700 border-blue-200"
+    };
+    return colorMap[status] || "bg-gray-100 text-gray-700 border-gray-200";
+  };
+
+  // Helper: Map backend task to frontend format
+  const mapBackendTaskToFrontend = (backendTask) => {
+    const frontendStatus = backendToFrontendStatus(backendTask.status);
+    return {
+      id: backendTask.id,
+      name: backendTask.title,
+      status: frontendStatus,
+      statusColor: getStatusColor(frontendStatus),
+      assignee: backendTask.assignee ? {
+        id: backendTask.assignee.id, // Save user ID
+        name: backendTask.assignee.display_name,
+        initials: backendTask.assignee.display_name
+          .split(' ')
+          .map(n => n[0])
+          .join('')
+          .toUpperCase()
+          .slice(0, 2),
+        color: "bg-blue-500"
+      } : null,
+      commentsList: [], // Will be loaded separately if needed
+      attachmentsList: [] // Will be loaded separately if needed
+    };
+  };
+
+  // Fetch tasks from backend
+  const fetchTasks = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await tasksService.getAll();
+      const tasks = (response.tasks || []).map(mapBackendTaskToFrontend);
+      setMyTasks(tasks);
+    } catch (err) {
+      console.error('Error fetching tasks:', err);
+      setError('Error al cargar las tareas');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Fetch users from backend
+  const fetchUsers = async () => {
+    try {
+      const response = await usersService.getAll();
+      const users = (response.users || []).map(user => ({
+        id: user.id,
+        name: user.display_name,
+        email: user.email,
+        initials: user.display_name
+          .split(' ')
+          .map(n => n[0])
+          .join('')
+          .toUpperCase()
+          .slice(0, 2),
+        color: "bg-blue-500", // Podrías asignar colores diferentes basados en algún criterio
+        avatar_url: user.avatar_url,
+        role: user.role
+      }));
+      setAvailableUsers(users);
+    } catch (err) {
+      console.error('Error fetching users:', err);
+      // No mostrar error crítico, solo log
+    }
+  };
+
+  // Load tasks and users on mount
+  useEffect(() => {
+    fetchTasks();
+    fetchUsers();
+  }, []);
+
   // Column Management Functions
   const handleEditColumn = (column) => {
     setSelectedColumn(column);
@@ -238,41 +301,45 @@ export default function MyTasks() {
     setTaskForm({
       name: "",
       status: "Pending",
-      assignee: { name: "Carlos Pérez", initials: "CP", color: "bg-blue-500" },
+      assignee: availableUsers.length > 0 ? availableUsers[0] : null,
       commentsList: [],
       attachmentsList: []
     });
     setAddTaskDialog(true);
   };
 
-  const handleSaveNewTask = () => {
+  const handleSaveNewTask = async () => {
     if (!taskForm.name.trim()) return;
 
-    const statusColorMap = {
-      "Pending": "bg-amber-100 text-amber-700 border-amber-200",
-      "In Progress": "bg-emerald-100 text-emerald-700 border-emerald-200",
-      "Completed": "bg-blue-100 text-blue-700 border-blue-200"
-    };
+    try {
+      const backendStatus = frontendToBackendStatus(taskForm.status);
+      const newTaskData = {
+        title: taskForm.name,
+        status: backendStatus,
+        priority: 'medium', // Default priority
+      };
 
-    const newTask = {
-      id: Date.now(),
-      name: taskForm.name,
-      status: taskForm.status,
-      statusColor: statusColorMap[taskForm.status],
-      assignee: taskForm.assignee,
-      commentsList: [],
-      attachmentsList: []
-    };
+      // Add assigned_to if assignee has an ID
+      if (taskForm.assignee && taskForm.assignee.id) {
+        newTaskData.assigned_to = taskForm.assignee.id;
+      }
 
-    setMyTasks([...myTasks, newTask]);
-    setAddTaskDialog(false);
-    setTaskForm({
-      name: "",
-      status: "Pending",
-      assignee: { name: "Carlos Pérez", initials: "CP", color: "bg-blue-500" },
-      commentsList: [],
-      attachmentsList: []
-    });
+      const createdTask = await tasksService.create(newTaskData);
+      const frontendTask = mapBackendTaskToFrontend(createdTask);
+
+      setMyTasks([...myTasks, frontendTask]);
+      setAddTaskDialog(false);
+      setTaskForm({
+        name: "",
+        status: "Pending",
+        assignee: availableUsers.length > 0 ? availableUsers[0] : null,
+        commentsList: [],
+        attachmentsList: []
+      });
+    } catch (err) {
+      console.error('Error creating task:', err);
+      alert('Error al crear la tarea');
+    }
   };
 
   const handleEditTask = (task) => {
@@ -280,39 +347,42 @@ export default function MyTasks() {
     setTaskForm({
       name: task.name,
       status: task.status,
-      assignee: task.assignee,
+      assignee: task.assignee || { name: "Sin asignar", initials: "?", color: "bg-gray-400" },
       commentsList: task.commentsList || [],
       attachmentsList: task.attachmentsList || []
     });
     setNewComment("");
-    setAssigneeSearch(task.assignee.name); // Inicializar con el nombre del usuario asignado
+    setAssigneeSearch(task.assignee ? task.assignee.name : ""); // Inicializar con el nombre del usuario asignado
     setEditTaskDialog(true);
   };
 
-  const handleSaveEditTask = () => {
+  const handleSaveEditTask = async () => {
     if (!taskForm.name.trim()) return;
 
-    const statusColorMap = {
-      "Pending": "bg-amber-100 text-amber-700 border-amber-200",
-      "In Progress": "bg-emerald-100 text-emerald-700 border-emerald-200",
-      "Completed": "bg-blue-100 text-blue-700 border-blue-200"
-    };
+    try {
+      const backendStatus = frontendToBackendStatus(taskForm.status);
+      const updateData = {
+        title: taskForm.name,
+        status: backendStatus,
+      };
 
-    setMyTasks(myTasks.map(task =>
-      task.id === selectedTask.id
-        ? {
-            ...task,
-            name: taskForm.name,
-            status: taskForm.status,
-            statusColor: statusColorMap[taskForm.status],
-            assignee: taskForm.assignee,
-            commentsList: taskForm.commentsList,
-            attachmentsList: taskForm.attachmentsList
-          }
-        : task
-    ));
-    setEditTaskDialog(false);
-    setSelectedTask(null);
+      // Add assigned_to if assignee has an ID
+      if (taskForm.assignee && taskForm.assignee.id) {
+        updateData.assigned_to = taskForm.assignee.id;
+      }
+
+      const updatedTask = await tasksService.update(selectedTask.id, updateData);
+      const frontendTask = mapBackendTaskToFrontend(updatedTask);
+
+      setMyTasks(myTasks.map(task =>
+        task.id === selectedTask.id ? frontendTask : task
+      ));
+      setEditTaskDialog(false);
+      setSelectedTask(null);
+    } catch (err) {
+      console.error('Error updating task:', err);
+      alert('Error al actualizar la tarea');
+    }
   };
 
   const handleCommentChange = (e) => {
@@ -547,10 +617,16 @@ export default function MyTasks() {
     setDeleteTaskDialog(true);
   };
 
-  const handleConfirmDeleteTask = () => {
-    setMyTasks(myTasks.filter(task => task.id !== selectedTask.id));
-    setDeleteTaskDialog(false);
-    setSelectedTask(null);
+  const handleConfirmDeleteTask = async () => {
+    try {
+      await tasksService.delete(selectedTask.id);
+      setMyTasks(myTasks.filter(task => task.id !== selectedTask.id));
+      setDeleteTaskDialog(false);
+      setSelectedTask(null);
+    } catch (err) {
+      console.error('Error deleting task:', err);
+      alert('Error al eliminar la tarea');
+    }
   };
 
   // Column Drag and Drop
@@ -609,7 +685,8 @@ export default function MyTasks() {
   };
 
   // Helper function to move and reorder tasks
-  const moveTask = (taskId, newStatus, targetTaskId = null, insertAfter = false) => {
+  const moveTask = async (taskId, newStatus, targetTaskId = null, insertAfter = false) => {
+    // Optimistic update - update UI immediately
     setMyTasks(prevTasks => {
       const tasksCopy = [...prevTasks];
       const draggedTaskIndex = tasksCopy.findIndex(t => t.id === taskId);
@@ -619,12 +696,7 @@ export default function MyTasks() {
       const updatedTask = {
         ...draggedTaskObj,
         status: newStatus,
-        statusColor:
-          newStatus === "In Progress"
-            ? "bg-emerald-100 text-emerald-700 border-emerald-200"
-            : newStatus === "Pending"
-            ? "bg-amber-100 text-amber-700 border-amber-200"
-            : "bg-blue-100 text-blue-700 border-blue-200"
+        statusColor: getStatusColor(newStatus)
       };
 
       // Remove from original position
@@ -656,6 +728,16 @@ export default function MyTasks() {
 
       return tasksCopy;
     });
+
+    // Update backend
+    try {
+      const backendStatus = frontendToBackendStatus(newStatus);
+      await tasksService.update(taskId, { status: backendStatus });
+    } catch (err) {
+      console.error('Error updating task status:', err);
+      // Revert on error - refetch tasks
+      fetchTasks();
+    }
   };
 
   // Drag and Drop Handlers
@@ -963,6 +1045,35 @@ export default function MyTasks() {
     return colorMap[color] || colorMap.gray;
   };
 
+  // Show loading state
+  if (loading) {
+    return (
+      <div className="h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Cargando tareas...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error state
+  if (error) {
+    return (
+      <div className="h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-red-500 mb-4">
+            <svg className="w-16 h-16 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+          <h3 className="text-lg font-semibold text-gray-900 mb-2">{error}</h3>
+          <Button onClick={fetchTasks}>Reintentar</Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <TooltipProvider>
     <div className="h-screen bg-background flex flex-col">
@@ -1233,20 +1344,29 @@ export default function MyTasks() {
                                   </div>
                                 )}
                               </div>
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <Avatar className={`h-7 w-7 border-2 border-white shadow-sm cursor-pointer ${
-                                    column.status === "Completed" ? "opacity-70" : ""
-                                  }`}>
-                                    <AvatarFallback className={`${task.assignee.color} text-white text-xs font-semibold`}>
-                                      {task.assignee.initials}
-                                    </AvatarFallback>
-                                  </Avatar>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                  <p>{task.assignee.name}</p>
-                                </TooltipContent>
-                              </Tooltip>
+                              {task.assignee && (
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Avatar className={`h-7 w-7 border-2 border-white shadow-sm cursor-pointer ${
+                                      column.status === "Completed" ? "opacity-70" : ""
+                                    }`}>
+                                      <AvatarFallback className={`${task.assignee.color} text-white text-xs font-semibold`}>
+                                        {task.assignee.initials}
+                                      </AvatarFallback>
+                                    </Avatar>
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    <p>{task.assignee.name}</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              )}
+                              {!task.assignee && (
+                                <Avatar className="h-7 w-7 border-2 border-white shadow-sm">
+                                  <AvatarFallback className="bg-gray-400 text-white text-xs font-semibold">
+                                    ?
+                                  </AvatarFallback>
+                                </Avatar>
+                              )}
                             </div>
                             {/* Dynamic action buttons based on column */}
                             {column.status === "Pending" && (
@@ -1381,8 +1501,8 @@ export default function MyTasks() {
                           <TableCell className="text-center">
                             <div className="flex items-center justify-center">
                               <Avatar className="h-7 w-7">
-                                <AvatarFallback className={`${task.assignee.color} text-white text-xs font-semibold`}>
-                                  {task.assignee.initials}
+                                <AvatarFallback className={`${task.assignee ? task.assignee.color : 'bg-gray-400'} text-white text-xs font-semibold`}>
+                                  {task.assignee ? task.assignee.initials : '?'}
                                 </AvatarFallback>
                               </Avatar>
                             </div>
