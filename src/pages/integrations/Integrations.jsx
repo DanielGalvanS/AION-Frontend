@@ -15,6 +15,28 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
+// Jira Logo Component
+const JiraIcon = ({ className = "w-5 h-5" }) => (
+  <svg
+    className={className}
+    preserveAspectRatio="xMidYMid"
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 -30.632388516510233 255.324 285.95638851651023"
+  >
+    <defs>
+      <linearGradient id="jira-gradient-a">
+        <stop offset=".18" stopColor="#0052cc"/>
+        <stop offset="1" stopColor="#2684ff"/>
+      </linearGradient>
+      <linearGradient id="jira-gradient-b" x1="98.031%" x2="58.888%" xlinkHref="#jira-gradient-a" y1=".161%" y2="40.766%"/>
+      <linearGradient id="jira-gradient-c" x1="100.665%" x2="55.402%" xlinkHref="#jira-gradient-a" y1=".455%" y2="44.727%"/>
+    </defs>
+    <path d="M244.658 0H121.707a55.502 55.502 0 0 0 55.502 55.502h22.649V77.37c.02 30.625 24.841 55.447 55.466 55.467V10.666C255.324 4.777 250.55 0 244.658 0z" fill="#2684ff"/>
+    <path d="M183.822 61.262H60.872c.019 30.625 24.84 55.447 55.466 55.467h22.649v21.938c.039 30.625 24.877 55.43 55.502 55.43V71.93c0-5.891-4.776-10.667-10.667-10.667z" fill="url(#jira-gradient-b)"/>
+    <path d="M122.951 122.489H0c0 30.653 24.85 55.502 55.502 55.502h22.72v21.867c.02 30.597 24.798 55.408 55.396 55.466V133.156c0-5.891-4.776-10.667-10.667-10.667z" fill="url(#jira-gradient-c)"/>
+  </svg>
+);
+
 export default function Integrations() {
   const navigate = useNavigate();
 
@@ -24,8 +46,8 @@ export default function Integrations() {
       id: "jira",
       name: "Jira",
       description: "Track and manage your Jira tickets integrated with your monitoring system",
-      icon: Link2,
-      color: "bg-blue-500",
+      icon: JiraIcon,
+      color: "bg-white",
       status: "connected",
       lastSync: "2 hours ago",
       issueCount: 6,
@@ -142,8 +164,8 @@ export default function Integrations() {
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between mb-2">
                       <div className="flex items-center gap-3">
-                        <div className={`${integration.color} p-2.5 rounded-lg`}>
-                          <Icon className="w-5 h-5 text-white" />
+                        <div className={`${integration.color} p-2.5 rounded-lg ${integration.color === 'bg-white' ? 'border border-gray-200' : ''}`}>
+                          <Icon className={`w-5 h-5 ${integration.color === 'bg-white' ? '' : 'text-white'}`} />
                         </div>
                         <div>
                           <CardTitle className="text-base font-semibold">{integration.name}</CardTitle>
@@ -239,7 +261,7 @@ export default function Integrations() {
                             }}
                             disabled={!integration.href}
                           >
-                            {integration.href ? 'Connect' : 'Coming Soon'}
+                            {integration.href ? 'Connect' : 'En proceso'}
                           </Button>
                           <Button
                             variant="ghost"

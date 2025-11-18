@@ -185,7 +185,6 @@ export default function MyTasks() {
   // Column Drag and Drop
   const handleColumnDragStart = (e, column, index) => {
     e.stopPropagation(); // Prevent any parent drag events
-    console.log("Column drag start:", column.name);
     setDraggedColumn(column);
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", column.id);
@@ -205,7 +204,6 @@ export default function MyTasks() {
   const handleColumnDragEnter = (e, targetColumn, targetIndex) => {
     if (!draggedColumn) return; // Only handle if dragging a column
     e.preventDefault();
-    console.log("Column drag enter:", targetColumn.name, "target index:", targetIndex);
     if (draggedColumn.id === targetColumn.id) return;
 
     setDraggedColumnIndex(targetIndex);
@@ -231,7 +229,10 @@ export default function MyTasks() {
   const handleColumnDragEnd = (e) => {
     const card = e.target.closest('.kanban-column-card');
     if (card) card.style.opacity = "1";
-    document.body.style.cursor = "";
+    document.body.style.cursor = "default";
+    setTimeout(() => {
+      document.body.style.cursor = "";
+    }, 0);
     setDraggedColumn(null);
     setDraggedColumnIndex(null);
   };
@@ -242,9 +243,6 @@ export default function MyTasks() {
       const tasksCopy = [...prevTasks];
       const draggedTaskIndex = tasksCopy.findIndex(t => t.id === taskId);
       const draggedTaskObj = tasksCopy[draggedTaskIndex];
-
-      console.log("BEFORE MOVE - Tasks order:", tasksCopy.map(t => `${t.id}(${t.status})`).join(', '));
-      console.log("Moving task ID:", taskId, "from index:", draggedTaskIndex, insertAfter ? "AFTER" : "BEFORE", "target ID:", targetTaskId);
 
       // Update status
       const updatedTask = {
@@ -260,12 +258,10 @@ export default function MyTasks() {
 
       // Remove from original position
       tasksCopy.splice(draggedTaskIndex, 1);
-      console.log("AFTER REMOVE - Tasks order:", tasksCopy.map(t => `${t.id}(${t.status})`).join(', '));
 
       // Find insertion position AFTER removing the dragged task
       if (targetTaskId) {
         const targetIndex = tasksCopy.findIndex(t => t.id === targetTaskId);
-        console.log("Target index found:", targetIndex);
         if (targetIndex !== -1) {
           // Insert before or after the target task
           const insertIndex = insertAfter ? targetIndex + 1 : targetIndex;
@@ -287,7 +283,6 @@ export default function MyTasks() {
         }
       }
 
-      console.log("AFTER INSERT - Tasks order:", tasksCopy.map(t => `${t.id}(${t.status})`).join(', '));
       return tasksCopy;
     });
   };
@@ -311,7 +306,10 @@ export default function MyTasks() {
     e.stopPropagation(); // Prevent column drag end
     e.target.style.opacity = "1";
     e.target.style.transform = "";
-    document.body.style.cursor = "";
+    document.body.style.cursor = "default";
+    setTimeout(() => {
+      document.body.style.cursor = "";
+    }, 0);
     setDraggedTask(null);
     setDragOverColumn(null);
     setDropTargetTaskId(null);
@@ -370,7 +368,6 @@ export default function MyTasks() {
       const [targetId, position] = dropTargetTaskId ? dropTargetTaskId.split(':') : [targetTask.id.toString(), 'before'];
       const insertAfter = position === 'after';
 
-      console.log("Task drop - Insert", insertAfter ? "AFTER" : "BEFORE", "task ID:", targetId);
       moveTask(draggedTask.id, newStatus, targetTask.id, insertAfter);
     }
 
@@ -812,10 +809,14 @@ export default function MyTasks() {
                       <div className="space-y-3">
                         {columnTasks.map((task, taskIndex) => {
                           return (
-                          <div key={task.id}>
+                          <div
+                            key={task.id}
+                            className="animate-in fade-in slide-in-from-top-1 duration-300"
+                            style={{ animationFillMode: 'backwards', animationDelay: `${taskIndex * 50}ms` }}
+                          >
                             <Card
-                              className={`border-l-4 ${colorClasses.borderL} bg-white hover:shadow-lg transition-all duration-200 cursor-move active:cursor-grabbing hover:scale-[1.02] ${
-                                dropTargetTaskId === task.id ? 'ring-2 ring-blue-400' : ''
+                              className={`border-l-4 ${colorClasses.borderL} bg-white hover:shadow-lg transition-all duration-300 cursor-grab active:cursor-grabbing hover:scale-[1.02] ${
+                                dropTargetTaskId === task.id ? 'ring-2 ring-blue-400 scale-[1.02]' : ''
                               }`}
                               draggable={true}
                               onDragStart={(e) => handleDragStart(e, task)}
