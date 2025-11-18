@@ -157,60 +157,60 @@ export default function UsersTab() {
 
   const getRoleBadge = (role) => {
     const colors = {
-      admin: "bg-red-500",
-      manager: "bg-blue-500",
-      user: "bg-green-500",
-      viewer: "bg-gray-500"
+      admin: "bg-red-100 text-red-700 border-red-200",
+      manager: "bg-blue-100 text-blue-700 border-blue-200",
+      user: "bg-emerald-100 text-emerald-700 border-emerald-200",
+      viewer: "bg-gray-100 text-gray-700 border-gray-200"
     };
-    return <Badge className={colors[role] || "bg-gray-500"}>{role}</Badge>;
+    return <Badge variant="outline" className={`border ${colors[role] || "bg-gray-100 text-gray-700 border-gray-200"}`}>{role}</Badge>;
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 gap-2">
           <Input
             placeholder="Buscar por nombre o email"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="bg-[var(--panel)] border-gray-600 text-white placeholder:text-gray-400"
+            className="bg-white border-gray-200"
           />
           <Select value={roleFilter} onValueChange={setRoleFilter}>
-            <SelectTrigger className="min-w-40 bg-[var(--panel)] border-gray-600 text-white">
+            <SelectTrigger className="min-w-40 bg-white border-gray-200">
               <SelectValue placeholder="Rol" />
             </SelectTrigger>
-            <SelectContent className="bg-[var(--panel)] border-gray-600">
-              <SelectItem value="all" className="text-white focus:bg-[var(--panel-hover)]">Todos los roles</SelectItem>
-              <SelectItem value="admin" className="text-white focus:bg-[var(--panel-hover)]">Admin</SelectItem>
-              <SelectItem value="manager" className="text-white focus:bg-[var(--panel-hover)]">Manager</SelectItem>
-              <SelectItem value="user" className="text-white focus:bg-[var(--panel-hover)]">User</SelectItem>
-              <SelectItem value="viewer" className="text-white focus:bg-[var(--panel-hover)]">Viewer</SelectItem>
+            <SelectContent className="bg-white border-gray-200">
+              <SelectItem value="all" className="focus:bg-gray-50">Todos los roles</SelectItem>
+              <SelectItem value="admin" className="focus:bg-gray-50">Admin</SelectItem>
+              <SelectItem value="manager" className="focus:bg-gray-50">Manager</SelectItem>
+              <SelectItem value="user" className="focus:bg-gray-50">User</SelectItem>
+              <SelectItem value="viewer" className="focus:bg-gray-50">Viewer</SelectItem>
             </SelectContent>
           </Select>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="min-w-36 bg-[var(--panel)] border-gray-600 text-white">
+            <SelectTrigger className="min-w-36 bg-white border-gray-200">
               <SelectValue placeholder="Estado" />
             </SelectTrigger>
-            <SelectContent className="bg-[var(--panel)] border-gray-600">
-              <SelectItem value="all" className="text-white focus:bg-[var(--panel-hover)]">Todos</SelectItem>
-              <SelectItem value="true" className="text-white focus:bg-[var(--panel-hover)]">Activo</SelectItem>
-              <SelectItem value="false" className="text-white focus:bg-[var(--panel-hover)]">Inactivo</SelectItem>
+            <SelectContent className="bg-white border-gray-200">
+              <SelectItem value="all" className="focus:bg-gray-50">Todos</SelectItem>
+              <SelectItem value="true" className="focus:bg-gray-50">Activo</SelectItem>
+              <SelectItem value="false" className="focus:bg-gray-50">Inactivo</SelectItem>
             </SelectContent>
           </Select>
         </div>
         <Sheet open={openSheet} onOpenChange={setOpenSheet}>
           <SheetTrigger asChild>
-            <Button onClick={openCreateUser}>Nuevo usuario</Button>
+            <Button onClick={openCreateUser} className="bg-blue-600 hover:bg-blue-700">Nuevo usuario</Button>
           </SheetTrigger>
-          <SheetContent className="bg-[var(--panel)] border-gray-600 text-white">
+          <SheetContent className="bg-white border-gray-200">
             <SheetHeader>
-              <SheetTitle className="text-white">
+              <SheetTitle>
                 {activeUser ? "Editar usuario" : "Crear usuario"}
               </SheetTitle>
             </SheetHeader>
             <div className="p-4 pt-0 space-y-3">
               <div>
-                <Label htmlFor="email" className="text-gray-300 p-1">Email</Label>
+                <Label htmlFor="email" className="text-gray-700 p-1">Email</Label>
                 <Input
                   id="email"
                   type="email"
@@ -218,55 +218,57 @@ export default function UsersTab() {
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   disabled={!!activeUser}
-                  className="bg-[var(--panel)] border-gray-600 text-white placeholder:text-gray-400"
+                  className="bg-white border-gray-200"
                 />
               </div>
 
               {!activeUser && (
                 <div>
-                  <Label htmlFor="password" className="text-gray-300 p-1">Contraseña</Label>
+                  <Label htmlFor="password" className="text-gray-700 p-1">Contraseña</Label>
                   <Input
                     id="password"
                     type="password"
                     placeholder="Mínimo 6 caracteres"
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    className="bg-[var(--panel)] border-gray-600 text-white placeholder:text-gray-400"
+                    className="bg-white border-gray-200"
                   />
                 </div>
               )}
 
               <div>
-                <Label htmlFor="displayName" className="text-gray-300 p-1">Nombre para mostrar</Label>
+                <Label htmlFor="displayName" className="text-gray-700 p-1">Nombre para mostrar</Label>
                 <Input
                   id="displayName"
                   placeholder="Nombre completo"
                   value={formData.displayName}
                   onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
-                  className="bg-[var(--panel)] border-gray-600 text-white placeholder:text-gray-400"
+                  className="bg-white border-gray-200"
                 />
               </div>
 
               <div>
-                <Label htmlFor="role" className="text-gray-300 p-1">Rol</Label>
+                <Label htmlFor="role" className="text-gray-700 p-1">Rol</Label>
                 <Select
                   value={formData.role}
                   onValueChange={(value) => setFormData({ ...formData, role: value })}
                 >
-                  <SelectTrigger className="w-full bg-[var(--panel)] border-gray-600 text-white">
+                  <SelectTrigger className="w-full bg-white border-gray-200">
                     <SelectValue placeholder="Seleccionar rol" />
                   </SelectTrigger>
-                  <SelectContent className="bg-[var(--panel)] border-gray-600">
-                    <SelectItem value="admin" className="text-white focus:bg-[var(--panel-hover)]">Admin</SelectItem>
-                    <SelectItem value="manager" className="text-white focus:bg-[var(--panel-hover)]">Manager</SelectItem>
-                    <SelectItem value="user" className="text-white focus:bg-[var(--panel-hover)]">User</SelectItem>
-                    <SelectItem value="viewer" className="text-white focus:bg-[var(--panel-hover)]">Viewer</SelectItem>
+                  <SelectContent className="bg-white border-gray-200">
+                    <SelectItem value="admin" className="focus:bg-gray-50">Admin</SelectItem>
+                    <SelectItem value="manager" className="focus:bg-gray-50">Manager</SelectItem>
+                    <SelectItem value="user" className="focus:bg-gray-50">User</SelectItem>
+                    <SelectItem value="viewer" className="focus:bg-gray-50">Viewer</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               {error && (
-                <div className="text-red-400 text-sm">{error}</div>
+                <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+                  {error}
+                </div>
               )}
             </div>
             <SheetFooter>
@@ -274,7 +276,7 @@ export default function UsersTab() {
                 {activeUser && (
                   <Button
                     variant={activeUser.active ? "destructive" : "default"}
-                    className={`w-36 ${!activeUser.active ? "bg-green-600 hover:bg-green-700" : ""}`}
+                    className={`w-36 ${!activeUser.active ? "bg-emerald-600 hover:bg-emerald-700" : ""}`}
                     onClick={() => {
                       openConfirmDialog(activeUser.id, activeUser.active);
                       setOpenSheet(false);
@@ -291,7 +293,7 @@ export default function UsersTab() {
                     )}
                   </Button>
                 )}
-                <Button onClick={handleSave} disabled={saving}>
+                <Button onClick={handleSave} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
                   {saving ? "Guardando..." : "Guardar"}
                 </Button>
               </div>
@@ -300,50 +302,50 @@ export default function UsersTab() {
         </Sheet>
       </div>
 
-      <div className="rounded-lg border border-gray-600 overflow-hidden bg-[var(--panel)]">
+      <div className="rounded-lg border border-gray-200 overflow-hidden">
         <Table>
-          <TableHeader className="bg-[var(--panel-header)]">
-            <TableRow className="border-b border-gray-600 hover:bg-transparent">
-              <TableHead className="text-gray-300 font-semibold">Nombre</TableHead>
-              <TableHead className="text-gray-300 font-semibold">Email</TableHead>
-              <TableHead className="text-gray-300 font-semibold">Rol</TableHead>
-              <TableHead className="text-gray-300 font-semibold">Estado</TableHead>
-              <TableHead className="text-gray-300 font-semibold">Equipos</TableHead>
-              <TableHead className="text-gray-300 font-semibold">Última actividad</TableHead>
+          <TableHeader>
+            <TableRow className="border-gray-200 hover:bg-transparent bg-gray-50">
+              <TableHead className="text-gray-700 font-semibold text-xs">Nombre</TableHead>
+              <TableHead className="text-gray-700 font-semibold text-xs">Email</TableHead>
+              <TableHead className="text-gray-700 font-semibold text-xs">Rol</TableHead>
+              <TableHead className="text-gray-700 font-semibold text-xs">Estado</TableHead>
+              <TableHead className="text-gray-700 font-semibold text-xs">Equipos</TableHead>
+              <TableHead className="text-gray-700 font-semibold text-xs">Última actividad</TableHead>
               <TableHead></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center text-gray-400 py-8">
+                <TableCell colSpan={7} className="text-center text-gray-600 py-8">
                   <div className="flex flex-col items-center gap-3">
-                    <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+                    <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
                     <span>Cargando usuarios...</span>
                   </div>
                 </TableCell>
               </TableRow>
             ) : users.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center text-gray-400 py-8">
+                <TableCell colSpan={7} className="text-center text-gray-600 py-8">
                   No se encontraron usuarios
                 </TableCell>
               </TableRow>
             ) : (
               users.map((u) => (
-                <TableRow key={u.id} className="border-b border-gray-700 hover:bg-[var(--panel-hover)] transition-colors">
-                  <TableCell className="font-medium text-white">
+                <TableRow key={u.id} className="border-gray-100 hover:bg-gray-50/50 transition-colors">
+                  <TableCell className="font-medium text-gray-900">
                     {u.displayName || "Sin nombre"}
                   </TableCell>
-                  <TableCell className="text-gray-100">{u.email}</TableCell>
-                  <TableCell className="text-gray-100">{getRoleBadge(u.role)}</TableCell>
-                  <TableCell className="text-gray-100">
-                    <Badge className={u.active ? "bg-green-500" : "bg-red-500/80"}>
+                  <TableCell className="text-gray-600">{u.email}</TableCell>
+                  <TableCell>{getRoleBadge(u.role)}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className={`border ${u.active ? "bg-emerald-100 text-emerald-700 border-emerald-200" : "bg-red-100 text-red-700 border-red-200"}`}>
                       {u.active ? "✓ Activo" : "✗ Inactivo"}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-gray-100">{u.teams?.length || 0}</TableCell>
-                  <TableCell className="text-gray-100">
+                  <TableCell className="text-gray-600">{u.teams?.length || 0}</TableCell>
+                  <TableCell className="text-gray-600 text-sm">
                     {u.lastActivityAt
                       ? new Date(u.lastActivityAt).toLocaleString('es-MX', {
                           year: 'numeric',
@@ -357,17 +359,17 @@ export default function UsersTab() {
                   <TableCell>
                     <div className="flex gap-2 justify-end">
                       <Button
-                        variant="ghost"
+                        variant="outline"
                         size="sm"
-                        className="text-white hover:bg-[var(--panel-hover)]"
                         onClick={() => openEditUser(u)}
+                        className="border-gray-200 text-gray-700 bg-white hover:bg-gray-50"
                       >
                         Editar
                       </Button>
                       <Button
                         variant={u.active ? "destructive" : "default"}
                         size="sm"
-                        className={`w-32 ${!u.active ? "bg-green-600 hover:bg-green-700" : ""}`}
+                        className={`w-32 ${!u.active ? "bg-emerald-600 hover:bg-emerald-700 text-white" : "bg-red-600 hover:bg-red-700 text-white"}`}
                         onClick={() => openConfirmDialog(u.id, u.active)}
                         disabled={processingUserId === u.id}
                       >
@@ -391,16 +393,16 @@ export default function UsersTab() {
 
       {/* Modal de confirmación para desactivar usuario */}
       <AlertDialog open={confirmDialogOpen} onOpenChange={setConfirmDialogOpen}>
-        <AlertDialogContent className="bg-[var(--panel)] border-gray-600 text-white">
+        <AlertDialogContent className="bg-white border-gray-200">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-white">¿Desactivar usuario?</AlertDialogTitle>
-            <AlertDialogDescription className="text-gray-300">
+            <AlertDialogTitle>¿Desactivar usuario?</AlertDialogTitle>
+            <AlertDialogDescription className="text-gray-600">
               Esta acción desactivará al usuario y no podrá acceder a la plataforma.
               Podrás reactivarlo más tarde si es necesario.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="bg-transparent border border-gray-600 text-gray-300 hover:text-white hover:bg-gray-700/50">
+            <AlertDialogCancel>
               Cancelar
             </AlertDialogCancel>
             <AlertDialogAction

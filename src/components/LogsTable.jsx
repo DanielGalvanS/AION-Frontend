@@ -1,7 +1,7 @@
 import { React, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@/lib/apiClient";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/datepicker";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -21,8 +22,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-
-// Los datos ahora se obtienen desde el endpoint /api/logs
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Search,
+  Filter,
+  Download,
+  RefreshCw,
+  ChevronDown,
+  ChevronUp,
+  MoreVertical,
+  X,
+  Activity
+} from "lucide-react";
+import { ALLOWED_METRICS, getMetricGroup, prettyMetricName } from "@/lib/metrics";
 
 const monthMapEs = {
   "Ene": 0, "Feb": 1, "Mar": 2, "Abr": 3, "May": 4, "Jun": 5,
@@ -57,9 +74,6 @@ const formatApiDateToDisplay = (dateStr) => {
   return `${day} ${mon}, ${year} - ${hh}:${mm}:${ss}`;
 };
 
-import { ALLOWED_METRICS, getMetricGroup, prettyMetricName } from "@/lib/metrics";
-
-// Valores por defecto para sincronización de URL
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 50;
 const DEFAULT_SORT = "timestamp";
@@ -70,7 +84,6 @@ export const LogsTable = () => {
   const [search, setSearch] = useState("");
   const [serverName, setServerName] = useState("all");
   const [metricFilter, setMetricFilter] = useState("all");
-  // filtros removidos: event_type, client_name
   const [statusFilter, setStatusFilter] = useState("all");
   const [anomalyFilter, setAnomalyFilter] = useState("all");
   const [logs, setLogs] = useState([]);
@@ -87,8 +100,6 @@ export const LogsTable = () => {
   const [sortOrder, setSortOrder] = useState("desc");
   const [searchParams, setSearchParams] = useSearchParams();
 
-
-
   const assignees = [
     "Fernando Rocha Martínez",
     "Juan Daniel Vazquez",
@@ -101,46 +112,18 @@ export const LogsTable = () => {
     return initials;
   };
 
-  const getUrgenciaColor = (urgencia) => {
-    switch (urgencia) {
-      case "Alta":
-        return "bg-red-500 text-white hover:bg-red-600 border-0";
-      case "Media":
-        return "bg-yellow-500 text-black hover:bg-yellow-600 border-0";
-      case "Baja":
-        return "bg-green-500 text-white hover:bg-green-600 border-0";
-      default:
-        return "bg-gray-500 text-white border-0";
-    }
-  };
-
   const getGroupBadgeClasses = (group) => {
     switch (group) {
       case "critica":
-        return "bg-red-500/15 text-red-200 border border-red-500/40";
+        return "bg-red-100 text-red-700 border-red-200";
       case "importante":
-        return "bg-orange-500/15 text-orange-200 border border-orange-500/40";
+        return "bg-orange-100 text-orange-700 border-orange-200";
       case "media":
-        return "bg-amber-400/15 text-amber-100 border border-amber-400/30";
+        return "bg-amber-100 text-amber-700 border-amber-200";
       case "operativa":
-        return "bg-green-500/15 text-green-200 border border-green-500/40";
+        return "bg-emerald-100 text-emerald-700 border-emerald-200";
       default:
-        return "bg-gray-500/15 text-gray-200 border border-gray-500/40";
-    }
-  };
-
-  const getGroupDotClasses = (group) => {
-    switch (group) {
-      case "critica":
-        return "bg-red-400";
-      case "importante":
-        return "bg-orange-400";
-      case "media":
-        return "bg-amber-300";
-      case "operativa":
-        return "bg-green-400";
-      default:
-        return "bg-gray-400";
+        return "bg-gray-100 text-gray-700 border-gray-200";
     }
   };
 
@@ -175,7 +158,7 @@ export const LogsTable = () => {
     if (fromStr || toStr) setSelectedRange({ start: validFrom, end: validTo });
   }, [searchParams]);
 
-  // Persistir filtros en la URL (query string)
+  // Persistir filtros en la URL
   useEffect(() => {
     const params = {};
     if (search && search.trim()) params.q = search.trim();
@@ -228,7 +211,6 @@ export const LogsTable = () => {
             ? response.data.data
             : [];
 
-        // Filtro de rango de fechas en cliente usando timestamp como fuente primaria
         const startBoundary = selectedRange?.start ? new Date(selectedRange.start) : null;
         const endBoundary = selectedRange?.end ? new Date(selectedRange.end) : null;
         if (startBoundary) startBoundary.setHours(0, 0, 0, 0);
@@ -305,328 +287,380 @@ export const LogsTable = () => {
 
   const renderSortLabel = (label, field) => {
     const active = sortField === field;
-    const arrow = active ? (sortOrder === "asc" ? "▲" : "▼") : "";
-    const ariaSort = active ? (sortOrder === "asc" ? "ascending" : "descending") : "none";
     return (
-      <button type="button" className={`flex items-center gap-1 text-left ${active ? "text-white" : "text-gray-300"} hover:text-white transition-colors cursor-pointer select-none`} onClick={() => handleSort(field)} aria-sort={ariaSort}>
+      <button
+        type="button"
+        className="flex items-center gap-1 text-left hover:text-gray-900 transition-colors cursor-pointer select-none"
+        onClick={() => handleSort(field)}
+      >
         <span>{label}</span>
-        <span className="text-gray-400">{arrow}</span>
+        {active && (
+          sortOrder === "asc" ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />
+        )}
       </button>
     );
   };
 
+  const hasActiveFilters = search || serverName !== "all" || metricFilter !== "all" ||
+    statusFilter !== "all" || anomalyFilter !== "all" || metricGroupFilter !== "all" ||
+    selectedRange?.start || selectedRange?.end;
+
   return (
-    <div className="p-8 space-y-6 bg-[#2F2E41] min-h-screen">
-      {/* Header / Toolbar */}
-      <Card className="border-gray-600 bg-[#38364E]">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-white text-base">Actividad de Logs</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between gap-4 flex-wrap">
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <header className="border-b border-border bg-white sticky top-0 z-10">
+        <div className="container mx-auto px-6 py-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <Activity className="w-5 h-5" />
+                <h1 className="text-lg font-semibold">Actividad de registros</h1>
+              </div>
+              <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 rounded-lg">
+                <Search className="w-4 h-4 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search logs..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="bg-transparent border-none outline-none text-sm w-64"
+                />
+              </div>
+            </div>
             <div className="flex items-center gap-2">
-              <span className="text-sm text-gray-400">Servidor</span>
-              <Select value={serverName} onValueChange={setServerName}>
-                <SelectTrigger className="w-[200px] h-8 bg-[#3d3556] border-gray-600 text-white text-sm focus:border-purple-500 focus:ring-purple-500">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="bg-[#3d3556] border-gray-600">
-                  <SelectItem value="all" className="text-white focus:bg-[#4d4566] focus:text-white">Todos</SelectItem>
-                  <SelectItem value="app-server-01" className="text-white focus:bg-[#4d4566] focus:text-white">app-server-01</SelectItem>
-                  <SelectItem value="web-server-03" className="text-white focus:bg-[#4d4566] focus:text-white">web-server-03</SelectItem>
-                  <SelectItem value="db-server-02" className="text-white focus:bg-[#4d4566] focus:text-white">db-server-02</SelectItem>
-                  <SelectItem value="proxy-server-05" className="text-white focus:bg-[#4d4566] focus:text-white">proxy-server-05</SelectItem>
-                  <SelectItem value="api-server-04" className="text-white focus:bg-[#4d4566] focus:text-white">api-server-04</SelectItem>
-                </SelectContent>
-              </Select>
+              <Button variant="outline" size="sm">
+                <Download className="w-4 h-4 mr-2" />
+                Export
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+                <RefreshCw className="w-4 h-4" />
+              </Button>
             </div>
-            <DatePicker range value={selectedRange} onChange={(r) => { setSelectedRange(r); setCurrentPage(1); }} />
           </div>
-
-          {/* Filters */}
-          <div className="flex gap-4 flex-wrap">
-            <div className="flex-1 min-w-[220px]">
-              <Input
-                placeholder="Buscar en descripción"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="bg-[#3d3556] border-gray-600 text-white placeholder:text-gray-400 focus:border-purple-500 focus:ring-purple-500 rounded-xl"
-              />
-            </div>
-            <Select value={metricFilter} onValueChange={(v) => { setMetricFilter(v); setCurrentPage(1); }}>
-              <SelectTrigger className="w-[240px] bg-[#3d3556] border-gray-600 text-white focus:border-purple-500 focus:ring-purple-500">
-                <SelectValue placeholder="Métrica" />
-              </SelectTrigger>
-              <SelectContent className="bg-[#3d3556] border-gray-600 max-h-80 overflow-auto">
-                <SelectItem value="all" className="text-white focus:bg-[#4d4566] focus:text-white">Todas las métricas</SelectItem>
-                {ALLOWED_METRICS.map((m) => (
-                  <SelectItem key={m} value={m} className="text-white focus:bg-[#4d4566] focus:text-white">
-                    {prettyMetricName(m)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={metricGroupFilter} onValueChange={(v) => { setMetricGroupFilter(v); setCurrentPage(1); }}>
-              <SelectTrigger className="w-[220px] bg-[#3d3556] border-gray-600 text-white focus:border-purple-500 focus:ring-purple-500">
-                <SelectValue placeholder="Grupo de métrica" />
-              </SelectTrigger>
-              <SelectContent className="bg-[#3d3556] border-gray-600">
-                <SelectItem value="all" className="text-white focus:bg-[#4d4566] focus:text-white">Todos los grupos</SelectItem>
-                <SelectItem value="critica" className="text-white focus:bg-[#4d4566] focus:text-white">Críticas</SelectItem>
-                <SelectItem value="importante" className="text-white focus:bg-[#4d4566] focus:text-white">Importantes</SelectItem>
-                <SelectItem value="media" className="text-white focus:bg-[#4d4566] focus:text-white">Medias</SelectItem>
-                <SelectItem value="operativa" className="text-white focus:bg-[#4d4566] focus:text-white">Operativas</SelectItem>
-              </SelectContent>
-            </Select>
-            <Input
-              placeholder="status"
-              value={statusFilter === "all" ? "" : statusFilter}
-              onChange={(e) => { setStatusFilter(e.target.value ? e.target.value : "all"); setCurrentPage(1); }}
-              className="w-[120px] bg-[#3d3556] border-gray-600 text-white placeholder:text-gray-400 focus:border-purple-500 focus:ring-purple-500 rounded-xl"
-            />
-            <Select value={anomalyFilter} onValueChange={(v) => { setAnomalyFilter(v); setCurrentPage(1); }}>
-              <SelectTrigger className="w-[160px] bg-[#3d3556] border-gray-600 text-white focus:border-purple-500 focus:ring-purple-500">
-                <SelectValue placeholder="Anomalía" />
-              </SelectTrigger>
-              <SelectContent className="bg-[#3d3556] border-gray-600">
-                <SelectItem value="all" className="text-white focus:bg-[#4d4566] focus:text-white">Anomalía: Todas</SelectItem>
-                <SelectItem value="true" className="text-white focus:bg-[#4d4566] focus:text-white">Sí</SelectItem>
-                <SelectItem value="false" className="text-white focus:bg-[#4d4566] focus:text-white">No</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex items-center justify-between pt-2">
-            <div className="text-sm text-gray-400">Total: <span className="text-white font-medium">{totalCount}</span></div>
-            <Button
-              variant="ghost"
-              className="h-8 px-3 text-gray-200 hover:text-white hover:bg-[#4d4566] border border-transparent"
-              onClick={() => {
-                setSearchParams({}, { replace: true });
-                setSearch("");
-                setServerName("all");
-                setMetricFilter("all");
-                setStatusFilter("all");
-                setAnomalyFilter("all");
-                setSelectedRange({ start: null, end: null });
-                setCurrentPage(DEFAULT_PAGE);
-                setPageSize(DEFAULT_LIMIT);
-                setSortField(DEFAULT_SORT);
-                setSortOrder(DEFAULT_ORDER);
-              }}
-            >
-              Limpiar filtros
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Error */}
-      {error && (
-        <div className="rounded-md border border-red-500/40 bg-red-900/20 text-red-200 px-4 py-2">
-          {error}
         </div>
-      )}
+      </header>
 
-      {/* Filters القديم removidos para no duplicar UI */}
+      <div className="container mx-auto px-6 py-6">
+        {/* Filters Card */}
+        <Card className="border-gray-200 mb-6">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Filter className="w-4 h-4" />
+                  Filters
+                </CardTitle>
+                <CardDescription className="mt-1">
+                  {totalCount} logs total
+                  {hasActiveFilters && " • Filters active"}
+                </CardDescription>
+              </div>
+              {hasActiveFilters && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setSearchParams({}, { replace: true });
+                    setSearch("");
+                    setServerName("all");
+                    setMetricFilter("all");
+                    setStatusFilter("all");
+                    setAnomalyFilter("all");
+                    setMetricGroupFilter("all");
+                    setSelectedRange({ start: null, end: null });
+                    setCurrentPage(DEFAULT_PAGE);
+                    setPageSize(DEFAULT_LIMIT);
+                    setSortField(DEFAULT_SORT);
+                    setSortOrder(DEFAULT_ORDER);
+                  }}
+                >
+                  <X className="w-4 h-4 mr-1" />
+                  Clear All
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {/* Date Range - Most important filter first */}
+              <div className="space-y-1.5 md:col-span-2 lg:col-span-1">
+                <label className="text-xs font-medium text-gray-600">Date Range</label>
+                <DatePicker
+                  range
+                  value={selectedRange}
+                  onChange={(r) => { setSelectedRange(r); setCurrentPage(1); }}
+                />
+              </div>
 
-      {/* Table */}
-      <div className="rounded-lg border border-gray-600 overflow-hidden bg-[#38364E]">
-        <Table>
-          <TableHeader className="bg-[#444269] sticky top-0 z-10">
-            <TableRow className="border-b border-gray-600 hover:bg-transparent">
-              <TableHead className="text-gray-300 font-semibold uppercase text-xs tracking-wide">{renderSortLabel("Métrica", "metric_name")}</TableHead>
-              <TableHead className="text-gray-300 font-semibold uppercase text-xs tracking-wide">Registro</TableHead>
-              <TableHead className="text-gray-300 font-semibold uppercase text-xs tracking-wide">{renderSortLabel("Fecha", "timestamp")}</TableHead>
-              <TableHead className="text-gray-300 font-semibold uppercase text-xs tracking-wide">{renderSortLabel("Urgencia", "anomaly")}</TableHead>
-              <TableHead className="text-gray-300 font-semibold uppercase text-xs tracking-wide">Encargado</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading && Array.from({ length: Math.min(pageSize, 50) }).map((_, i) => (
-              <TableRow key={`skeleton-${i}`} className="hover:bg-transparent">
-                <TableCell className="py-4">
-                  <div className="h-4 w-32 bg-gray-600/50 rounded animate-pulse" />
-                </TableCell>
-                <TableCell className="py-4">
-                  <div className="h-4 w-80 bg-gray-600/50 rounded animate-pulse" />
-                </TableCell>
-                <TableCell className="py-4">
-                  <div className="h-4 w-56 bg-gray-600/50 rounded animate-pulse" />
-                </TableCell>
-                <TableCell className="py-4">
-                  <div className="h-6 w-20 bg-gray-600/50 rounded-full animate-pulse" />
-                </TableCell>
-                <TableCell className="py-4">
-                  <div className="h-6 w-36 bg-gray-600/50 rounded-full animate-pulse" />
-                </TableCell>
+              {/* Server */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-gray-600">Server</label>
+                <Select value={serverName} onValueChange={setServerName}>
+                  <SelectTrigger className="h-9 border-gray-200">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Servers</SelectItem>
+                    <SelectItem value="app-server-01">app-server-01</SelectItem>
+                    <SelectItem value="web-server-03">web-server-03</SelectItem>
+                    <SelectItem value="db-server-02">db-server-02</SelectItem>
+                    <SelectItem value="proxy-server-05">proxy-server-05</SelectItem>
+                    <SelectItem value="api-server-04">api-server-04</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Priority */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-gray-600">Priority</label>
+                <Select value={metricGroupFilter} onValueChange={(v) => { setMetricGroupFilter(v); setCurrentPage(1); }}>
+                  <SelectTrigger className="h-9 border-gray-200">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Priorities</SelectItem>
+                    <SelectItem value="critica">Critical</SelectItem>
+                    <SelectItem value="importante">Important</SelectItem>
+                    <SelectItem value="media">Medium</SelectItem>
+                    <SelectItem value="operativa">Operational</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Metric */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-gray-600">Metric</label>
+                <Select value={metricFilter} onValueChange={(v) => { setMetricFilter(v); setCurrentPage(1); }}>
+                  <SelectTrigger className="h-9 border-gray-200">
+                    <SelectValue placeholder="All metrics" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-80">
+                    <SelectItem value="all">All Metrics</SelectItem>
+                    {ALLOWED_METRICS.map((m) => (
+                      <SelectItem key={m} value={m}>
+                        {prettyMetricName(m)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Anomaly */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-gray-600">Anomaly</label>
+                <Select value={anomalyFilter} onValueChange={(v) => { setAnomalyFilter(v); setCurrentPage(1); }}>
+                  <SelectTrigger className="h-9 border-gray-200">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All</SelectItem>
+                    <SelectItem value="true">Yes</SelectItem>
+                    <SelectItem value="false">No</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Status */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-gray-600">Status</label>
+                <Input
+                  placeholder="Filter by status..."
+                  value={statusFilter === "all" ? "" : statusFilter}
+                  onChange={(e) => { setStatusFilter(e.target.value ? e.target.value : "all"); setCurrentPage(1); }}
+                  className="h-9 border-gray-200"
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Table */}
+        <Card className="border-gray-200">
+          <Table>
+            <TableHeader>
+              <TableRow className="border-gray-200 hover:bg-transparent">
+                <TableHead className="text-xs font-medium">{renderSortLabel("Metric", "metric_name")}</TableHead>
+                <TableHead className="text-xs font-medium">Description</TableHead>
+                <TableHead className="text-xs font-medium">{renderSortLabel("Date", "timestamp")}</TableHead>
+                <TableHead className="text-xs font-medium">Priority</TableHead>
+                <TableHead className="text-xs font-medium">Assignee</TableHead>
+                <TableHead className="w-[50px]"></TableHead>
               </TableRow>
-            ))}
-            {!loading && logs.length === 0 && (
-              <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={5} className="py-10">
-                  <div className="flex flex-col items-center justify-center gap-2 text-center">
-                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
-                      <path d="M21 21l-4.35-4.35M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z" stroke="#9CA3AF" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    <p className="text-sm text-white-400">No hay registros para los filtros seleccionados.</p>
-                  </div>
-                </TableCell>
-              </TableRow>
-            )}
-            {logs.map((log, idx) => (
-              <TableRow
-                key={log.id}
-                className={`border-b border-gray-700 hover:bg-[#4d4566] transition-colors cursor-pointer ${idx % 2 === 0 ? "bg-[#3a3851]" : "bg-[#38364E]"}`}
-                onClick={() => {
-                  if (editingId !== log.id) {
-                    navigate(`/logs-activity/${log.id}`, { state: { log } });
-                  }
-                }}
-              >
-                <TableCell className="font-medium text-white py-3">{prettyMetricName(log.metric_name) || "—"}</TableCell>
-                <TableCell className="text-gray-200 py-3">{log.registro}</TableCell>
-                <TableCell className="text-gray-300 py-3">{log.fecha}</TableCell>
-                <TableCell className="py-3">
-                  {log._group ? (
-                    <Badge className={`${getGroupBadgeClasses(log._group)} px-3 py-1 rounded-full font-medium inline-flex items-center gap-2`}>
-                      <span className={`h-2 w-2 rounded-full ${getGroupDotClasses(log._group)}`} />
-                      <span>
-                        {log._group === "critica" ? "Crítica" : log._group === "importante" ? "Importante" : log._group === "media" ? "Media" : "Operativa"}
-                      </span>
-                    </Badge>
-                  ) : (
-                    <Badge className={`${getUrgenciaColor(log.urgencia)} px-3 py-1 rounded-full font-medium`}>{log.urgencia || "—"}</Badge>
-                  )}
-                </TableCell>
-                <TableCell className="text-gray-200 py-3">
-                  {editingId === log.id ? (
-                    <div className="flex items-center gap-2">
-                      <Select
-                        value={editingValue ?? (log.encargado ?? "__none__")}
-                        onValueChange={(value) => {
-                          if (value === "__none__") {
+            </TableHeader>
+            <TableBody>
+              {loading && Array.from({ length: Math.min(pageSize, 10) }).map((_, i) => (
+                <TableRow key={`skeleton-${i}`} className="hover:bg-transparent">
+                  <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-full max-w-md" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-40" /></TableCell>
+                  <TableCell><Skeleton className="h-5 w-20 rounded-full" /></TableCell>
+                  <TableCell><Skeleton className="h-8 w-32 rounded-full" /></TableCell>
+                  <TableCell><Skeleton className="h-8 w-8" /></TableCell>
+                </TableRow>
+              ))}
+
+              {!loading && logs.length === 0 && (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={6} className="py-16">
+                    <div className="flex flex-col items-center justify-center gap-2 text-center">
+                      <Search className="w-12 h-12 text-gray-300" />
+                      <p className="text-sm text-gray-500">No logs found</p>
+                      <p className="text-xs text-gray-400">Try adjusting your filters</p>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              )}
+
+              {!loading && logs.map((log) => (
+                <TableRow
+                  key={log.id}
+                  className="border-gray-100 hover:bg-gray-50/50 cursor-pointer transition-colors"
+                  onClick={() => {
+                    if (editingId !== log.id) {
+                      navigate(`/logs-activity/${log.id}`, { state: { log } });
+                    }
+                  }}
+                >
+                  <TableCell className="font-medium text-sm">
+                    {prettyMetricName(log.metric_name) || "—"}
+                  </TableCell>
+                  <TableCell className="text-sm text-gray-600 max-w-md truncate">
+                    {log.registro}
+                  </TableCell>
+                  <TableCell className="text-sm text-gray-500 font-mono text-xs">
+                    {log.fecha}
+                  </TableCell>
+                  <TableCell>
+                    {log._group ? (
+                      <Badge className={`${getGroupBadgeClasses(log._group)} border font-medium text-xs`}>
+                        {log._group === "critica" ? "Critical" :
+                         log._group === "importante" ? "Important" :
+                         log._group === "media" ? "Medium" : "Operational"}
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-xs">{log.urgencia || "—"}</Badge>
+                    )}
+                  </TableCell>
+                  <TableCell onClick={(e) => e.stopPropagation()}>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button className="inline-flex items-center gap-2 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-full transition-colors text-sm w-[160px]">
+                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gray-300 text-[10px] font-semibold flex-shrink-0">
+                            {log.encargado ? getInitials(log.encargado) : "UN"}
+                          </span>
+                          <span className="truncate flex-1">{log.encargado || "Unassigned"}</span>
+                          <ChevronDown className="h-3 w-3 text-gray-500 flex-shrink-0" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="w-48">
+                        <DropdownMenuItem
+                          onClick={() => {
                             setLogs((prev) => prev.map((l) => (l.id === log.id ? { ...l, encargado: null } : l)));
-                          } else {
-                            setLogs((prev) => prev.map((l) => (l.id === log.id ? { ...l, encargado: value } : l)));
-                          }
-                          setEditingId(null);
-                          setEditingValue(null);
-                        }}
-                      >
-                        <SelectTrigger className="w-[220px] h-8 bg-[#4d4566] border-gray-600 text-white focus:text-white [&>span]:text-white">
-                          <SelectValue placeholder={log.encargado || "Selecciona encargado"} />
-                        </SelectTrigger>
-                        <SelectContent className="bg-[#3d3556] border-gray-600">
-                          <SelectItem value="__none__" className="text-white focus:bg-[#4d4566] focus:text-white">Sin asignar</SelectItem>
-                          {assignees.map((name) => (
-                            <SelectItem key={name} value={name} className="text-white focus:bg-[#4d4566] focus:text-white">
-                              {name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <button
-                        className="text-gray-300 hover:text-white"
-                        aria-label="Cancelar edición"
-                        title="Cancelar"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingId(null);
-                          setEditingValue(null);
-                        }}
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="group inline-flex items-center gap-2">
-                      <span className="inline-flex items-center gap-2 rounded-full bg-[#4d4566] text-white px-3 py-1">
-                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#5a5280] text-xs">
-                          {log.encargado ? getInitials(log.encargado) : "SA"}
-                        </span>
-                        <span className="text-sm">{log.encargado || "Sin Asignar"}</span>
-                      </span>
-                      <button
-                        className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-300 hover:text-white"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingId(log.id);
-                          setEditingValue(log.encargado ?? "__none__");
-                        }}
-                        aria-label="Cambiar encargado"
-                      >
-                        ✎
-                      </button>
-                    </div>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+                          }}
+                        >
+                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gray-300 text-[10px] font-semibold mr-2">
+                            UN
+                          </span>
+                          Unassigned
+                        </DropdownMenuItem>
+                        {assignees.map((name) => (
+                          <DropdownMenuItem
+                            key={name}
+                            onClick={() => {
+                              setLogs((prev) => prev.map((l) => (l.id === log.id ? { ...l, encargado: name } : l)));
+                            }}
+                          >
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-100 text-blue-700 text-[10px] font-semibold mr-2">
+                              {getInitials(name)}
+                            </span>
+                            {name}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                  <TableCell>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                          <MoreVertical className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => navigate(`/logs-activity/${log.id}`, { state: { log } })}>
+                          View Details
+                        </DropdownMenuItem>
+                        <DropdownMenuItem>Assign to me</DropdownMenuItem>
+                        <DropdownMenuItem>Mark as resolved</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
 
-      {/* Pagination */}
-      <div className="flex items-center justify-center gap-2 pt-4" aria-busy={loading}>
-        <div className="flex items-center gap-2 mr-2">
-          <span className="text-sm text-gray-400">Por página</span>
-          <Select value={String(pageSize)} onValueChange={(v) => { setPageSize(parseInt(v, 10)); setCurrentPage(1); }}>
-            <SelectTrigger className="w-[120px] bg-[#3d3556] border-gray-600 text-white focus:border-purple-500 focus:ring-purple-500">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="bg-[#3d3556] border-gray-600">
-              <SelectItem value="25" className="text-white focus:bg-[#4d4566] focus:text-white">25</SelectItem>
-              <SelectItem value="50" className="text-white focus:bg-[#4d4566] focus:text-white">50</SelectItem>
-              <SelectItem value="100" className="text-white focus:bg-[#4d4566] focus:text-white">100</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <button
-          className="h-8 w-8 rounded-md border border-gray-600 text-white hover:bg-[#4d4566] disabled:opacity-40 disabled:hover:bg-transparent"
-          aria-label="Primera página"
-          onClick={() => setCurrentPage(1)}
-          disabled={loading || currentPage <= 1 || totalPages <= 1}
-        >
-          «
-        </button>
-        <button
-          className="h-8 w-8 rounded-md border border-gray-600 text-white hover:bg-[#4d4566] disabled:opacity-40 disabled:hover:bg-transparent"
-          aria-label="Página anterior"
-          onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-          disabled={loading || currentPage <= 1 || totalPages <= 1}
-        >
-          ‹
-        </button>
-        <span className="mx-1 text-sm text-gray-400">
-          {loading ? (
-            <span className="inline-flex items-center gap-2">
-              <svg className="animate-spin h-4 w-4 text-gray-300" viewBox="0 0 24 24" fill="none" aria-hidden>
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" d="M4 12a8 8 0 018-8" stroke="currentColor" strokeWidth="4" />
-              </svg>
-              Cargando...
-            </span>
-          ) : (
-            <>Página {logs.length === 0 ? 0 : currentPage} de {logs.length === 0 ? 0 : totalPages}</>
+          {/* Pagination */}
+          {!loading && logs.length > 0 && (
+            <div className="flex items-center justify-between px-6 py-4 border-t border-gray-200">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-gray-600">Rows per page:</span>
+                <Select value={String(pageSize)} onValueChange={(v) => { setPageSize(parseInt(v, 10)); setCurrentPage(1); }}>
+                  <SelectTrigger className="w-[80px] h-8">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="25">25</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="100">100</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(1)}
+                  disabled={currentPage <= 1}
+                  className="h-8 w-8 p-0"
+                >
+                  «
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={currentPage <= 1}
+                  className="h-8 w-8 p-0"
+                >
+                  ‹
+                </Button>
+                <span className="mx-2 text-sm text-gray-600">
+                  Page {currentPage} of {totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={currentPage >= totalPages}
+                  className="h-8 w-8 p-0"
+                >
+                  ›
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(totalPages)}
+                  disabled={currentPage >= totalPages}
+                  className="h-8 w-8 p-0"
+                >
+                  »
+                </Button>
+              </div>
+            </div>
           )}
-        </span>
-        <button
-          className="h-8 w-8 rounded-md border border-gray-600 text-white hover:bg-[#4d4566] disabled:opacity-40 disabled:hover:bg-transparent"
-          aria-label="Página siguiente"
-          onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-          disabled={loading || currentPage >= totalPages || totalPages <= 1}
-        >
-          ›
-        </button>
-        <button
-          className="h-8 w-8 rounded-md border border-gray-600 text-white hover:bg-[#4d4566] disabled:opacity-40 disabled:hover:bg-transparent"
-          aria-label="Última página"
-          onClick={() => setCurrentPage(totalPages)}
-          disabled={loading || currentPage >= totalPages || totalPages <= 1}
-        >
-          »
-        </button>
+        </Card>
       </div>
     </div>
   );

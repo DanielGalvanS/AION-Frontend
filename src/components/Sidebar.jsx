@@ -55,18 +55,17 @@ export default function Sidebar() {
     <div className="flex h-screen">
       <aside
         className={cn(
-          "flex flex-col text-white transition-all duration-300",
+          "flex flex-col bg-white border-r border-gray-200 text-gray-900 transition-all duration-300",
           collapsed ? "w-16" : "w-56"
         )}
-        style={{ backgroundColor: "var(--sidebar)" }}
       >
         {/* Header always shows the logo */}
         <div className="flex items-center p-4">
-          <AionIcon width={24} height={24} />
-          {!collapsed && <span className="ml-2 font-bold">AION</span>}
+          <AionIcon width={24} height={24} className="text-blue-600" />
+          {!collapsed && <span className="ml-2 font-bold text-gray-900">AION</span>}
         </div>
 
-        <Separator className="bg-[var(--sidebar-border)]" />
+        <Separator className="bg-gray-200" />
 
         {/* Main navigation */}
         <nav className="flex-1 px-2 py-4 space-y-2">
@@ -80,19 +79,32 @@ export default function Sidebar() {
                   to={item.href}
                   className={({ isActive }) =>
                     cn(
-                      "flex items-center space-x-3 rounded-md px-2 py-2 text-sm transition-colors",
-                      isActive ? "bg-[var(--sidebar-accent)]" : "hover:bg-[var(--sidebar-accent)]"
+                      "flex items-center space-x-3 rounded-md px-2 py-2 text-sm transition-colors group",
+                      isActive
+                        ? "bg-blue-50 text-blue-600 font-medium"
+                        : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
                     )
                   }
                 >
-                  <Icon width={20} height={20} />
-                  {!collapsed && <span>{item.label}</span>}
+                  {({ isActive }) => (
+                    <>
+                      <Icon
+                        width={20}
+                        height={20}
+                        className={cn(
+                          "transition-colors",
+                          isActive ? "text-blue-600" : "text-gray-500 group-hover:text-gray-700"
+                        )}
+                      />
+                      {!collapsed && <span>{item.label}</span>}
+                    </>
+                  )}
                 </NavLink>
               )
             })}
         </nav>
 
-        <Separator className="bg-[var(--sidebar-border)]" />
+        <Separator className="bg-gray-200" />
 
         {/* Bottom navigation */}
         <div className="px-2 py-4 space-y-2">
@@ -106,12 +118,11 @@ export default function Sidebar() {
                     key={item.href}
                     onClick={handleLogout}
                     className={cn(
-                      "flex w-full items-center space-x-3 rounded-md px-2 py-2 text-sm transition-colors",
-                      "hover:bg-[var(--sidebar-accent)]",
-                      "text-red-400 hover:text-red-300"
+                      "flex w-full items-center space-x-3 rounded-md px-2 py-2 text-sm transition-colors group",
+                      "text-red-600 hover:bg-red-50 hover:text-red-700"
                     )}
                   >
-                    <Icon width={20} height={20} />
+                    <Icon width={20} height={20} className="text-red-600 group-hover:text-red-700" />
                     {!collapsed && <span>{item.label}</span>}
                   </button>
                 )
@@ -122,13 +133,26 @@ export default function Sidebar() {
                   to={item.href}
                   className={({ isActive }) =>
                     cn(
-                      "flex items-center space-x-3 rounded-md px-2 py-2 text-sm transition-colors",
-                      isActive ? "bg-[var(--sidebar-accent)]" : "hover:bg-[var(--sidebar-accent)]"
+                      "flex items-center space-x-3 rounded-md px-2 py-2 text-sm transition-colors group",
+                      isActive
+                        ? "bg-blue-50 text-blue-600 font-medium"
+                        : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
                     )
                   }
                 >
-                  <Icon width={20} height={20} />
-                  {!collapsed && <span>{item.label}</span>}
+                  {({ isActive }) => (
+                    <>
+                      <Icon
+                        width={20}
+                        height={20}
+                        className={cn(
+                          "transition-colors",
+                          isActive ? "text-blue-600" : "text-gray-500 group-hover:text-gray-700"
+                        )}
+                      />
+                      {!collapsed && <span>{item.label}</span>}
+                    </>
+                  )}
                 </NavLink>
               )
             })}
@@ -137,8 +161,7 @@ export default function Sidebar() {
 
       {/* Clickable divider line to toggle collapse */}
       <div
-        className="w-[2px] cursor-col-resize"
-        style={{ backgroundColor: "var(--sidebar-border)" }}
+        className="w-[2px] bg-gray-200 cursor-col-resize hover:bg-blue-300 transition-colors"
         onClick={() => setCollapsed(!collapsed)}
       />
     </div>

@@ -129,52 +129,56 @@ export default function TeamsTab() {
   });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 gap-2">
           <Input
             placeholder="Buscar equipos..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="bg-[var(--panel)] border-gray-600 text-white placeholder:text-gray-400"
+            className="bg-white border-gray-200"
           />
         </div>
         <Can permission="team:manage">
           <Sheet open={openSheet} onOpenChange={setOpenSheet}>
             <SheetTrigger asChild>
-              <Button onClick={openCreateTeam}>Nuevo equipo</Button>
+              <Button onClick={openCreateTeam} className="bg-blue-600 hover:bg-blue-700">
+                Nuevo equipo
+              </Button>
             </SheetTrigger>
-            <SheetContent className="bg-[var(--panel)] border-gray-600 text-white">
+            <SheetContent className="bg-white border-gray-200">
               <SheetHeader>
-                <SheetTitle className="text-white">
+                <SheetTitle>
                   {activeTeam ? "Editar equipo" : "Crear equipo"}
                 </SheetTitle>
               </SheetHeader>
               <div className="p-4 pt-0 space-y-3">
                 <div>
-                  <Label htmlFor="name" className="text-gray-300 p-1">Nombre del equipo</Label>
+                  <Label htmlFor="name" className="text-gray-700 p-1">Nombre del equipo</Label>
                   <Input
                     id="name"
                     placeholder="Ej: Equipo de Desarrollo"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="bg-[var(--panel)] border-gray-600 text-white placeholder:text-gray-400"
+                    className="bg-white border-gray-200"
                   />
                 </div>
 
                 <div>
-                  <Label htmlFor="description" className="text-gray-300 p-1">Descripción</Label>
+                  <Label htmlFor="description" className="text-gray-700 p-1">Descripción</Label>
                   <Input
                     id="description"
                     placeholder="Descripción del equipo (opcional)"
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    className="bg-[var(--panel)] border-gray-600 text-white placeholder:text-gray-400"
+                    className="bg-white border-gray-200"
                   />
                 </div>
 
                 {error && (
-                  <div className="text-red-400 text-sm">{error}</div>
+                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+                    {error}
+                  </div>
                 )}
               </div>
               <SheetFooter>
@@ -190,7 +194,7 @@ export default function TeamsTab() {
                       Eliminar
                     </Button>
                   )}
-                  <Button onClick={handleSave} disabled={saving}>
+                  <Button onClick={handleSave} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
                     {saving ? "Guardando..." : "Guardar"}
                   </Button>
                 </div>
@@ -201,14 +205,14 @@ export default function TeamsTab() {
       </div>
 
       {loading ? (
-        <div className="text-center text-gray-400 py-8">
+        <div className="text-center text-gray-600 py-8">
           <div className="flex flex-col items-center gap-3">
-            <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+            <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
             <span>Cargando equipos...</span>
           </div>
         </div>
       ) : filteredTeams.length === 0 ? (
-        <div className="text-center text-gray-400 py-8">
+        <div className="text-center text-gray-600 py-8">
           No se encontraron equipos
         </div>
       ) : (
@@ -216,21 +220,23 @@ export default function TeamsTab() {
           {filteredTeams.map((team) => (
             <Card
               key={team.id}
-              className="bg-[var(--panel)] border-gray-600 hover:border-blue-500 hover:shadow-lg hover:shadow-blue-500/20 transition-all duration-300 cursor-pointer"
+              className="border-gray-200 hover:border-blue-300 hover:shadow-md transition-all duration-200 cursor-pointer"
               onClick={() => navigate(`/team/${team.id}`)}
             >
               <CardHeader>
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-2">
-                    <Users className="w-5 h-5 text-gray-400" />
-                    <CardTitle className="text-white">{team.name}</CardTitle>
+                    <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+                      <Users className="w-4 h-4 text-blue-600" />
+                    </div>
+                    <CardTitle className="text-gray-900 text-base">{team.name}</CardTitle>
                   </div>
-                  <Badge className="bg-blue-500">
+                  <Badge variant="outline" className="bg-blue-100 text-blue-700 border-blue-200">
                     {team.memberCount || 0} miembros
                   </Badge>
                 </div>
                 {team.description && (
-                  <CardDescription className="text-gray-400">
+                  <CardDescription className="text-gray-600 mt-2">
                     {team.description}
                   </CardDescription>
                 )}
@@ -239,6 +245,7 @@ export default function TeamsTab() {
                 <div className="flex gap-2">
                   <Button
                     size="sm"
+                    className="bg-blue-600 hover:bg-blue-700"
                     onClick={(e) => {
                       e.stopPropagation();
                       navigate(`/team/${team.id}`);
@@ -248,9 +255,8 @@ export default function TeamsTab() {
                   </Button>
                   <Can permission="team:manage">
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
-                      className="text-white hover:bg-[var(--panel-hover)]"
                       onClick={(e) => {
                         e.stopPropagation();
                         openEditTeam(team);
@@ -268,16 +274,16 @@ export default function TeamsTab() {
 
       {/* Modal de confirmación para eliminar equipo */}
       <AlertDialog open={confirmDialogOpen} onOpenChange={setConfirmDialogOpen}>
-        <AlertDialogContent className="bg-[var(--panel)] border-gray-600 text-white">
+        <AlertDialogContent className="bg-white border-gray-200">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-white">¿Eliminar equipo?</AlertDialogTitle>
-            <AlertDialogDescription className="text-gray-300">
+            <AlertDialogTitle>¿Eliminar equipo?</AlertDialogTitle>
+            <AlertDialogDescription className="text-gray-600">
               Esta acción eliminará el equipo permanentemente.
               Esta acción no se puede deshacer.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="bg-transparent border border-gray-600 text-gray-300 hover:text-white hover:bg-gray-700/50">
+            <AlertDialogCancel>
               Cancelar
             </AlertDialogCancel>
             <AlertDialogAction

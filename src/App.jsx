@@ -7,6 +7,7 @@ import Notifications from "./pages/notifications/Notifications";
 import Team from "./pages/teams/Teams";
 import TeamDetail from "./pages/teams/TeamDetail";
 import Config from "./pages/config/Config";
+import ComponentsDemo from "./pages/demo/ComponentsDemo";
 import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
 import Unauthorized from "@/pages/Unauthorized";
@@ -56,6 +57,9 @@ function App() {
                 <Route element={<PrivateRoute permission="config:view" />}>
                   <Route path="/config" element={<Config />} />
                 </Route>
+
+                {/* Demo de componentes - accesible para todos los usuarios autenticados */}
+                <Route path="/demo" element={<ComponentsDemo />} />
               </Route>
             </Route>
           </Routes>
