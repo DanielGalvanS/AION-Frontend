@@ -194,8 +194,9 @@ export default function MyTasks() {
           .slice(0, 2),
         color: "bg-blue-500"
       } : null,
-      commentsList: [], // Will be loaded separately if needed
-      attachmentsList: [] // Will be loaded separately if needed
+      // Use mock arrays with length from backend counters for display
+      commentsList: Array(backendTask.comments_count || 0).fill(null),
+      attachmentsList: Array(backendTask.attachments_count || 0).fill(null)
     };
   };
 
@@ -298,10 +299,13 @@ export default function MyTasks() {
 
   // Task Management Functions
   const handleAddTask = () => {
+    // Assign to current user by default
+    const currentUserAssignee = availableUsers.find(u => u.id === user?.id) || availableUsers[0] || null;
+
     setTaskForm({
       name: "",
       status: "Pending",
-      assignee: availableUsers.length > 0 ? availableUsers[0] : null,
+      assignee: currentUserAssignee,
       commentsList: [],
       attachmentsList: []
     });
@@ -329,10 +333,13 @@ export default function MyTasks() {
 
       setMyTasks([...myTasks, frontendTask]);
       setAddTaskDialog(false);
+
+      // Reset form with current user as assignee
+      const currentUserAssignee = availableUsers.find(u => u.id === user?.id) || availableUsers[0] || null;
       setTaskForm({
         name: "",
         status: "Pending",
-        assignee: availableUsers.length > 0 ? availableUsers[0] : null,
+        assignee: currentUserAssignee,
         commentsList: [],
         attachmentsList: []
       });
@@ -342,18 +349,34 @@ export default function MyTasks() {
     }
   };
 
-  const handleEditTask = (task) => {
+  const handleEditTask = async (task) => {
     setSelectedTask(task);
     setTaskForm({
       name: task.name,
       status: task.status,
       assignee: task.assignee || { name: "Sin asignar", initials: "?", color: "bg-gray-400" },
-      commentsList: task.commentsList || [],
-      attachmentsList: task.attachmentsList || []
+      commentsList: [],
+      attachmentsList: []
     });
     setNewComment("");
     setAssigneeSearch(task.assignee ? task.assignee.name : ""); // Inicializar con el nombre del usuario asignado
     setEditTaskDialog(true);
+
+    // Load comments and attachments from backend
+    try {
+      const [commentsData, attachmentsData] = await Promise.all([
+        tasksService.getComments(task.id),
+        tasksService.getAttachments(task.id)
+      ]);
+
+      setTaskForm(prev => ({
+        ...prev,
+        commentsList: commentsData.comments || [],
+        attachmentsList: attachmentsData.attachments || []
+      }));
+    } catch (err) {
+      console.error('Error loading task details:', err);
+    }
   };
 
   const handleSaveEditTask = async () => {
@@ -441,27 +464,35 @@ export default function MyTasks() {
   };
 
   const handleCommentKeyDown = (e, filteredOptions, isMentionMode) => {
-    if (!showMentionDropdown) return;
-
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setSelectedMentionIndex((prev) =>
-        prev < filteredOptions.length - 1 ? prev + 1 : 0
-      );
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setSelectedMentionIndex((prev) =>
-        prev > 0 ? prev - 1 : filteredOptions.length - 1
-      );
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      const selected = filteredOptions[selectedMentionIndex];
-      if (selected) {
-        insertMention(selected, isMentionMode ? 'user' : 'jira');
+    // Si hay dropdown abierto, manejar navegación de menciones
+    if (showMentionDropdown) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedMentionIndex((prev) =>
+          prev < filteredOptions.length - 1 ? prev + 1 : 0
+        );
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedMentionIndex((prev) =>
+          prev > 0 ? prev - 1 : filteredOptions.length - 1
+        );
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const selected = filteredOptions[selectedMentionIndex];
+        if (selected) {
+          insertMention(selected, isMentionMode ? 'user' : 'jira');
+        }
+      } else if (e.key === 'Escape') {
+        setShowMentionDropdown(false);
+        setSelectedMentionIndex(0);
       }
-    } else if (e.key === 'Escape') {
-      setShowMentionDropdown(false);
-      setSelectedMentionIndex(0);
+    } else {
+      // Si NO hay dropdown, Enter envía el comentario
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        handleAddComment();
+      }
+      // Shift+Enter agrega nueva línea (comportamiento por defecto)
     }
   };
 
@@ -513,23 +544,54 @@ export default function MyTasks() {
     }
   };
 
-  const handleAddComment = () => {
-    if (!newComment.trim()) return;
+  const handleAddComment = async () => {
+    if (!newComment.trim() || !selectedTask) return;
 
-    const comment = {
-      id: Date.now(),
-      author: "Current User", // En producción, esto vendría del usuario autenticado
-      text: newComment,
-      time: "Just now",
-      attachments: [] // Adjuntos del comentario
+    // Optimistic update: mostrar comentario inmediatamente
+    const tempComment = {
+      id: `temp-${Date.now()}`,
+      content: newComment,
+      author: {
+        display_name: user?.user_metadata?.full_name || user?.email || 'Tú'
+      },
+      created_at: new Date().toISOString(),
+      _isTemp: true // Marca para identificarlo
     };
 
-    setTaskForm({
-      ...taskForm,
-      commentsList: [...taskForm.commentsList, comment]
-    });
+    // Agregar a la UI inmediatamente
+    setTaskForm(prev => ({
+      ...prev,
+      commentsList: [...prev.commentsList, tempComment]
+    }));
+
+    const commentText = newComment;
     setNewComment("");
     setShowMentionDropdown(false);
+
+    // Enviar al backend en segundo plano
+    try {
+      const commentData = {
+        content: commentText
+      };
+
+      const createdComment = await tasksService.createComment(selectedTask.id, commentData);
+
+      // Reemplazar comentario temporal con el real
+      setTaskForm(prev => ({
+        ...prev,
+        commentsList: prev.commentsList.map(c =>
+          c.id === tempComment.id ? createdComment : c
+        )
+      }));
+    } catch (err) {
+      console.error('Error creating comment:', err);
+      // Remover comentario temporal si falla
+      setTaskForm(prev => ({
+        ...prev,
+        commentsList: prev.commentsList.filter(c => c.id !== tempComment.id)
+      }));
+      alert('Error al crear el comentario');
+    }
   };
 
   const handleAddCommentAttachment = (e, commentId) => {
@@ -548,40 +610,68 @@ export default function MyTasks() {
     console.log("Attachment for comment:", attachment);
   };
 
-  const handleAddAttachment = (e) => {
+  const handleAddAttachment = async (e) => {
     const file = e.target.files[0];
-    if (!file) return;
+    if (!file || !selectedTask) return;
 
-    const attachment = {
-      id: Date.now(),
-      name: file.name,
-      size: `${(file.size / 1024 / 1024).toFixed(2)} MB`,
-      type: file.type
-    };
+    try {
+      const uploadedFile = await tasksService.uploadAttachment(selectedTask.id, file);
 
-    setTaskForm({
-      ...taskForm,
-      attachmentsList: [...taskForm.attachmentsList, attachment]
-    });
+      setTaskForm({
+        ...taskForm,
+        attachmentsList: [...taskForm.attachmentsList, uploadedFile]
+      });
+    } catch (err) {
+      console.error('Error uploading attachment:', err);
+      alert('Error al subir el archivo');
+    }
   };
 
-  const handleRemoveAttachment = (attachmentId) => {
-    setTaskForm({
-      ...taskForm,
-      attachmentsList: taskForm.attachmentsList.filter(att => att.id !== attachmentId)
-    });
+  const handleRemoveAttachment = async (attachmentId) => {
+    if (!selectedTask) return;
+
+    try {
+      await tasksService.deleteAttachment(selectedTask.id, attachmentId);
+      setTaskForm({
+        ...taskForm,
+        attachmentsList: taskForm.attachmentsList.filter(att => att.id !== attachmentId)
+      });
+    } catch (err) {
+      console.error('Error deleting attachment:', err);
+      alert('Error al eliminar el archivo');
+    }
   };
 
   // Función para resaltar menciones en comentarios
   const highlightMentions = (text) => {
+    if (!text) return text;
+
     const parts = [];
     let lastIndex = 0;
 
-    // Regex para encontrar @menciones y #tickets
-    const mentionRegex = /(@[A-Za-zÀ-ÿ\s]+?)(?=\s|$)|(#PROJ-\d+)/g;
+    // Regex para encontrar posibles @menciones y #tickets
+    const mentionRegex = /(@[^\s@]+(?:\s+[^\s@]+)*?)(?=\s|$|[.,!?;:])|#([A-Z]+-\d+)/g;
     let match;
 
     while ((match = mentionRegex.exec(text)) !== null) {
+      const fullMatch = match[0];
+      const isMention = fullMatch.startsWith('@');
+      const isTicket = fullMatch.startsWith('#');
+
+      // Si es una mención, verificar que el usuario exista en availableUsers
+      if (isMention) {
+        const mentionedName = fullMatch.substring(1); // Quitar el @
+        const userExists = availableUsers.some(user =>
+          user.name.toLowerCase() === mentionedName.toLowerCase() ||
+          user.email?.toLowerCase() === mentionedName.toLowerCase()
+        );
+
+        // Solo resaltar si el usuario existe
+        if (!userExists) {
+          continue; // Saltar esta mención, no resaltarla
+        }
+      }
+
       // Agregar texto antes de la mención
       if (match.index > lastIndex) {
         parts.push(
@@ -590,18 +680,20 @@ export default function MyTasks() {
       }
 
       // Agregar la mención resaltada
-      const mention = match[0];
-      const isMention = mention.startsWith('@');
       parts.push(
         <span
           key={`mention-${match.index}`}
-          className={`font-semibold ${isMention ? 'text-blue-600 bg-blue-50' : 'text-purple-600 bg-purple-50'} px-1 rounded`}
+          className={`font-semibold ${
+            isMention
+              ? 'text-blue-600 bg-blue-50'
+              : 'text-purple-600 bg-purple-50'
+          } px-1 rounded`}
         >
-          {mention}
+          {fullMatch}
         </span>
       );
 
-      lastIndex = match.index + mention.length;
+      lastIndex = match.index + fullMatch.length;
     }
 
     // Agregar texto restante
@@ -1948,15 +2040,29 @@ export default function MyTasks() {
             <div className="mt-2 space-y-3">
               {taskForm.commentsList.length > 0 ? (
                 <div className="max-h-48 overflow-y-auto space-y-2 p-3 bg-gray-50 rounded-lg border border-gray-200">
-                  {taskForm.commentsList.map((comment) => (
-                    <div key={comment.id} className="bg-white p-3 rounded-lg border border-gray-200">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-semibold text-gray-900">{comment.author}</span>
-                        <span className="text-xs text-gray-500">{comment.time}</span>
+                  {taskForm.commentsList.map((comment) => {
+                    // Handle backend comment structure
+                    const authorName = comment.author?.display_name || comment.author || 'Usuario';
+                    const commentText = comment.content || comment.text || '';
+                    const commentTime = comment.created_at
+                      ? new Date(comment.created_at).toLocaleString('es-ES', {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })
+                      : comment.time || '';
+
+                    return (
+                      <div key={comment.id} className="bg-white p-3 rounded-lg border border-gray-200">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-xs font-semibold text-gray-900">{authorName}</span>
+                          <span className="text-xs text-gray-500">{commentTime}</span>
+                        </div>
+                        <div className="text-sm text-gray-700">{highlightMentions(commentText)}</div>
                       </div>
-                      <p className="text-sm text-gray-700">{highlightMentions(comment.text)}</p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <p className="text-sm text-gray-500 italic p-3 bg-gray-50 rounded-lg border border-gray-200">No comments yet</p>
@@ -2056,25 +2162,33 @@ export default function MyTasks() {
             <div className="mt-2 space-y-3">
               {taskForm.attachmentsList.length > 0 && (
                 <div className="space-y-2 p-3 bg-gray-50 rounded-lg border border-gray-200">
-                  {taskForm.attachmentsList.map((attachment) => (
-                    <div key={attachment.id} className="flex items-center justify-between bg-white p-2 rounded-lg border border-gray-200">
-                      <div className="flex items-center gap-2">
-                        <Paperclip className="w-4 h-4 text-gray-400" />
-                        <div>
-                          <p className="text-sm font-medium text-gray-900">{attachment.name}</p>
-                          <p className="text-xs text-gray-500">{attachment.size}</p>
+                  {taskForm.attachmentsList.map((attachment) => {
+                    // Handle backend attachment structure
+                    const fileName = attachment.original_name || attachment.name || 'archivo';
+                    const fileSize = attachment.size_bytes
+                      ? `${(attachment.size_bytes / 1024 / 1024).toFixed(2)} MB`
+                      : attachment.size || '';
+
+                    return (
+                      <div key={attachment.id} className="flex items-center justify-between bg-white p-2 rounded-lg border border-gray-200">
+                        <div className="flex items-center gap-2">
+                          <Paperclip className="w-4 h-4 text-gray-400" />
+                          <div>
+                            <p className="text-sm font-medium text-gray-900">{fileName}</p>
+                            <p className="text-xs text-gray-500">{fileSize}</p>
+                          </div>
                         </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 w-6 p-0"
+                          onClick={() => handleRemoveAttachment(attachment.id)}
+                        >
+                          <X className="w-3.5 h-3.5 text-red-500" />
+                        </Button>
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 w-6 p-0"
-                        onClick={() => handleRemoveAttachment(attachment.id)}
-                      >
-                        <X className="w-3.5 h-3.5 text-red-500" />
-                      </Button>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
               <div>
