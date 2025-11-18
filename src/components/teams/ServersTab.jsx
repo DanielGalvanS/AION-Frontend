@@ -41,9 +41,9 @@ import {
 import { Server, Loader2, Edit, Trash2, UserPlus } from "lucide-react";
 
 const ENV_COLORS = {
-  dev: "bg-blue-500",
-  stg: "bg-yellow-500",
-  prod: "bg-red-500"
+  dev: "bg-blue-100 text-blue-700 border-blue-200",
+  stg: "bg-amber-100 text-amber-700 border-amber-200",
+  prod: "bg-red-100 text-red-700 border-red-200"
 };
 
 const SERVER_TYPES = [
@@ -236,7 +236,7 @@ export default function ServersTab({ teamId }) {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 p-6">
       {/* Barra de filtros y acciones */}
       <div className="flex flex-col gap-3">
         <div className="flex flex-col sm:flex-row gap-2">
@@ -244,27 +244,27 @@ export default function ServersTab({ teamId }) {
             placeholder="Buscar por nombre o IP..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="flex-1 bg-[var(--panel)] border-gray-600 text-white placeholder:text-gray-400"
+            className="flex-1 bg-white border-gray-200"
           />
           <Select value={envFilter} onValueChange={setEnvFilter}>
-            <SelectTrigger className="w-full sm:w-40 bg-[var(--panel)] border-gray-600 text-white">
+            <SelectTrigger className="w-full sm:w-40 bg-white border-gray-200">
               <SelectValue placeholder="Entorno" />
             </SelectTrigger>
-            <SelectContent className="bg-[var(--panel)] border-gray-600">
-              <SelectItem value="all" className="text-white focus:bg-[var(--panel-hover)]">Todos</SelectItem>
-              <SelectItem value="dev" className="text-white focus:bg-[var(--panel-hover)]">DEV</SelectItem>
-              <SelectItem value="stg" className="text-white focus:bg-[var(--panel-hover)]">STG</SelectItem>
-              <SelectItem value="prod" className="text-white focus:bg-[var(--panel-hover)]">PROD</SelectItem>
+            <SelectContent className="bg-white border-gray-200">
+              <SelectItem value="all" className="focus:bg-gray-50">Todos</SelectItem>
+              <SelectItem value="dev" className="focus:bg-gray-50">DEV</SelectItem>
+              <SelectItem value="stg" className="focus:bg-gray-50">STG</SelectItem>
+              <SelectItem value="prod" className="focus:bg-gray-50">PROD</SelectItem>
             </SelectContent>
           </Select>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-full sm:w-40 bg-[var(--panel)] border-gray-600 text-white">
+            <SelectTrigger className="w-full sm:w-40 bg-white border-gray-200">
               <SelectValue placeholder="Estado" />
             </SelectTrigger>
-            <SelectContent className="bg-[var(--panel)] border-gray-600">
-              <SelectItem value="all" className="text-white focus:bg-[var(--panel-hover)]">Todos</SelectItem>
-              <SelectItem value="assigned" className="text-white focus:bg-[var(--panel-hover)]">Asignados</SelectItem>
-              <SelectItem value="unassigned" className="text-white focus:bg-[var(--panel-hover)]">Sin asignar</SelectItem>
+            <SelectContent className="bg-white border-gray-200">
+              <SelectItem value="all" className="focus:bg-gray-50">Todos</SelectItem>
+              <SelectItem value="assigned" className="focus:bg-gray-50">Asignados</SelectItem>
+              <SelectItem value="unassigned" className="focus:bg-gray-50">Sin asignar</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -278,56 +278,56 @@ export default function ServersTab({ teamId }) {
                   Nuevo servidor
                 </Button>
               </SheetTrigger>
-              <SheetContent className="bg-[var(--panel)] border-gray-600 text-white overflow-y-auto">
+              <SheetContent className="bg-white border-gray-200 overflow-y-auto">
                 <SheetHeader>
-                  <SheetTitle className="text-white">
+                  <SheetTitle>
                     {activeServer ? "Editar servidor" : "Crear servidor"}
                   </SheetTitle>
                 </SheetHeader>
                 <div className="py-4 space-y-4">
                   <div>
-                    <Label htmlFor="name" className="text-gray-300">Nombre del servidor *</Label>
+                    <Label htmlFor="name" className="text-gray-700 p-1">Nombre del servidor *</Label>
                     <Input
                       id="name"
                       placeholder="ej: api-prod-1"
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      className="bg-[var(--panel)] border-gray-600 text-white placeholder:text-gray-400"
+                      className="bg-white border-gray-200"
                     />
                   </div>
 
                   <div>
-                    <Label htmlFor="environment" className="text-gray-300">Entorno *</Label>
+                    <Label htmlFor="environment" className="text-gray-700 p-1">Entorno *</Label>
                     <Select
                       value={formData.environment}
                       onValueChange={(val) => setFormData({ ...formData, environment: val })}
                     >
-                      <SelectTrigger className="bg-[var(--panel)] border-gray-600 text-white">
+                      <SelectTrigger className="bg-white border-gray-200">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className="bg-[var(--panel)] border-gray-600">
-                        <SelectItem value="dev" className="text-white focus:bg-[var(--panel-hover)]">DEV</SelectItem>
-                        <SelectItem value="stg" className="text-white focus:bg-[var(--panel-hover)]">STG</SelectItem>
-                        <SelectItem value="prod" className="text-white focus:bg-[var(--panel-hover)]">PROD</SelectItem>
+                      <SelectContent className="bg-white border-gray-200">
+                        <SelectItem value="dev" className="focus:bg-gray-50">DEV</SelectItem>
+                        <SelectItem value="stg" className="focus:bg-gray-50">STG</SelectItem>
+                        <SelectItem value="prod" className="focus:bg-gray-50">PROD</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
 
                   <div>
-                    <Label htmlFor="serverType" className="text-gray-300">Tipo de servidor</Label>
+                    <Label htmlFor="serverType" className="text-gray-700 p-1">Tipo de servidor</Label>
                     <Select
                       value={formData.serverType}
                       onValueChange={(val) => setFormData({ ...formData, serverType: val })}
                     >
-                      <SelectTrigger className="bg-[var(--panel)] border-gray-600 text-white">
+                      <SelectTrigger className="bg-white border-gray-200">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className="bg-[var(--panel)] border-gray-600">
+                      <SelectContent className="bg-white border-gray-200">
                         {SERVER_TYPES.map(type => (
                           <SelectItem
                             key={type.value}
                             value={type.value}
-                            className="text-white focus:bg-[var(--panel-hover)]"
+                            className="focus:bg-gray-50"
                           >
                             {type.label}
                           </SelectItem>
@@ -337,34 +337,34 @@ export default function ServersTab({ teamId }) {
                   </div>
 
                   <div>
-                    <Label htmlFor="ipAddress" className="text-gray-300">Dirección IP</Label>
+                    <Label htmlFor="ipAddress" className="text-gray-700 p-1">Dirección IP</Label>
                     <Input
                       id="ipAddress"
                       placeholder="ej: 192.168.1.100"
                       value={formData.ipAddress}
                       onChange={(e) => setFormData({ ...formData, ipAddress: e.target.value })}
-                      className="bg-[var(--panel)] border-gray-600 text-white placeholder:text-gray-400"
+                      className="bg-white border-gray-200"
                     />
                   </div>
 
                   <div>
-                    <Label htmlFor="assignedUserId" className="text-gray-300">Responsable</Label>
+                    <Label htmlFor="assignedUserId" className="text-gray-700 p-1">Responsable</Label>
                     <Select
                       value={formData.assignedUserId || "none"}
                       onValueChange={(val) => setFormData({ ...formData, assignedUserId: val === "none" ? null : val })}
                     >
-                      <SelectTrigger className="bg-[var(--panel)] border-gray-600 text-white">
+                      <SelectTrigger className="bg-white border-gray-200">
                         <SelectValue placeholder="Sin asignar" />
                       </SelectTrigger>
-                      <SelectContent className="bg-[var(--panel)] border-gray-600">
-                        <SelectItem value="none" className="text-white focus:bg-[var(--panel-hover)]">
+                      <SelectContent className="bg-white border-gray-200">
+                        <SelectItem value="none" className="focus:bg-gray-50">
                           Sin asignar
                         </SelectItem>
                         {users.map(user => (
                           <SelectItem
                             key={user.id}
                             value={user.id}
-                            className="text-white focus:bg-[var(--panel-hover)]"
+                            className="focus:bg-gray-50"
                           >
                             {user.displayName || user.email}
                           </SelectItem>
@@ -374,18 +374,18 @@ export default function ServersTab({ teamId }) {
                   </div>
 
                   <div>
-                    <Label htmlFor="description" className="text-gray-300">Descripción</Label>
+                    <Label htmlFor="description" className="text-gray-700 p-1">Descripción</Label>
                     <Input
                       id="description"
                       placeholder="Descripción del servidor (opcional)"
                       value={formData.description}
                       onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                      className="bg-[var(--panel)] border-gray-600 text-white placeholder:text-gray-400"
+                      className="bg-white border-gray-200"
                     />
                   </div>
 
                   {error && (
-                    <div className="text-red-400 text-sm">{error}</div>
+                    <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">{error}</div>
                   )}
                 </div>
                 <SheetFooter>
@@ -402,7 +402,7 @@ export default function ServersTab({ teamId }) {
                         Eliminar
                       </Button>
                     )}
-                    <Button onClick={handleSave} disabled={saving}>
+                    <Button onClick={handleSave} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
                       {saving ? (
                         <>
                           <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -420,31 +420,31 @@ export default function ServersTab({ teamId }) {
             {selectedCount > 0 && (
               <Sheet open={openBatchAssign} onOpenChange={setOpenBatchAssign}>
                 <SheetTrigger asChild>
-                  <Button variant="outline" className="border-gray-600 text-white hover:bg-[var(--panel-hover)]">
+                  <Button variant="outline" className="border-gray-200 text-gray-700 bg-white hover:bg-gray-50">
                     <UserPlus className="w-4 h-4 mr-2" />
                     Asignar seleccionados ({selectedCount})
                   </Button>
                 </SheetTrigger>
-                <SheetContent className="bg-[var(--panel)] border-gray-600 text-white">
+                <SheetContent className="bg-white border-gray-200">
                   <SheetHeader>
-                    <SheetTitle className="text-white">Asignación múltiple</SheetTitle>
+                    <SheetTitle>Asignación múltiple</SheetTitle>
                   </SheetHeader>
                   <div className="py-4 space-y-3">
-                    <p className="text-sm text-gray-300">
+                    <p className="text-sm text-gray-600">
                       Selecciona un responsable para {selectedCount} servidor{selectedCount > 1 ? "es" : ""}.
                     </p>
                     <div>
-                      <Label className="text-gray-300">Responsable</Label>
+                      <Label className="text-gray-700 p-1">Responsable</Label>
                       <Select value={batchAssignee || "none"} onValueChange={setBatchAssignee}>
-                        <SelectTrigger className="bg-[var(--panel)] border-gray-600 text-white">
+                        <SelectTrigger className="bg-white border-gray-200">
                           <SelectValue placeholder="Seleccionar responsable" />
                         </SelectTrigger>
-                        <SelectContent className="bg-[var(--panel)] border-gray-600">
+                        <SelectContent className="bg-white border-gray-200">
                           {users.map(user => (
                             <SelectItem
                               key={user.id}
                               value={user.id}
-                              className="text-white focus:bg-[var(--panel-hover)]"
+                              className="focus:bg-gray-50"
                             >
                               {user.displayName || user.email}
                             </SelectItem>
@@ -454,7 +454,7 @@ export default function ServersTab({ teamId }) {
                     </div>
                   </div>
                   <SheetFooter>
-                    <Button onClick={handleBatchAssign} disabled={!batchAssignee || saving}>
+                    <Button onClick={handleBatchAssign} disabled={!batchAssignee || saving} className="bg-blue-600 hover:bg-blue-700">
                       {saving ? (
                         <>
                           <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -474,32 +474,32 @@ export default function ServersTab({ teamId }) {
 
       {/* Tabla de servidores */}
       {loading ? (
-        <div className="text-center text-gray-400 py-8">
+        <div className="text-center text-gray-600 py-8">
           <div className="flex flex-col items-center gap-3">
-            <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+            <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
             <span>Cargando servidores...</span>
           </div>
         </div>
       ) : filteredServers.length === 0 ? (
-        <div className="text-center text-gray-400 py-8">
+        <div className="text-center text-gray-600 py-8">
           <Server className="w-12 h-12 mx-auto mb-3 text-gray-500" />
           <p>No se encontraron servidores</p>
         </div>
       ) : (
-        <div className="rounded-lg border border-gray-600 overflow-hidden bg-[var(--panel)]">
+        <div className="rounded-lg border border-gray-200 overflow-hidden">
           <Table>
-            <TableHeader className="bg-[var(--panel-header)]">
-              <TableRow className="border-b border-gray-600 hover:bg-transparent">
+            <TableHeader>
+              <TableRow className="border-gray-200 hover:bg-transparent bg-gray-50">
                 <Can permission="server:manage">
                   <TableHead className="w-12"></TableHead>
                 </Can>
-                <TableHead className="text-gray-300 font-semibold">Servidor</TableHead>
-                <TableHead className="text-gray-300 font-semibold">Entorno</TableHead>
-                <TableHead className="text-gray-300 font-semibold">Tipo</TableHead>
-                <TableHead className="text-gray-300 font-semibold">IP</TableHead>
-                <TableHead className="text-gray-300 font-semibold">Responsable</TableHead>
+                <TableHead className="text-gray-700 font-semibold text-xs">Servidor</TableHead>
+                <TableHead className="text-gray-700 font-semibold text-xs">Entorno</TableHead>
+                <TableHead className="text-gray-700 font-semibold text-xs">Tipo</TableHead>
+                <TableHead className="text-gray-700 font-semibold text-xs">IP</TableHead>
+                <TableHead className="text-gray-700 font-semibold text-xs">Responsable</TableHead>
                 <Can permission="server:manage">
-                  <TableHead className="text-gray-300 font-semibold">Acciones</TableHead>
+                  <TableHead className="text-gray-700 font-semibold text-xs">Acciones</TableHead>
                 </Can>
               </TableRow>
             </TableHeader>
@@ -507,7 +507,7 @@ export default function ServersTab({ teamId }) {
               {filteredServers.map((server) => (
                 <TableRow
                   key={server.id}
-                  className="border-b border-gray-700 hover:bg-[var(--panel-hover)] transition-colors"
+                  className="border-gray-100 hover:bg-gray-50/50 transition-colors"
                 >
                   <Can permission="server:manage">
                     <TableCell>
@@ -519,21 +519,21 @@ export default function ServersTab({ teamId }) {
                       />
                     </TableCell>
                   </Can>
-                  <TableCell className="font-medium text-white">
+                  <TableCell className="font-medium text-gray-900">
                     {server.name}
                   </TableCell>
                   <TableCell>
-                    <Badge className={ENV_COLORS[server.environment] || "bg-gray-500"}>
+                    <Badge variant="outline" className={`border ${ENV_COLORS[server.environment] || "bg-gray-100 text-gray-700 border-gray-200"}`}>
                       {server.environment.toUpperCase()}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-gray-300">
+                  <TableCell className="text-gray-600">
                     {SERVER_TYPES.find(t => t.value === server.serverType)?.label || server.serverType}
                   </TableCell>
-                  <TableCell className="text-gray-300 font-mono text-sm">
+                  <TableCell className="text-gray-600 font-mono text-sm">
                     {server.ipAddress || "-"}
                   </TableCell>
-                  <TableCell className="text-gray-300">
+                  <TableCell className="text-gray-600">
                     {getUserName(server.assignedUserId)}
                   </TableCell>
                   <Can permission="server:manage">
@@ -542,7 +542,6 @@ export default function ServersTab({ teamId }) {
                         variant="ghost"
                         size="sm"
                         onClick={() => openEditServer(server)}
-                        className="text-white hover:bg-[var(--panel-hover)]"
                       >
                         <Edit className="w-4 h-4" />
                       </Button>
@@ -557,15 +556,15 @@ export default function ServersTab({ teamId }) {
 
       {/* Modal de confirmación para eliminar */}
       <AlertDialog open={confirmDialogOpen} onOpenChange={setConfirmDialogOpen}>
-        <AlertDialogContent className="bg-[var(--panel)] border-gray-600 text-white">
+        <AlertDialogContent className="bg-white border-gray-200">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-white">¿Eliminar servidor?</AlertDialogTitle>
-            <AlertDialogDescription className="text-gray-300">
+            <AlertDialogTitle>¿Eliminar servidor?</AlertDialogTitle>
+            <AlertDialogDescription className="text-gray-600">
               Esta acción eliminará el servidor permanentemente. Esta acción no se puede deshacer.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="bg-transparent border border-gray-600 text-gray-300 hover:text-white hover:bg-gray-700/50">
+            <AlertDialogCancel>
               Cancelar
             </AlertDialogCancel>
             <AlertDialogAction

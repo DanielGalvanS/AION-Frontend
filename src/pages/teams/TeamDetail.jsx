@@ -156,12 +156,12 @@ export default function TeamDetail() {
 
   const getRoleBadge = (role) => {
     const colors = {
-      admin: "bg-red-500",
-      manager: "bg-blue-500",
-      user: "bg-green-500",
-      viewer: "bg-gray-500"
+      admin: "bg-red-100 text-red-700 border-red-200",
+      manager: "bg-blue-100 text-blue-700 border-blue-200",
+      user: "bg-emerald-100 text-emerald-700 border-emerald-200",
+      viewer: "bg-gray-100 text-gray-700 border-gray-200"
     };
-    return <Badge className={colors[role] || "bg-gray-500"}>{role}</Badge>;
+    return <Badge variant="outline" className={`border ${colors[role] || "bg-gray-100 text-gray-700 border-gray-200"}`}>{role}</Badge>;
   };
 
   // Usuarios que no están en el equipo
@@ -171,20 +171,36 @@ export default function TeamDetail() {
 
   if (loading) {
     return (
-      <div className="p-8 space-y-4 bg-[var(--sidebar)] min-h-screen text-white">
-        <p className="text-gray-300">Cargando...</p>
+      <div className="min-h-screen bg-background">
+        <header className="border-b border-border bg-white">
+          <div className="container mx-auto px-6 py-3">
+            <div className="flex items-center gap-2">
+              <Users className="w-5 h-5" />
+              <h1 className="text-lg font-semibold">Cargando equipo...</h1>
+            </div>
+          </div>
+        </header>
       </div>
     );
   }
 
   if (!team) {
     return (
-      <div className="p-8 space-y-4 bg-[var(--sidebar)] min-h-screen text-white">
-        <p className="text-gray-300">Equipo no encontrado</p>
-        <Button onClick={() => navigate("/team")}>
-          <ArrowLeft className="w-4 h-4 mr-2" />
-          Volver
-        </Button>
+      <div className="min-h-screen bg-background">
+        <header className="border-b border-border bg-white">
+          <div className="container mx-auto px-6 py-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Users className="w-5 h-5" />
+                <h1 className="text-lg font-semibold">Equipo no encontrado</h1>
+              </div>
+              <Button variant="outline" onClick={() => navigate("/team")}>
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Volver
+              </Button>
+            </div>
+          </div>
+        </header>
       </div>
     );
   }
@@ -195,106 +211,112 @@ export default function TeamDetail() {
   const leaders = team?.members?.filter(m => m.teamRole === 'leader').length || 0;
 
   return (
-    <div className="p-8 space-y-6 bg-[var(--sidebar)] min-h-screen text-white">
+    <div className="min-h-screen bg-background">
       {/* Header */}
-      <div className="flex items-center justify-between p-6 rounded-lg bg-gradient-to-r from-blue-600/10 via-purple-600/10 to-blue-600/10 border border-gray-600/50">
-        <div className="flex items-center gap-4">
-          <Button
-            variant="ghost"
-            onClick={() => navigate("/team")}
-            className="text-white hover:bg-[var(--panel-hover)]"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Volver
-          </Button>
-          <div>
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
-                <Users className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h1 className="text-3xl font-bold">{team.name}</h1>
-                {team.description && (
-                  <p className="text-gray-400 mt-1">{team.description}</p>
-                )}
+      <header className="border-b border-border bg-white sticky top-0 z-10">
+        <div className="container mx-auto px-6 py-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate("/team")}
+              >
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Volver
+              </Button>
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                  <Users className="w-5 h-5 text-blue-600" />
+                </div>
+                <div>
+                  <h1 className="text-lg font-semibold">{team.name}</h1>
+                  {team.description && (
+                    <p className="text-sm text-gray-600">{team.description}</p>
+                  )}
+                </div>
               </div>
             </div>
+            <Can permission="team:members">
+              <Sheet open={openAddMember} onOpenChange={setOpenAddMember}>
+                <SheetTrigger asChild>
+                  <Button className="bg-blue-600 hover:bg-blue-700">
+                    <UserPlus className="w-4 h-4 mr-2" />
+                    Agregar miembro
+                  </Button>
+                </SheetTrigger>
+                <SheetContent className="bg-white border-gray-200">
+                  <SheetHeader>
+                    <SheetTitle>Agregar miembro al equipo</SheetTitle>
+                  </SheetHeader>
+                  <div className="p-4 pt-0 space-y-3">
+                    <div>
+                      <Label htmlFor="user" className="text-gray-700 p-1">Usuario</Label>
+                      <Select value={selectedUser} onValueChange={setSelectedUser}>
+                        <SelectTrigger className="w-full bg-white border-gray-200">
+                          <SelectValue placeholder="Seleccionar usuario" />
+                        </SelectTrigger>
+                        <SelectContent className="bg-white border-gray-200">
+                          {availableUsers.map((user) => (
+                            <SelectItem
+                              key={user.id}
+                              value={user.id}
+                              className="focus:bg-gray-50"
+                            >
+                              {user.displayName || user.email}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="role" className="text-gray-700 p-1">Rol en el equipo</Label>
+                      <Select value={memberRole} onValueChange={setMemberRole}>
+                        <SelectTrigger className="w-full bg-white border-gray-200">
+                          <SelectValue placeholder="Rol" />
+                        </SelectTrigger>
+                        <SelectContent className="bg-white border-gray-200">
+                          <SelectItem value="member" className="focus:bg-gray-50">
+                            Miembro
+                          </SelectItem>
+                          <SelectItem value="leader" className="focus:bg-gray-50">
+                            Líder
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {error && (
+                      <div className="text-red-600 text-sm bg-red-50 border border-red-200 rounded-lg p-2">
+                        {error}
+                      </div>
+                    )}
+                  </div>
+                  <SheetFooter>
+                    <Button onClick={handleAddMember} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
+                      {saving ? "Agregando..." : "Agregar"}
+                    </Button>
+                  </SheetFooter>
+                </SheetContent>
+              </Sheet>
+            </Can>
           </div>
         </div>
-        <Can permission="team:members">
-          <Sheet open={openAddMember} onOpenChange={setOpenAddMember}>
-            <SheetTrigger asChild>
-              <Button>
-                <UserPlus className="w-4 h-4 mr-2" />
-                Agregar miembro
-              </Button>
-            </SheetTrigger>
-            <SheetContent className="bg-[var(--panel)] border-gray-600 text-white">
-              <SheetHeader>
-                <SheetTitle className="text-white">Agregar miembro al equipo</SheetTitle>
-              </SheetHeader>
-              <div className="p-4 pt-0 space-y-3">
-                <div>
-                  <Label htmlFor="user" className="text-gray-300 p-1">Usuario</Label>
-                  <Select value={selectedUser} onValueChange={setSelectedUser}>
-                    <SelectTrigger className="w-full bg-[var(--panel)] border-gray-600 text-white">
-                      <SelectValue placeholder="Seleccionar usuario" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-[var(--panel)] border-gray-600">
-                      {availableUsers.map((user) => (
-                        <SelectItem
-                          key={user.id}
-                          value={user.id}
-                          className="text-white focus:bg-[var(--panel-hover)]"
-                        >
-                          {user.displayName || user.email}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+      </header>
 
-                <div>
-                  <Label htmlFor="role" className="text-gray-300 p-1">Rol en el equipo</Label>
-                  <Select value={memberRole} onValueChange={setMemberRole}>
-                    <SelectTrigger className="w-full bg-[var(--panel)] border-gray-600 text-white">
-                      <SelectValue placeholder="Rol" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-[var(--panel)] border-gray-600">
-                      <SelectItem value="member" className="text-white focus:bg-[var(--panel-hover)]">
-                        Miembro
-                      </SelectItem>
-                      <SelectItem value="leader" className="text-white focus:bg-[var(--panel-hover)]">
-                        Líder
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {error && (
-                  <div className="text-red-400 text-sm">{error}</div>
-                )}
-              </div>
-              <SheetFooter>
-                <Button onClick={handleAddMember} disabled={saving}>
-                  {saving ? "Agregando..." : "Agregar"}
-                </Button>
-              </SheetFooter>
-            </SheetContent>
-          </Sheet>
-        </Can>
-      </div>
+      <div className="container mx-auto px-6 py-6 space-y-6">
 
       {/* Sheet para gestionar métricas */}
       <Sheet open={openMetricsSheet} onOpenChange={setOpenMetricsSheet}>
-        <SheetContent className="bg-[var(--panel)] border-gray-600 text-white w-[600px] sm:max-w-[600px]">
+        <SheetContent className="bg-white border-gray-200 w-[600px] sm:max-w-[600px]">
           <SheetHeader>
-            <SheetTitle className="text-white">
+            <SheetTitle>
               Asignar métricas a {editingMetricsUser?.displayName || editingMetricsUser?.email}
             </SheetTitle>
           </SheetHeader>
           <div className="p-4 pt-0 space-y-3 max-h-[70vh] overflow-y-auto">
-            <div className="text-sm text-gray-400 mb-4">
+            <div className="text-sm text-gray-600 mb-4">
               Selecciona las métricas que este miembro monitoreará ({selectedMetrics.length} seleccionadas)
             </div>
             <div className="space-y-2">
@@ -308,8 +330,8 @@ export default function TeamDetail() {
                     className={`
                       p-3 rounded-lg border cursor-pointer transition-all
                       ${isSelected
-                        ? 'bg-blue-500/20 border-blue-500/50'
-                        : 'bg-[var(--panel-hover)] border-gray-600 hover:border-gray-500'
+                        ? 'bg-blue-50 border-blue-200'
+                        : 'bg-gray-50 border-gray-200 hover:border-gray-300'
                       }
                     `}
                   >
@@ -319,20 +341,20 @@ export default function TeamDetail() {
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => toggleMetric(metric)}
-                          className="w-4 h-4 accent-blue-500"
+                          className="w-4 h-4 accent-blue-600"
                           onClick={(e) => e.stopPropagation()}
                         />
                         <div>
-                          <div className="font-medium text-white">{prettyMetricName(metric)}</div>
+                          <div className="font-medium text-gray-900">{prettyMetricName(metric)}</div>
                           {group && (
-                            <div className="text-xs text-gray-400 mt-1">
+                            <div className="text-xs text-gray-600 mt-1">
                               Grupo: <span className="capitalize">{group}</span>
                             </div>
                           )}
                         </div>
                       </div>
                       {isSelected && (
-                        <Badge className="bg-blue-500">
+                        <Badge className="bg-blue-100 text-blue-700 border-blue-200">
                           Asignada
                         </Badge>
                       )}
@@ -345,13 +367,12 @@ export default function TeamDetail() {
           <SheetFooter>
             <div className="flex gap-2 w-full">
               <Button
-                variant="ghost"
+                variant="outline"
                 onClick={() => setSelectedMetrics([])}
-                className="border border-gray-600 text-gray-200 hover:text-white hover:bg-[var(--panel-hover)]"
               >
                 Limpiar todo
               </Button>
-              <Button onClick={handleSaveMetrics} disabled={saving} className="flex-1">
+              <Button onClick={handleSaveMetrics} disabled={saving} className="flex-1 bg-blue-600 hover:bg-blue-700">
                 {saving ? "Guardando..." : `Guardar ${selectedMetrics.length} métricas`}
               </Button>
             </div>
@@ -361,46 +382,46 @@ export default function TeamDetail() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="bg-[var(--panel)] border-blue-500/30 hover:border-blue-500/50 transition-colors">
+        <Card className="border-gray-200 hover:shadow-md transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-gray-400">Total Miembros</CardTitle>
-            <div className="p-2 bg-blue-500/10 rounded-lg">
-              <Users className="h-5 w-5 text-blue-400" />
+            <CardTitle className="text-sm font-medium text-gray-600">Total Miembros</CardTitle>
+            <div className="p-2 bg-blue-100 rounded-lg">
+              <Users className="h-4 w-4 text-blue-600" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-white">{totalMembers}</div>
-            <p className="text-xs text-gray-500 mt-1">
+            <div className="text-2xl font-bold text-gray-900">{totalMembers}</div>
+            <p className="text-xs text-gray-600 mt-1">
               {activeMembers} activos
             </p>
           </CardContent>
         </Card>
 
-        <Card className="bg-[var(--panel)] border-green-500/30 hover:border-green-500/50 transition-colors">
+        <Card className="border-gray-200 hover:shadow-md transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-gray-400">Miembros Activos</CardTitle>
-            <div className="p-2 bg-green-500/10 rounded-lg">
-              <UserCheck className="h-5 w-5 text-green-400" />
+            <CardTitle className="text-sm font-medium text-gray-600">Miembros Activos</CardTitle>
+            <div className="p-2 bg-emerald-100 rounded-lg">
+              <UserCheck className="h-4 w-4 text-emerald-600" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-white">{activeMembers}</div>
-            <p className="text-xs text-gray-500 mt-1">
+            <div className="text-2xl font-bold text-gray-900">{activeMembers}</div>
+            <p className="text-xs text-gray-600 mt-1">
               {totalMembers - activeMembers} inactivos
             </p>
           </CardContent>
         </Card>
 
-        <Card className="bg-[var(--panel)] border-purple-500/30 hover:border-purple-500/50 transition-colors">
+        <Card className="border-gray-200 hover:shadow-md transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-gray-400">Líderes</CardTitle>
-            <div className="p-2 bg-purple-500/10 rounded-lg">
-              <Shield className="h-5 w-5 text-purple-400" />
+            <CardTitle className="text-sm font-medium text-gray-600">Líderes</CardTitle>
+            <div className="p-2 bg-purple-100 rounded-lg">
+              <Shield className="h-4 w-4 text-purple-600" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-white">{leaders}</div>
-            <p className="text-xs text-gray-500 mt-1">
+            <div className="text-2xl font-bold text-gray-900">{leaders}</div>
+            <p className="text-xs text-gray-600 mt-1">
               {totalMembers - leaders} miembros
             </p>
           </CardContent>
@@ -409,33 +430,35 @@ export default function TeamDetail() {
 
       {/* Miembros del equipo */}
       <div className="space-y-4">
-        <h2 className="text-2xl font-semibold text-white flex items-center gap-3">
-          <div className="p-2 bg-blue-500/10 rounded-lg">
-            <Users className="w-5 h-5 text-blue-400" />
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-blue-100 rounded-lg">
+            <Users className="w-5 h-5 text-blue-600" />
           </div>
-          Miembros del equipo ({team.members?.length || 0})
-        </h2>
+          <h2 className="text-xl font-semibold text-gray-900">
+            Miembros del equipo ({team.members?.length || 0})
+          </h2>
+        </div>
 
-        <div className="rounded-lg border border-gray-600/50 overflow-hidden bg-[var(--panel)]">
+        <div className="rounded-lg border border-gray-200 overflow-hidden bg-white">
           <Table>
-          <TableHeader className="bg-[var(--panel-header)]">
-            <TableRow className="border-b border-gray-600 hover:bg-transparent">
-              <TableHead className="text-gray-300 font-semibold">Miembro</TableHead>
-              <TableHead className="text-gray-300 font-semibold">Rol del sistema</TableHead>
-              <TableHead className="text-gray-300 font-semibold">Rol en equipo</TableHead>
-              <TableHead className="text-gray-300 font-semibold">Métricas asignadas</TableHead>
-              <TableHead className="text-gray-300 font-semibold">Estado</TableHead>
-              <TableHead className="text-gray-300 font-semibold">Se unió</TableHead>
+          <TableHeader>
+            <TableRow className="border-gray-200 hover:bg-transparent bg-gray-50">
+              <TableHead className="text-gray-700 font-semibold text-xs">Miembro</TableHead>
+              <TableHead className="text-gray-700 font-semibold text-xs">Rol del sistema</TableHead>
+              <TableHead className="text-gray-700 font-semibold text-xs">Rol en equipo</TableHead>
+              <TableHead className="text-gray-700 font-semibold text-xs">Métricas asignadas</TableHead>
+              <TableHead className="text-gray-700 font-semibold text-xs">Estado</TableHead>
+              <TableHead className="text-gray-700 font-semibold text-xs">Se unió</TableHead>
               <TableHead></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {!team.members || team.members.length === 0 ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={7} className="text-center text-gray-400 py-8">
+                <TableCell colSpan={7} className="text-center py-8">
                   <div className="flex flex-col items-center gap-2 py-8">
-                    <UserX className="w-12 h-12 text-gray-600" />
-                    <p className="text-gray-400">No hay miembros en este equipo</p>
+                    <UserX className="w-12 h-12 text-gray-400" />
+                    <p className="text-gray-600">No hay miembros en este equipo</p>
                     <p className="text-sm text-gray-500">Agrega miembros para empezar a colaborar</p>
                   </div>
                 </TableCell>
@@ -444,31 +467,31 @@ export default function TeamDetail() {
               team.members.map((member) => (
                 <TableRow
                   key={member.userId}
-                  className="border-b border-gray-700 hover:bg-[var(--panel-hover)] transition-colors"
+                  className="border-gray-100 hover:bg-gray-50/50 transition-colors"
                 >
-                  <TableCell className="font-medium text-white">
+                  <TableCell className="font-medium">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-semibold">
+                      <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-semibold">
                         {(member.displayName || member.email)?.[0]?.toUpperCase() || "?"}
                       </div>
                       <div>
-                        <div className="font-medium text-white">
+                        <div className="font-medium text-gray-900">
                           {member.displayName || "Sin nombre"}
                         </div>
-                        <div className="text-xs text-gray-400">
+                        <div className="text-xs text-gray-600">
                           {member.email}
                         </div>
                       </div>
                     </div>
                   </TableCell>
 
-                  <TableCell className="text-gray-100">
+                  <TableCell>
                     {getRoleBadge(member.systemRole)}
                   </TableCell>
 
-                  <TableCell className="text-gray-100">
+                  <TableCell>
                     <Can permission="team:members" fallback={
-                      <Badge className={member.teamRole === 'leader' ? "bg-purple-500" : "bg-blue-500"}>
+                      <Badge variant="outline" className={`border ${member.teamRole === 'leader' ? "bg-purple-100 text-purple-700 border-purple-200" : "bg-blue-100 text-blue-700 border-blue-200"}`}>
                         {member.teamRole === 'leader' ? 'Líder' : 'Miembro'}
                       </Badge>
                     }>
@@ -476,14 +499,14 @@ export default function TeamDetail() {
                         value={member.teamRole}
                         onValueChange={(value) => handleUpdateMemberRole(member.userId, value)}
                       >
-                        <SelectTrigger className="w-36 bg-[var(--panel)] border-gray-600 text-white">
+                        <SelectTrigger className="w-36 bg-white border-gray-200">
                           <SelectValue />
                         </SelectTrigger>
-                        <SelectContent className="bg-[var(--panel)] border-gray-600">
-                          <SelectItem value="member" className="text-white focus:bg-[var(--panel-hover)]">
+                        <SelectContent className="bg-white border-gray-200">
+                          <SelectItem value="member" className="focus:bg-gray-50">
                             Miembro
                           </SelectItem>
-                          <SelectItem value="leader" className="text-white focus:bg-[var(--panel-hover)]">
+                          <SelectItem value="leader" className="focus:bg-gray-50">
                             Líder
                           </SelectItem>
                         </SelectContent>
@@ -493,9 +516,9 @@ export default function TeamDetail() {
 
                   <TableCell>
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
-                      className="border border-gray-600 text-gray-200 hover:text-white hover:bg-[var(--panel-hover)] flex items-center gap-2"
+                      className="flex items-center gap-2"
                       onClick={() => handleOpenMetrics(member)}
                     >
                       <Tag className="w-4 h-4" />
@@ -504,14 +527,14 @@ export default function TeamDetail() {
                   </TableCell>
 
                   <TableCell>
-                    <Badge className={member.active ? "bg-green-500" : "bg-gray-500"}>
+                    <Badge variant="outline" className={`border ${member.active ? "bg-emerald-100 text-emerald-700 border-emerald-200" : "bg-gray-100 text-gray-700 border-gray-200"}`}>
                       {member.active ? "✓ Activo" : "✗ Inactivo"}
                     </Badge>
                   </TableCell>
 
-                  <TableCell className="text-gray-100">
-                    <div className="flex items-center gap-2 text-sm">
-                      <Calendar className="w-4 h-4 text-gray-500" />
+                  <TableCell>
+                    <div className="flex items-center gap-2 text-sm text-gray-600">
+                      <Calendar className="w-4 h-4 text-gray-400" />
                       {new Date(member.joinedAt).toLocaleDateString('es-MX', {
                         year: 'numeric',
                         month: 'short',
@@ -537,19 +560,20 @@ export default function TeamDetail() {
         </Table>
         </div>
       </div>
+      </div>
 
       {/* Modal de confirmación para quitar miembro */}
       <AlertDialog open={confirmDialogOpen} onOpenChange={setConfirmDialogOpen}>
-        <AlertDialogContent className="bg-[var(--panel)] border-gray-600 text-white">
+        <AlertDialogContent className="bg-white border-gray-200">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-white">¿Quitar miembro del equipo?</AlertDialogTitle>
-            <AlertDialogDescription className="text-gray-300">
+            <AlertDialogTitle>¿Quitar miembro del equipo?</AlertDialogTitle>
+            <AlertDialogDescription className="text-gray-600">
               Esta acción quitará al miembro del equipo.
               Podrás agregarlo nuevamente más tarde si es necesario.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="bg-transparent border border-gray-600 text-gray-300 hover:text-white hover:bg-gray-700/50">
+            <AlertDialogCancel>
               Cancelar
             </AlertDialogCancel>
             <AlertDialogAction

@@ -110,7 +110,7 @@ export function DatePicker({ value, onChange, range = false }) {
     <div className="relative" ref={ref}>
       <button
         type="button"
-        className="w-72 h-10 rounded-md bg-[#3d3556] border border-gray-600 text-white px-4 text-left flex items-center justify-between hover:bg-[#4a4161]"
+        className="w-80 h-9 rounded-md bg-white border border-gray-200 text-gray-900 px-4 text-left flex items-center justify-between hover:bg-gray-50 hover:border-gray-300 transition-colors"
         onClick={() => setOpen((o) => !o)}
         aria-label="Abrir calendario"
       >
@@ -122,34 +122,34 @@ export function DatePicker({ value, onChange, range = false }) {
                 : (value?.start ? `${formatDateEs(new Date(value.start))} — Selecciona fin` : "Selecciona rango"))}
         </span>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
-          <path d="M7 2v2M17 2v2M3 9h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+          <path d="M7 2v2M17 2v2M3 9h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-gray-500"/>
         </svg>
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-72 rounded-lg border border-gray-600 bg-[#3d3556] text-white shadow-lg">
-          <div className="flex items-center justify-between px-3 py-2 border-b border-gray-600">
+        <div className="absolute left-0 z-50 mt-2 w-80 rounded-lg border border-gray-200 bg-white text-gray-900 shadow-xl">
+          <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200">
             <button
               type="button"
-              className="px-2 py-1 hover:bg-[#4d4566] rounded"
+              className="px-2 py-1 hover:bg-gray-100 rounded text-gray-700 font-medium"
               onClick={() => setCurrent((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1))}
               aria-label="Mes anterior"
             >
               «
             </button>
-            <div className="font-medium">
+            <div className="font-medium text-gray-900">
               {MONTHS_ES[current.getMonth()]} {current.getFullYear()}
             </div>
             <button
               type="button"
-              className="px-2 py-1 hover:bg-[#4d4566] rounded"
+              className="px-2 py-1 hover:bg-gray-100 rounded text-gray-700 font-medium"
               onClick={() => setCurrent((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1))}
               aria-label="Mes siguiente"
             >
               »
             </button>
           </div>
-          <div className="grid grid-cols-7 gap-1 p-3 text-center text-xs text-gray-300">
+          <div className="grid grid-cols-7 gap-1 p-3 text-center text-xs text-gray-600 font-medium">
             {(["L", "M", "X", "J", "V", "S", "D"]).map((d, idx) => (
               <div key={idx} className="py-1">{d}</div>
             ))}
@@ -165,14 +165,14 @@ export function DatePicker({ value, onChange, range = false }) {
                 <button
                   key={idx}
                   type="button"
-                  className={`h-8 rounded text-sm transition-colors ${
+                  className={`h-8 rounded text-sm transition-colors font-medium ${
                     isSingleSelected || isStart || isEnd
-                      ? "bg-white text-black hover:bg-gray-200"
+                      ? "bg-blue-600 text-white hover:bg-blue-700"
                       : inRange
-                      ? "bg-white/20 text-white hover:bg-white/30"
+                      ? "bg-blue-100 text-blue-700 hover:bg-blue-200"
                       : outside
-                      ? "text-gray-400 hover:bg-[#4d4566]"
-                      : "hover:bg-[#4d4566]"
+                      ? "text-gray-400 hover:bg-gray-100"
+                      : "text-gray-900 hover:bg-gray-100"
                   }`}
                   onClick={() => {
                     setError("");
@@ -199,12 +199,12 @@ export function DatePicker({ value, onChange, range = false }) {
             })}
           </div>
           {error && (
-            <div className="px-3 pb-2 text-xs text-red-400">{error}</div>
+            <div className="px-3 pb-2 text-xs text-red-600">{error}</div>
           )}
-          <div className="flex items-center justify-end gap-2 px-3 pb-3">
+          <div className="flex items-center justify-end gap-2 px-3 pb-3 border-t border-gray-200 pt-3">
             <button
               type="button"
-              className="px-3 h-8 rounded border border-gray-600 text-white hover:bg-[#4d4566]"
+              className="px-2.5 h-8 rounded border border-gray-200 text-gray-700 hover:bg-gray-100 transition-colors text-sm"
               onClick={() => {
                 try {
                   if (range) {
@@ -237,7 +237,7 @@ export function DatePicker({ value, onChange, range = false }) {
             </button>
             <button
               type="button"
-              className="px-3 h-8 rounded border border-gray-600 text-white hover:bg-[#4d4566]"
+              className="px-2.5 h-8 rounded border border-gray-200 text-gray-700 hover:bg-gray-100 transition-colors text-sm"
               onClick={() => {
                 setOpen(false);
                 setError("");
@@ -251,7 +251,7 @@ export function DatePicker({ value, onChange, range = false }) {
             </button>
             <button
               type="button"
-              className="px-3 h-8 rounded bg-white text-black hover:bg-gray-200"
+              className="px-2.5 h-8 rounded bg-blue-600 text-white hover:bg-blue-700 transition-colors text-sm"
               onClick={() => {
                 try {
                   if (!range) {

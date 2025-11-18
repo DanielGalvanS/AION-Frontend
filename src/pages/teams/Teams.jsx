@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Search, Users, UserCheck, Server, ClipboardList } from "lucide-react";
 import UsersTab from "@/components/teams/UsersTab";
 import ServersTab from "@/components/teams/ServersTab";
 import MyAssignmentsTab from "@/components/teams/MyAssignmentsTab";
@@ -13,60 +14,87 @@ export default function Teams() {
 
   if (loading) {
     return (
-      <div className="p-8 space-y-4 bg-[var(--sidebar)] min-h-screen text-white">
-        <h1 className="text-2xl font-bold">Equipo</h1>
-        <p className="text-gray-300">Cargando...</p>
+      <div className="min-h-screen bg-background">
+        <header className="border-b border-border bg-white sticky top-0 z-10">
+          <div className="container mx-auto px-6 py-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <Skeleton className="h-6 w-32" />
+              </div>
+            </div>
+          </div>
+        </header>
+        <div className="container mx-auto px-6 py-6">
+          <Skeleton className="h-10 w-full mb-4" />
+          <Skeleton className="h-64 w-full" />
+        </div>
       </div>
     );
   }
 
+  const tabs = [
+    { id: "equipos", label: "Equipos", icon: Users, show: true },
+    { id: "usuarios", label: "Usuarios", icon: UserCheck, show: isAdmin },
+    { id: "servidores", label: "Servidores", icon: Server, show: isAdmin },
+    { id: "mis-asignaciones", label: "Mis asignaciones", icon: ClipboardList, show: true },
+  ];
+
   return (
-    <div className="p-8 space-y-4 bg-[var(--sidebar)] min-h-screen text-white">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Equipo</h1>
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <header className="border-b border-border bg-white sticky top-0 z-10">
+        <div className="container mx-auto px-6 py-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <Users className="w-5 h-5" />
+                <h1 className="text-lg font-semibold">Equipo</h1>
+              </div>
+              <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 rounded-lg">
+                <Search className="w-4 h-4 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search teams, users, servers..."
+                  className="bg-transparent border-none outline-none text-sm w-64"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div className="container mx-auto px-6 py-6">
+        {/* Tabs */}
+        <div className="mb-6 flex gap-2 overflow-x-auto">
+          {tabs.map((tab) => {
+            if (!tab.show) return null;
+            const Icon = tab.icon;
+            return (
+              <Button
+                key={tab.id}
+                variant={activeTab === tab.id ? "default" : "outline"}
+                onClick={() => setActiveTab(tab.id)}
+                className={
+                  activeTab === tab.id
+                    ? "bg-blue-600 text-white hover:bg-blue-700"
+                    : "border-gray-200 text-gray-700 bg-white hover:bg-gray-50"
+                }
+              >
+                <Icon className="w-4 h-4 mr-2" />
+                {tab.label}
+              </Button>
+            );
+          })}
+        </div>
+
+        {/* Tab Content */}
+        <div className="bg-white rounded-lg border border-gray-200">
+          {activeTab === "equipos" && <TeamsTab />}
+          {isAdmin && activeTab === "usuarios" && <UsersTab />}
+          {isAdmin && activeTab === "servidores" && <ServersTab />}
+          {activeTab === "mis-asignaciones" && <MyAssignmentsTab />}
+        </div>
       </div>
-
-      <div className="mt-4 flex gap-2">
-        <Button
-          variant={activeTab === "equipos" ? "default" : "outline"}
-          className={activeTab === "equipos" ? "bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90" : "border-gray-500 text-gray-100 bg-[var(--panel)] hover:bg-[var(--panel-hover)] focus-visible:ring-[var(--primary)]"}
-          onClick={() => setActiveTab("equipos")}
-        >
-          Equipos
-        </Button>
-        {isAdmin && (
-          <Button
-            variant={activeTab === "usuarios" ? "default" : "outline"}
-            className={activeTab === "usuarios" ? "bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90" : "border-gray-500 text-gray-100 bg-[var(--panel)] hover:bg-[var(--panel-hover)] focus-visible:ring-[var(--primary)]"}
-            onClick={() => setActiveTab("usuarios")}
-          >
-            Usuarios
-          </Button>
-        )}
-        {isAdmin && (
-          <Button
-            variant={activeTab === "servidores" ? "default" : "outline"}
-            className={activeTab === "servidores" ? "bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90" : "border-gray-500 text-gray-100 bg-[var(--panel)] hover:bg-[var(--panel-hover)] focus-visible:ring-[var(--primary)]"}
-            onClick={() => setActiveTab("servidores")}
-          >
-            Servidores
-          </Button>
-        )}
-        <Button
-          variant={activeTab === "mis-asignaciones" ? "default" : "outline"}
-          className={activeTab === "mis-asignaciones" ? "bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90" : "border-gray-500 text-gray-100 bg-[var(--panel)] hover:bg-[var(--panel-hover)] focus-visible:ring-[var(--primary)]"}
-          onClick={() => setActiveTab("mis-asignaciones")}
-        >
-          Mis asignaciones
-        </Button>
-      </div>
-
-      <Separator className="my-4 bg-[var(--sidebar-border)]" />
-
-      {activeTab === "equipos" && <TeamsTab />}
-      {isAdmin && activeTab === "usuarios" && <UsersTab />}
-      {isAdmin && activeTab === "servidores" && <ServersTab />}
-      {activeTab === "mis-asignaciones" && <MyAssignmentsTab />}
     </div>
   );
 }
