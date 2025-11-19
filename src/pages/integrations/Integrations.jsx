@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,9 +12,12 @@ import {
   ExternalLink,
   Calendar,
   Webhook,
-  Mail
+  Mail,
+  Loader2
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { jiraService } from "@/services/jiraService";
+import { api } from "@/lib/apiClient";
 
 // Jira Logo Component
 const JiraIcon = ({ className = "w-5 h-5" }) => (
@@ -39,8 +43,145 @@ const JiraIcon = ({ className = "w-5 h-5" }) => (
 
 export default function Integrations() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  // Mock Data - Available Integrations
+  // State for Jira connection
+  const [jiraStatus, setJiraStatus] = useState({
+    connected: false,
+    loading: true,
+    user: null,
+    cloudId: null
+  });
+
+  // Check Jira connection on mount
+  useEffect(() => {
+    checkJiraConnection();
+  }, []);
+
+  // Note: OAuth callback is now handled via popup + postMessage
+  // No need to detect URL params anymore
+
+  const checkJiraConnection = async () => {
+    try {
+      console.log('🔄 Checking Jira connection...');
+      setJiraStatus(prev => ({ ...prev, loading: true }));
+      const response = await jiraService.testConnection();
+
+      console.log('✅ Jira connected!', response);
+      setJiraStatus({
+        connected: true,
+        loading: false,
+        user: response.user,
+        cloudId: response.cloudId
+      });
+    } catch (err) {
+      console.error('❌ Jira not connected:', err);
+      console.error('Error details:', {
+        message: err.message,
+        response: err.response?.data,
+        status: err.response?.status
+      });
+      setJiraStatus({
+        connected: false,
+        loading: false,
+        user: null,
+        cloudId: null
+      });
+    }
+  };
+
+  const handleJiraOAuth = async () => {
+    try {
+      console.log('🚀 Starting Jira OAuth with popup...');
+
+      // Get OAuth URL from backend (apiClient already adds Supabase token)
+      const response = await api.get('/api/integrations/jira/connect');
+
+      if (!response.data?.authUrl) {
+        throw new Error('No authUrl received from backend');
+      }
+
+      // Open popup for OAuth
+      const width = 600;
+      const height = 700;
+      const left = window.screenX + (window.outerWidth - width) / 2;
+      const top = window.screenY + (window.outerHeight - height) / 2;
+
+      const popup = window.open(
+        response.data.authUrl,
+        'Jira OAuth',
+        `width=${width},height=${height},left=${left},top=${top},toolbar=no,menubar=no,location=no,status=no`
+      );
+
+      if (!popup) {
+        alert('Por favor permite los popups para conectar con Jira');
+        return;
+      }
+
+      // Listen for message from popup
+      const handleMessage = (event) => {
+        // Verify origin for security
+        const backendUrl = import.meta.env.VITE_BACKEND_BASE_URL || 'http://localhost:8080';
+        if (event.origin !== backendUrl && event.origin !== window.location.origin) {
+          return;
+        }
+
+        console.log('📨 Message from popup:', event.data);
+
+        if (event.data.type === 'jira-oauth-success') {
+          console.log('✅ OAuth Success via popup!');
+          window.removeEventListener('message', handleMessage);
+          popup.close();
+
+          // Refresh connection status
+          checkJiraConnection();
+        } else if (event.data.type === 'jira-oauth-error') {
+          console.error('❌ OAuth Error via popup');
+          window.removeEventListener('message', handleMessage);
+          popup.close();
+          alert('Error al conectar con Jira. Por favor intenta de nuevo.');
+        }
+      };
+
+      window.addEventListener('message', handleMessage);
+
+      // Check if popup was closed manually
+      const checkPopupClosed = setInterval(() => {
+        if (popup.closed) {
+          clearInterval(checkPopupClosed);
+          window.removeEventListener('message', handleMessage);
+          console.log('🔴 Popup closed manually');
+        }
+      }, 500);
+
+    } catch (err) {
+      console.error('Error connecting to Jira:', err);
+      alert('Error al conectar con Jira. Por favor intenta de nuevo.');
+    }
+  };
+
+  const handleJiraDisconnect = async () => {
+    if (!confirm('¿Estás seguro de que quieres desconectar Jira?')) return;
+
+    try {
+      // Call disconnect endpoint (DELETE /api/integrations/jira/config)
+      await api.delete('/api/integrations/jira/config');
+
+      setJiraStatus({
+        connected: false,
+        loading: false,
+        user: null,
+        cloudId: null
+      });
+
+      alert('Jira desconectado exitosamente');
+    } catch (err) {
+      console.error('Error disconnecting Jira:', err);
+      alert('Error al desconectar Jira');
+    }
+  };
+
+  // Available Integrations - Dynamic Jira status
   const integrations = [
     {
       id: "jira",
@@ -48,11 +189,13 @@ export default function Integrations() {
       description: "Track and manage your Jira tickets integrated with your monitoring system",
       icon: JiraIcon,
       color: "bg-white",
-      status: "connected",
-      lastSync: "2 hours ago",
-      issueCount: 6,
-      href: "/integrations/jira",
-      configured: true
+      status: jiraStatus.connected ? "connected" : "disconnected",
+      lastSync: jiraStatus.connected ? "Conectado" : null,
+      user: jiraStatus.user,
+      loading: jiraStatus.loading,
+      issueCount: 0,
+      href: null, // Removed - no separate page
+      configured: jiraStatus.connected
     },
     {
       id: "github",
@@ -154,80 +297,78 @@ export default function Integrations() {
             {integrations.map((integration) => {
               const Icon = integration.icon;
               const isConnected = integration.status === "connected";
+              const isLoading = integration.loading;
+              const isJira = integration.id === "jira";
 
               return (
                 <Card
                   key={integration.id}
-                  className="border-gray-200 hover:shadow-md transition-all cursor-pointer group"
-                  onClick={() => integration.href && navigate(integration.href)}
+                  className="border-gray-200 hover:shadow-md transition-all group"
                 >
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between mb-2">
                       <div className="flex items-center gap-3">
                         <div className={`${integration.color} p-2.5 rounded-lg ${integration.color === 'bg-white' ? 'border border-gray-200' : ''}`}>
-                          <Icon className={`w-5 h-5 ${integration.color === 'bg-white' ? '' : 'text-white'}`} />
+                          {isLoading && isJira ? (
+                            <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+                          ) : (
+                            <Icon className={`w-5 h-5 ${integration.color === 'bg-white' ? '' : 'text-white'}`} />
+                          )}
                         </div>
                         <div>
                           <CardTitle className="text-base font-semibold">{integration.name}</CardTitle>
-                          {isConnected && integration.lastSync && (
+                          {isConnected && integration.user && (
                             <p className="text-xs text-gray-500 mt-0.5">
-                              Last sync: {integration.lastSync}
+                              {integration.user.displayName || integration.user.emailAddress}
                             </p>
                           )}
                         </div>
                       </div>
-                      <Badge
-                        className={`${
-                          isConnected
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : 'bg-gray-100 text-gray-700'
-                        } border-0 text-xs font-medium px-2 py-0.5`}
-                      >
-                        {isConnected ? (
-                          <div className="flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3" />
-                            Connected
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-1">
-                            <AlertCircle className="w-3 h-3" />
-                            Not Connected
-                          </div>
-                        )}
-                      </Badge>
+                      {!isLoading && (
+                        <Badge
+                          className={`${
+                            isConnected
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-gray-100 text-gray-700'
+                          } border-0 text-xs font-medium px-2 py-0.5`}
+                        >
+                          {isConnected ? (
+                            <div className="flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3" />
+                              Connected
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1">
+                              <AlertCircle className="w-3 h-3" />
+                              Not Connected
+                            </div>
+                          )}
+                        </Badge>
+                      )}
                     </div>
 
                     <p className="text-sm text-gray-600 line-clamp-2 mb-3">
                       {integration.description}
                     </p>
-
-                    {/* Stats Row */}
-                    {isConnected && integration.issueCount > 0 && (
-                      <div className="flex items-center gap-3 text-xs text-gray-500 mb-2">
-                        <div className="flex items-center gap-1">
-                          <span className="font-medium text-gray-900">{integration.issueCount}</span>
-                          <span>active items</span>
-                        </div>
-                      </div>
-                    )}
                   </CardHeader>
 
                   <CardContent className="pt-0 border-t border-gray-100">
                     <div className="flex items-center justify-between mt-3">
-                      {isConnected ? (
+                      {isLoading && isJira ? (
+                        <div className="text-xs text-gray-500">Verificando conexión...</div>
+                      ) : isConnected ? (
                         <>
-                          {integration.href ? (
+                          {isJira ? (
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="text-xs h-7"
+                              className="text-xs h-7 text-red-600 hover:text-red-700 hover:bg-red-50"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                navigate(integration.href);
+                                handleJiraDisconnect();
                               }}
                             >
-                              View Details
-                              <ExternalLink className="w-3 h-3 ml-1.5" />
+                              Disconnect
                             </Button>
                           ) : (
                             <Button
@@ -258,10 +399,13 @@ export default function Integrations() {
                             className="text-xs h-7 flex-1 mr-2"
                             onClick={(e) => {
                               e.stopPropagation();
+                              if (isJira) {
+                                handleJiraOAuth();
+                              }
                             }}
-                            disabled={!integration.href}
+                            disabled={!isJira}
                           >
-                            {integration.href ? 'Connect' : 'En proceso'}
+                            {isJira ? 'Connect' : 'Coming Soon'}
                           </Button>
                           <Button
                             variant="ghost"
