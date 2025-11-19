@@ -8,7 +8,6 @@ import {
   Settings,
   CheckCircle2,
   AlertCircle,
-  Github,
   ExternalLink,
   Calendar,
   Webhook,
@@ -182,18 +181,6 @@ export default function Integrations() {
       issueCount: 0,
       href: null, // Removed - no separate page
       configured: jiraStatus.connected
-    },
-    {
-      id: "github",
-      name: "GitHub",
-      description: "Monitor repository activity, pull requests, and issues",
-      icon: Github,
-      color: "bg-gray-800",
-      status: "disconnected",
-      lastSync: null,
-      issueCount: 0,
-      href: "/integrations/github",
-      configured: false
     },
     {
       id: "slack",
