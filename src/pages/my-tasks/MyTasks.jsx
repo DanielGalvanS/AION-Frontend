@@ -1,7 +1,15 @@
 import { useState, useMemo, useEffect } from "react";
 import { tasksService } from "@/services/tasksService";
 import { usersService } from "@/services/usersService";
+import { jiraService } from "@/services/jiraService";
 import { useAuth } from "@/lib/AuthContext";
+import {
+  mapJiraIssueToFrontend,
+  buildKanbanColumnsFromJiraStatuses,
+  groupIssuesByStatus,
+  mapFrontendStatusToJira,
+  getStatusColor as getJiraStatusColor,
+} from "@/lib/jiraHelpers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -66,6 +74,13 @@ export default function MyTasks() {
   const [viewMode, setViewMode] = useState("table"); // "table" or "kanban"
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // Jira Integration State
+  const [jiraConnected, setJiraConnected] = useState(false);
+  const [jiraProjects, setJiraProjects] = useState([]);
+  const [selectedProject, setSelectedProject] = useState(null);
+  const [jiraStatuses, setJiraStatuses] = useState([]);
+  const [loadingProjects, setLoadingProjects] = useState(false);
 
   // Available team members for assignment - will be populated from tasks
   const [availableUsers, setAvailableUsers] = useState([]);
@@ -241,11 +256,154 @@ export default function MyTasks() {
     }
   };
 
-  // Load tasks and users on mount
+  // Check Jira connection status
+  const checkJiraConnection = async () => {
+    try {
+      await jiraService.testConnection();
+      setJiraConnected(true);
+      return true;
+    } catch (err) {
+      console.log('Jira not connected');
+      setJiraConnected(false);
+      return false;
+    }
+  };
+
+  // Fetch Jira projects
+  const fetchJiraProjects = async () => {
+    try {
+      console.log('📦 Fetching Jira projects...');
+      setLoadingProjects(true);
+      const response = await jiraService.getProjects();
+      console.log('✅ Projects response:', response);
+
+      // Backend returns {projects: [...], source: 'user-oauth'} or just [...]
+      const projectsList = response?.projects || response || [];
+      console.log('📋 Extracted projects list:', projectsList);
+      setJiraProjects(projectsList);
+
+      // Auto-select first project if none selected
+      if (projectsList && projectsList.length > 0 && !selectedProject) {
+        console.log('🎯 Auto-selecting first project:', projectsList[0]);
+        setSelectedProject(projectsList[0]);
+      } else if (!projectsList || projectsList.length === 0) {
+        console.warn('⚠️ No Jira projects found');
+      }
+    } catch (err) {
+      console.error('❌ Error fetching Jira projects:', err);
+      setJiraProjects([]);
+    } finally {
+      setLoadingProjects(false);
+      console.log('✅ fetchJiraProjects completed');
+    }
+  };
+
+  // Fetch Jira issues for selected project
+  const fetchJiraIssues = async (projectKey) => {
+    if (!projectKey) {
+      console.warn('⚠️ fetchJiraIssues called without projectKey');
+      return;
+    }
+
+    try {
+      console.log('📋 Fetching Jira issues for project:', projectKey);
+      setLoading(true);
+      setError(null);
+
+      // Fetch metadata to get statuses
+      console.log('📊 Fetching metadata...');
+      const metadata = await jiraService.getMetadata(projectKey);
+      console.log('✅ Metadata loaded:', metadata);
+      setJiraStatuses(metadata.statuses || []);
+
+      // Build dynamic columns from Jira statuses
+      if (metadata.statuses && metadata.statuses.length > 0) {
+        const dynamicColumns = buildKanbanColumnsFromJiraStatuses(metadata.statuses);
+        console.log('📐 Dynamic columns built:', dynamicColumns);
+        setColumns(dynamicColumns);
+      }
+
+      // Fetch issues
+      console.log('🎫 Fetching issues...');
+      const issuesResponse = await jiraService.getIssues({
+        projectKey,
+        maxResults: 100
+      });
+      console.log('✅ Issues loaded:', issuesResponse);
+
+      const issues = (issuesResponse.issues || []).map(mapJiraIssueToFrontend);
+      console.log('🔄 Mapped issues:', issues);
+      setMyTasks(issues);
+
+      // Fetch assignable users for this project
+      console.log('👥 Fetching assignable users...');
+      const usersResponse = await jiraService.getAssignableUsers(projectKey);
+      console.log('📥 Users response:', usersResponse);
+
+      // Backend might return {users: [...]} or just [...]
+      const usersList = usersResponse?.users || usersResponse || [];
+      console.log('👥 Extracted users list:', usersList);
+
+      const formattedUsers = (Array.isArray(usersList) ? usersList : []).map(user => ({
+        id: user.accountId,
+        name: user.displayName,
+        email: user.emailAddress,
+        initials: user.displayName
+          .split(' ')
+          .map(n => n[0])
+          .join('')
+          .toUpperCase()
+          .slice(0, 2),
+        color: "bg-blue-500",
+        avatar_url: user.avatarUrls?.['48x48']
+      }));
+      console.log('✅ Users loaded:', formattedUsers);
+      setAvailableUsers(formattedUsers);
+    } catch (err) {
+      console.error('❌ Error fetching Jira issues:', err);
+      setError('Error al cargar issues de Jira');
+    } finally {
+      setLoading(false);
+      console.log('✅ fetchJiraIssues completed');
+    }
+  };
+
+  // Handle project selection change
+  const handleProjectChange = (project) => {
+    setSelectedProject(project);
+    if (project) {
+      fetchJiraIssues(project.key);
+    }
+  };
+
+  // Load tasks/projects on mount
   useEffect(() => {
-    fetchTasks();
-    fetchUsers();
+    const initializeData = async () => {
+      console.log('🔄 Initializing MyTasks...');
+      const isJiraConnected = await checkJiraConnection();
+      console.log('🔍 Jira connected?', isJiraConnected);
+
+      if (isJiraConnected) {
+        // Jira mode: load projects
+        console.log('📦 Loading Jira projects...');
+        await fetchJiraProjects();
+      } else {
+        // Fallback to internal tasks
+        console.log('📋 Loading internal tasks...');
+        fetchTasks();
+        fetchUsers();
+      }
+    };
+
+    initializeData();
   }, []);
+
+  // Load issues when project changes
+  useEffect(() => {
+    if (jiraConnected && selectedProject?.key) {
+      fetchJiraIssues(selectedProject.key);
+    }
+  }, [jiraConnected, selectedProject?.key]); // Use selectedProject.key instead of whole object
 
   // Column Management Functions
   const handleEditColumn = (column) => {
@@ -316,23 +474,47 @@ export default function MyTasks() {
     if (!taskForm.name.trim()) return;
 
     try {
-      const backendStatus = frontendToBackendStatus(taskForm.status);
-      const newTaskData = {
-        title: taskForm.name,
-        status: backendStatus,
-        priority: 'medium', // Default priority
-      };
+      if (jiraConnected && selectedProject) {
+        // Jira mode: Create Jira issue
+        const issueData = {
+          projectKey: selectedProject.key,
+          summary: taskForm.name,
+          issueType: 'Task', // Default to Task type
+          priority: 'Medium',
+        };
 
-      // Add assigned_to if assignee has an ID
-      if (taskForm.assignee && taskForm.assignee.id) {
-        newTaskData.assigned_to = taskForm.assignee.id;
+        // Add assignee if selected
+        if (taskForm.assignee && taskForm.assignee.id) {
+          issueData.assignee = taskForm.assignee.id;
+        }
+
+        const createdIssue = await jiraService.createIssue(issueData);
+        const frontendTask = mapJiraIssueToFrontend(createdIssue);
+
+        setMyTasks([...myTasks, frontendTask]);
+        setAddTaskDialog(false);
+
+        // Refresh to get full data
+        fetchJiraIssues(selectedProject.key);
+      } else {
+        // Internal tasks mode
+        const backendStatus = frontendToBackendStatus(taskForm.status);
+        const newTaskData = {
+          title: taskForm.name,
+          status: backendStatus,
+          priority: 'medium',
+        };
+
+        if (taskForm.assignee && taskForm.assignee.id) {
+          newTaskData.assigned_to = taskForm.assignee.id;
+        }
+
+        const createdTask = await tasksService.create(newTaskData);
+        const frontendTask = mapBackendTaskToFrontend(createdTask);
+
+        setMyTasks([...myTasks, frontendTask]);
+        setAddTaskDialog(false);
       }
-
-      const createdTask = await tasksService.create(newTaskData);
-      const frontendTask = mapBackendTaskToFrontend(createdTask);
-
-      setMyTasks([...myTasks, frontendTask]);
-      setAddTaskDialog(false);
 
       // Reset form with current user as assignee
       const currentUserAssignee = availableUsers.find(u => u.id === user?.id) || availableUsers[0] || null;
@@ -383,25 +565,49 @@ export default function MyTasks() {
     if (!taskForm.name.trim()) return;
 
     try {
-      const backendStatus = frontendToBackendStatus(taskForm.status);
-      const updateData = {
-        title: taskForm.name,
-        status: backendStatus,
-      };
+      if (jiraConnected && selectedProject && selectedTask.key) {
+        // Jira mode: Update Jira issue
+        const updateData = {
+          summary: taskForm.name,
+        };
 
-      // Add assigned_to if assignee has an ID
-      if (taskForm.assignee && taskForm.assignee.id) {
-        updateData.assigned_to = taskForm.assignee.id;
+        // Add assignee if selected
+        if (taskForm.assignee && taskForm.assignee.id) {
+          updateData.assignee = taskForm.assignee.id;
+        }
+
+        const updatedIssue = await jiraService.updateIssue(selectedTask.key, updateData);
+        const frontendTask = mapJiraIssueToFrontend(updatedIssue);
+
+        setMyTasks(myTasks.map(task =>
+          task.id === selectedTask.id ? frontendTask : task
+        ));
+        setEditTaskDialog(false);
+        setSelectedTask(null);
+
+        // Refresh to ensure data is in sync
+        fetchJiraIssues(selectedProject.key);
+      } else {
+        // Internal tasks mode
+        const backendStatus = frontendToBackendStatus(taskForm.status);
+        const updateData = {
+          title: taskForm.name,
+          status: backendStatus,
+        };
+
+        if (taskForm.assignee && taskForm.assignee.id) {
+          updateData.assigned_to = taskForm.assignee.id;
+        }
+
+        const updatedTask = await tasksService.update(selectedTask.id, updateData);
+        const frontendTask = mapBackendTaskToFrontend(updatedTask);
+
+        setMyTasks(myTasks.map(task =>
+          task.id === selectedTask.id ? frontendTask : task
+        ));
+        setEditTaskDialog(false);
+        setSelectedTask(null);
       }
-
-      const updatedTask = await tasksService.update(selectedTask.id, updateData);
-      const frontendTask = mapBackendTaskToFrontend(updatedTask);
-
-      setMyTasks(myTasks.map(task =>
-        task.id === selectedTask.id ? frontendTask : task
-      ));
-      setEditTaskDialog(false);
-      setSelectedTask(null);
     } catch (err) {
       console.error('Error updating task:', err);
       alert('Error al actualizar la tarea');
@@ -570,19 +776,33 @@ export default function MyTasks() {
 
     // Enviar al backend en segundo plano
     try {
-      const commentData = {
-        content: commentText
-      };
+      if (jiraConnected && selectedProject && selectedTask.key) {
+        // Jira mode: Add comment to Jira issue
+        const createdComment = await jiraService.addComment(selectedTask.key, commentText);
 
-      const createdComment = await tasksService.createComment(selectedTask.id, commentData);
+        // Reemplazar comentario temporal con el real
+        setTaskForm(prev => ({
+          ...prev,
+          commentsList: prev.commentsList.map(c =>
+            c.id === tempComment.id ? createdComment : c
+          )
+        }));
+      } else {
+        // Internal tasks mode
+        const commentData = {
+          content: commentText
+        };
 
-      // Reemplazar comentario temporal con el real
-      setTaskForm(prev => ({
-        ...prev,
-        commentsList: prev.commentsList.map(c =>
-          c.id === tempComment.id ? createdComment : c
-        )
-      }));
+        const createdComment = await tasksService.createComment(selectedTask.id, commentData);
+
+        // Reemplazar comentario temporal con el real
+        setTaskForm(prev => ({
+          ...prev,
+          commentsList: prev.commentsList.map(c =>
+            c.id === tempComment.id ? createdComment : c
+          )
+        }));
+      }
     } catch (err) {
       console.error('Error creating comment:', err);
       // Remover comentario temporal si falla
@@ -823,12 +1043,36 @@ export default function MyTasks() {
 
     // Update backend
     try {
-      const backendStatus = frontendToBackendStatus(newStatus);
-      await tasksService.update(taskId, { status: backendStatus });
+      if (jiraConnected && selectedProject) {
+        // Jira mode: Update issue status via transitions
+        const task = myTasks.find(t => t.id === taskId);
+        if (task && task.key) {
+          // Find the target status ID from jiraStatuses
+          const targetStatus = jiraStatuses.find(s => {
+            const mappedStatus = mapJiraStatusToFrontend(s.name);
+            return mappedStatus === newStatus;
+          });
+
+          if (targetStatus) {
+            // Update Jira issue - backend will handle the transition
+            await jiraService.updateIssue(task.key, {
+              statusId: targetStatus.id
+            });
+          }
+        }
+      } else {
+        // Internal tasks mode
+        const backendStatus = frontendToBackendStatus(newStatus);
+        await tasksService.update(taskId, { status: backendStatus });
+      }
     } catch (err) {
       console.error('Error updating task status:', err);
       // Revert on error - refetch tasks
-      fetchTasks();
+      if (jiraConnected && selectedProject) {
+        fetchJiraIssues(selectedProject.key);
+      } else {
+        fetchTasks();
+      }
     }
   };
 
@@ -1178,6 +1422,70 @@ export default function MyTasks() {
                 <ListTodo className="w-5 h-5" />
                 <h1 className="text-lg font-semibold">Mis tareas</h1>
               </div>
+
+              {/* Project Selector - Only show if Jira is connected */}
+              {jiraConnected && jiraProjects.length > 0 && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className="gap-2">
+                      {loadingProjects ? (
+                        <>
+                          <div className="w-4 h-4 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
+                          Cargando...
+                        </>
+                      ) : selectedProject ? (
+                        <>
+                          {selectedProject.avatarUrls?.['16x16'] && (
+                            <img
+                              src={selectedProject.avatarUrls['16x16']}
+                              alt=""
+                              className="w-4 h-4 rounded"
+                            />
+                          )}
+                          <span className="font-semibold">{selectedProject.key}</span>
+                          <span className="text-gray-500">·</span>
+                          <span>{selectedProject.name}</span>
+                          <ChevronDown className="w-3 h-3 ml-1" />
+                        </>
+                      ) : (
+                        <>
+                          Seleccionar proyecto
+                          <ChevronDown className="w-3 h-3 ml-1" />
+                        </>
+                      )}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-64">
+                    <DropdownMenuLabel>Proyectos de Jira</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {jiraProjects.map((project) => (
+                      <DropdownMenuItem
+                        key={project.id}
+                        onClick={() => handleProjectChange(project)}
+                        className="cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2 w-full">
+                          {project.avatarUrls?.['16x16'] && (
+                            <img
+                              src={project.avatarUrls['16x16']}
+                              alt=""
+                              className="w-4 h-4 rounded"
+                            />
+                          )}
+                          <span className="font-semibold">{project.key}</span>
+                          <span className="text-gray-500 text-xs flex-1">
+                            {project.name}
+                          </span>
+                          {selectedProject?.id === project.id && (
+                            <CheckCircle2 className="w-4 h-4 text-blue-600" />
+                          )}
+                        </div>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+
               <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 rounded-lg">
                 <Search className="w-4 h-4 text-gray-400" />
                 <input

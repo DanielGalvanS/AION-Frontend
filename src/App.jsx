@@ -9,8 +9,6 @@ import Team from "./pages/teams/Teams";
 import TeamDetail from "./pages/teams/TeamDetail";
 import Config from "./pages/config/Config";
 import Integrations from "./pages/integrations/Integrations";
-import JiraIntegration from "./pages/integrations/JiraIntegration";
-import GitHubIntegration from "./pages/integrations/GitHubIntegration";
 import ComponentsDemo from "./pages/demo/ComponentsDemo";
 import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
@@ -69,8 +67,6 @@ function App() {
 
                 {/* Integrations - accesible para todos los usuarios autenticados */}
                 <Route path="/integrations" element={<Integrations />} />
-                <Route path="/integrations/jira" element={<JiraIntegration />} />
-                <Route path="/integrations/github" element={<GitHubIntegration />} />
 
                 {/* Demo de componentes - accesible para todos los usuarios autenticados */}
                 <Route path="/demo" element={<ComponentsDemo />} />
