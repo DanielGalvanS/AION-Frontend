@@ -272,52 +272,79 @@ export default function MyTasks() {
   // Fetch Jira projects
   const fetchJiraProjects = async () => {
     try {
+      console.log('📦 Fetching Jira projects...');
       setLoadingProjects(true);
-      const projects = await jiraService.getProjects();
-      setJiraProjects(projects || []);
+      const response = await jiraService.getProjects();
+      console.log('✅ Projects response:', response);
+
+      // Backend returns {projects: [...], source: 'user-oauth'} or just [...]
+      const projectsList = response?.projects || response || [];
+      console.log('📋 Extracted projects list:', projectsList);
+      setJiraProjects(projectsList);
 
       // Auto-select first project if none selected
-      if (projects && projects.length > 0 && !selectedProject) {
-        setSelectedProject(projects[0]);
+      if (projectsList && projectsList.length > 0 && !selectedProject) {
+        console.log('🎯 Auto-selecting first project:', projectsList[0]);
+        setSelectedProject(projectsList[0]);
+      } else if (!projectsList || projectsList.length === 0) {
+        console.warn('⚠️ No Jira projects found');
       }
     } catch (err) {
-      console.error('Error fetching Jira projects:', err);
+      console.error('❌ Error fetching Jira projects:', err);
       setJiraProjects([]);
     } finally {
       setLoadingProjects(false);
+      console.log('✅ fetchJiraProjects completed');
     }
   };
 
   // Fetch Jira issues for selected project
   const fetchJiraIssues = async (projectKey) => {
-    if (!projectKey) return;
+    if (!projectKey) {
+      console.warn('⚠️ fetchJiraIssues called without projectKey');
+      return;
+    }
 
     try {
+      console.log('📋 Fetching Jira issues for project:', projectKey);
       setLoading(true);
       setError(null);
 
       // Fetch metadata to get statuses
+      console.log('📊 Fetching metadata...');
       const metadata = await jiraService.getMetadata(projectKey);
+      console.log('✅ Metadata loaded:', metadata);
       setJiraStatuses(metadata.statuses || []);
 
       // Build dynamic columns from Jira statuses
       if (metadata.statuses && metadata.statuses.length > 0) {
         const dynamicColumns = buildKanbanColumnsFromJiraStatuses(metadata.statuses);
+        console.log('📐 Dynamic columns built:', dynamicColumns);
         setColumns(dynamicColumns);
       }
 
       // Fetch issues
+      console.log('🎫 Fetching issues...');
       const issuesResponse = await jiraService.getIssues({
         projectKey,
         maxResults: 100
       });
+      console.log('✅ Issues loaded:', issuesResponse);
 
       const issues = (issuesResponse.issues || []).map(mapJiraIssueToFrontend);
+      console.log('🔄 Mapped issues:', issues);
       setMyTasks(issues);
 
       // Fetch assignable users for this project
-      const assignableUsers = await jiraService.getAssignableUsers(projectKey);
-      const formattedUsers = (assignableUsers || []).map(user => ({
+      console.log('👥 Fetching assignable users...');
+      const usersResponse = await jiraService.getAssignableUsers(projectKey);
+      console.log('📥 Users response:', usersResponse);
+
+      // Backend might return {users: [...]} or just [...]
+      const usersList = usersResponse?.users || usersResponse || [];
+      console.log('👥 Extracted users list:', usersList);
+
+      const formattedUsers = (Array.isArray(usersList) ? usersList : []).map(user => ({
         id: user.accountId,
         name: user.displayName,
         email: user.emailAddress,
@@ -330,12 +357,14 @@ export default function MyTasks() {
         color: "bg-blue-500",
         avatar_url: user.avatarUrls?.['48x48']
       }));
+      console.log('✅ Users loaded:', formattedUsers);
       setAvailableUsers(formattedUsers);
     } catch (err) {
-      console.error('Error fetching Jira issues:', err);
+      console.error('❌ Error fetching Jira issues:', err);
       setError('Error al cargar issues de Jira');
     } finally {
       setLoading(false);
+      console.log('✅ fetchJiraIssues completed');
     }
   };
 
@@ -350,13 +379,17 @@ export default function MyTasks() {
   // Load tasks/projects on mount
   useEffect(() => {
     const initializeData = async () => {
+      console.log('🔄 Initializing MyTasks...');
       const isJiraConnected = await checkJiraConnection();
+      console.log('🔍 Jira connected?', isJiraConnected);
 
       if (isJiraConnected) {
         // Jira mode: load projects
+        console.log('📦 Loading Jira projects...');
         await fetchJiraProjects();
       } else {
         // Fallback to internal tasks
+        console.log('📋 Loading internal tasks...');
         fetchTasks();
         fetchUsers();
       }
@@ -367,10 +400,10 @@ export default function MyTasks() {
 
   // Load issues when project changes
   useEffect(() => {
-    if (jiraConnected && selectedProject) {
+    if (jiraConnected && selectedProject?.key) {
       fetchJiraIssues(selectedProject.key);
     }
-  }, [selectedProject]);
+  }, [jiraConnected, selectedProject?.key]); // Use selectedProject.key instead of whole object
 
   // Column Management Functions
   const handleEditColumn = (column) => {

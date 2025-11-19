@@ -63,11 +63,9 @@ export default function Integrations() {
 
   const checkJiraConnection = async () => {
     try {
-      console.log('🔄 Checking Jira connection...');
       setJiraStatus(prev => ({ ...prev, loading: true }));
       const response = await jiraService.testConnection();
 
-      console.log('✅ Jira connected!', response);
       setJiraStatus({
         connected: true,
         loading: false,
@@ -75,12 +73,7 @@ export default function Integrations() {
         cloudId: response.cloudId
       });
     } catch (err) {
-      console.error('❌ Jira not connected:', err);
-      console.error('Error details:', {
-        message: err.message,
-        response: err.response?.data,
-        status: err.response?.status
-      });
+      console.error('Jira not connected:', err);
       setJiraStatus({
         connected: false,
         loading: false,
@@ -92,8 +85,6 @@ export default function Integrations() {
 
   const handleJiraOAuth = async () => {
     try {
-      console.log('🚀 Starting Jira OAuth with popup...');
-
       // Get OAuth URL from backend (apiClient already adds Supabase token)
       const response = await api.get('/api/integrations/jira/connect');
 
@@ -126,17 +117,13 @@ export default function Integrations() {
           return;
         }
 
-        console.log('📨 Message from popup:', event.data);
-
         if (event.data.type === 'jira-oauth-success') {
-          console.log('✅ OAuth Success via popup!');
           window.removeEventListener('message', handleMessage);
           popup.close();
 
           // Refresh connection status
           checkJiraConnection();
         } else if (event.data.type === 'jira-oauth-error') {
-          console.error('❌ OAuth Error via popup');
           window.removeEventListener('message', handleMessage);
           popup.close();
           alert('Error al conectar con Jira. Por favor intenta de nuevo.');
@@ -150,7 +137,6 @@ export default function Integrations() {
         if (popup.closed) {
           clearInterval(checkPopupClosed);
           window.removeEventListener('message', handleMessage);
-          console.log('🔴 Popup closed manually');
         }
       }, 500);
 
