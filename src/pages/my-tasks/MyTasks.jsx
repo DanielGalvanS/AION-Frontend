@@ -3,6 +3,8 @@ import { tasksService } from "@/services/tasksService";
 import { usersService } from "@/services/usersService";
 import { jiraService } from "@/services/jiraService";
 import { useAuth } from "@/lib/AuthContext";
+import { useJiraSites } from "@/lib/JiraSitesContext";
+import { JiraSiteSelector } from "@/components/jira/JiraSiteSelector";
 import {
   mapJiraIssueToFrontend,
   buildKanbanColumnsFromJiraStatuses,
@@ -71,6 +73,7 @@ import {
 
 export default function MyTasks() {
   const { user } = useAuth();
+  const { sites, selectedSite, connectNewSite } = useJiraSites();
   const [viewMode, setViewMode] = useState("table"); // "table" or "kanban"
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -404,6 +407,15 @@ export default function MyTasks() {
       fetchJiraIssues(selectedProject.key);
     }
   }, [jiraConnected, selectedProject?.key]); // Use selectedProject.key instead of whole object
+
+  // Reload projects when selected site changes
+  useEffect(() => {
+    if (jiraConnected && selectedSite) {
+      console.log('🔄 Site changed, reloading projects for:', selectedSite.name);
+      setSelectedProject(null); // Clear selected project
+      fetchJiraProjects(); // Reload projects for the new site
+    }
+  }, [selectedSite?.id]); // Trigger when site ID changes
 
   // Column Management Functions
   const handleEditColumn = (column) => {
@@ -1422,6 +1434,14 @@ export default function MyTasks() {
                 <ListTodo className="w-5 h-5" />
                 <h1 className="text-lg font-semibold">Mis tareas</h1>
               </div>
+
+              {/* Site Selector - Show if there are Jira sites */}
+              {jiraConnected && sites.length > 0 && (
+                <JiraSiteSelector
+                  showAddButton={false}
+                  onAddSite={connectNewSite}
+                />
+              )}
 
               {/* Project Selector - Only show if Jira is connected */}
               {jiraConnected && jiraProjects.length > 0 && (

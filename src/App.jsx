@@ -9,6 +9,7 @@ import Team from "./pages/teams/Teams";
 import TeamDetail from "./pages/teams/TeamDetail";
 import Config from "./pages/config/Config";
 import Integrations from "./pages/integrations/Integrations";
+import JiraSitesManagement from "./pages/integrations/JiraSitesManagement";
 import ComponentsDemo from "./pages/demo/ComponentsDemo";
 import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
@@ -19,14 +20,16 @@ import PrivateRoute from "@/components/auth/PrivateRoute";
 import { AuthProvider } from "@/lib/AuthProvider";
 import { EmailProvider } from "./lib/email-context";
 import { NotificationsProvider } from "./lib/notifications-context";
+import { JiraSitesProvider } from "@/lib/JiraSitesContext";
 
 function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <NotificationsProvider>
-          <EmailProvider>
-            <Routes>
+        <JiraSitesProvider>
+          <NotificationsProvider>
+            <EmailProvider>
+              <Routes>
             {/* Rutas públicas de auth */}
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
@@ -69,14 +72,16 @@ function App() {
 
                 {/* Integrations - accesible para todos los usuarios autenticados */}
                 <Route path="/integrations" element={<Integrations />} />
+                <Route path="/integrations/jira-sites" element={<JiraSitesManagement />} />
 
                 {/* Demo de componentes - accesible para todos los usuarios autenticados */}
                 <Route path="/demo" element={<ComponentsDemo />} />
               </Route>
             </Route>
-          </Routes>
-          </EmailProvider>
-        </NotificationsProvider>
+              </Routes>
+            </EmailProvider>
+          </NotificationsProvider>
+        </JiraSitesProvider>
       </AuthProvider>
     </BrowserRouter>
   );

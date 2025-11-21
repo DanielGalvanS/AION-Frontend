@@ -8,7 +8,7 @@ export const api = axios.create({
     baseURL,
 })
 
-// Interceptor para adjuntar Authorization: Bearer <access_token>
+// Interceptor para adjuntar Authorization: Bearer <access_token> y X-Jira-Site-Id
 api.interceptors.request.use(async (config) => {
     const { data } = await supabase.auth.getSession()
     const accessToken = data.session?.access_token
@@ -16,6 +16,14 @@ api.interceptors.request.use(async (config) => {
         config.headers = config.headers ?? {}
         config.headers.Authorization = `Bearer ${accessToken}`
     }
+
+    // Agregar X-Jira-Site-Id si hay un sitio seleccionado
+    const selectedSiteId = localStorage.getItem('selectedJiraSiteId')
+    if (selectedSiteId && selectedSiteId !== 'null') {
+        config.headers = config.headers ?? {}
+        config.headers['X-Jira-Site-Id'] = selectedSiteId
+    }
+
     return config
 })
 
