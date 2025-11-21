@@ -326,23 +326,36 @@ export default function Integrations() {
                   </CardHeader>
 
                   <CardContent className="pt-0 border-t border-gray-100">
-                    <div className="flex items-center justify-between mt-3">
+                    <div className="flex items-center justify-end gap-2 mt-3">
                       {isLoading && isJira ? (
                         <div className="text-xs text-gray-500">Verificando conexión...</div>
                       ) : isConnected ? (
                         <>
                           {isJira ? (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-xs h-7 text-red-600 hover:text-red-700 hover:bg-red-50"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleJiraDisconnect();
-                              }}
-                            >
-                              Disconnect
-                            </Button>
+                            <>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="text-xs h-7"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  navigate('/integrations/jira-sites');
+                                }}
+                              >
+                                Manage Sites
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-xs h-7 text-red-600 hover:text-red-700 hover:bg-red-50"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleJiraDisconnect();
+                                }}
+                              >
+                                Disconnect
+                              </Button>
+                            </>
                           ) : (
                             <Button
                               variant="ghost"
@@ -353,16 +366,6 @@ export default function Integrations() {
                               Coming Soon
                             </Button>
                           )}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-xs h-7"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                            }}
-                          >
-                            <Settings className="w-3.5 h-3.5" />
-                          </Button>
                         </>
                       ) : (
                         <>
