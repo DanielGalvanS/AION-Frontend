@@ -86,11 +86,16 @@ export default function Login() {
                         </Button>
                     </form>
                 </CardContent>
-                <CardFooter className="border-t border-gray-100">
+                <CardFooter className="border-t border-gray-100 flex-col gap-3">
                     <p className="w-full text-center text-sm text-gray-600">
                         ¿No tienes cuenta?{" "}
                         <Link to="/register" className="text-blue-600 hover:text-blue-700 font-medium hover:underline">
                             Regístrate
+                        </Link>
+                    </p>
+                    <p className="w-full text-center text-xs text-gray-500">
+                        <Link to="/privacy" className="hover:text-gray-700 hover:underline">
+                            Política de Privacidad
                         </Link>
                     </p>
                 </CardFooter>
