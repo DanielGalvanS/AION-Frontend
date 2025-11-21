@@ -14,6 +14,7 @@ import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
 import Unauthorized from "@/pages/Unauthorized";
 import AccountDisabled from "@/pages/AccountDisabled";
+import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import PrivateRoute from "@/components/auth/PrivateRoute";
 import { AuthProvider } from "@/lib/AuthProvider";
 import { EmailProvider } from "./lib/email-context";
@@ -31,6 +32,7 @@ function App() {
             <Route path="/register" element={<Register />} />
             <Route path="/unauthorized" element={<Unauthorized />} />
             <Route path="/account-disabled" element={<AccountDisabled />} />
+            <Route path="/privacy" element={<PrivacyPolicy />} />
 
             {/* Rutas privadas con permisos específicos */}
             <Route element={<PrivateRoute />}>
