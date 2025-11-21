@@ -35,6 +35,16 @@ export function JiraSitesProvider({ children }) {
     }
   }, [sites])
 
+  // Sincronizar selectedSite cuando cambian los sitios (para actualizar isDefault)
+  useEffect(() => {
+    if (selectedSite && sites.length > 0) {
+      const updatedSite = sites.find(s => s.id === selectedSite.id)
+      if (updatedSite && JSON.stringify(updatedSite) !== JSON.stringify(selectedSite)) {
+        setSelectedSite(updatedSite)
+      }
+    }
+  }, [sites, selectedSite])
+
   const fetchSites = async () => {
     try {
       setLoading(true)
@@ -132,11 +142,27 @@ export function JiraSitesProvider({ children }) {
   }
 
   const setDefaultSite = async (siteId) => {
+    // Guardar el estado anterior por si necesitamos revertir
+    const previousSites = [...sites]
+
     try {
+      // Actualización optimista: actualizar UI inmediatamente
+      setSites(prevSites => {
+        return prevSites.map(site => ({
+          ...site,
+          isDefault: site.id === siteId
+        }))
+      })
+
+      // Hacer la llamada al backend
       await jiraSitesService.setDefaultSite(siteId)
-      await fetchSites()
+
+      // No hacemos fetchSites() aquí para evitar doble movimiento
+      // La actualización optimista ya actualizó la UI correctamente
     } catch (err) {
       console.error('Error setting default site:', err)
+      // Revertir al estado anterior si falla
+      setSites(previousSites)
       throw err
     }
   }
