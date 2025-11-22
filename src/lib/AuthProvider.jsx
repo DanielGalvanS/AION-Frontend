@@ -19,7 +19,8 @@ export function AuthProvider({ children }) {
             const { data } = await supabase.auth.getSession()
             if (isMounted) {
                 setSession(data.session ?? null)
-                setLoading(false)
+                // NO poner loading=false aquí
+                // El segundo useEffect se encarga de eso después de cargar /api/me
             }
         }
 
@@ -31,6 +32,7 @@ export function AuthProvider({ children }) {
                 setAppUser(null)
                 setPermissions([])
                 setPermissionsByResource({})
+                setLoading(false) // Solo aquí cuando se cierra sesión
             }
         })
 
