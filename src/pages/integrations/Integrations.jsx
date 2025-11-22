@@ -65,7 +65,9 @@ export default function Integrations() {
       const sitesCount = urlParams.get('sites') || '1';
       alert(`✅ ${sitesCount} sitio(s) de Jira conectado(s) exitosamente`);
       window.history.replaceState({}, '', '/integrations');
-      checkJiraConnection();
+
+      // NO llamar a checkJiraConnection() aquí
+      // El useEffect inicial (línea 57) ya lo hace cuando carga la página
     }
 
     if (urlParams.get('jira') === 'error') {
