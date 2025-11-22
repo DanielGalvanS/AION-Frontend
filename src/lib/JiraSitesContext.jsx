@@ -72,49 +72,9 @@ export function JiraSitesProvider({ children }) {
     try {
       const authUrl = await jiraSitesService.connectNewSite()
 
-      // Abrir OAuth en popup
-      const width = 600
-      const height = 700
-      const left = window.screenX + (window.outerWidth - width) / 2
-      const top = window.screenY + (window.outerHeight - height) / 2
-
-      const popup = window.open(
-        authUrl,
-        'Jira OAuth',
-        `width=${width},height=${height},left=${left},top=${top},toolbar=no,menubar=no,location=no,status=no`
-      )
-
-      if (!popup) {
-        throw new Error('Por favor permite los popups para conectar con Jira')
-      }
-
-      // Escuchar mensaje del callback
-      const handleMessage = (event) => {
-        const backendUrl = import.meta.env.VITE_BACKEND_BASE_URL || 'http://localhost:8080'
-        if (event.origin !== backendUrl && event.origin !== window.location.origin) {
-          return
-        }
-
-        if (event.data.type === 'jira-oauth-success') {
-          window.removeEventListener('message', handleMessage)
-          popup.close()
-          fetchSites() // Refrescar lista de sitios
-        } else if (event.data.type === 'jira-oauth-error') {
-          window.removeEventListener('message', handleMessage)
-          popup.close()
-          throw new Error(event.data.error || 'Error al conectar con Jira')
-        }
-      }
-
-      window.addEventListener('message', handleMessage)
-
-      // Check if popup was closed manually
-      const checkPopupClosed = setInterval(() => {
-        if (popup.closed) {
-          clearInterval(checkPopupClosed)
-          window.removeEventListener('message', handleMessage)
-        }
-      }, 500)
+      // Redirect completo a Atlassian OAuth (NO popup)
+      // El callback redirigirá a /integrations/jira-sites?jira=success
+      window.location.href = authUrl
 
       return true
     } catch (err) {

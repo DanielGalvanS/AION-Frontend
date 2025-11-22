@@ -50,6 +50,24 @@ export default function JiraSitesManagement() {
     fetchSites()
   }, [])
 
+  // Handle OAuth callback - redirect completo
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search)
+
+    if (urlParams.get('jira') === 'success') {
+      const sitesCount = urlParams.get('sites') || '1'
+      alert(`✅ ${sitesCount} sitio(s) de Jira conectado(s) exitosamente`)
+      window.history.replaceState({}, '', '/integrations/jira-sites')
+      fetchSites()
+    }
+
+    if (urlParams.get('jira') === 'error') {
+      const errorMsg = urlParams.get('message') || 'Error desconocido'
+      alert(`❌ Error al conectar Jira: ${errorMsg}`)
+      window.history.replaceState({}, '', '/integrations/jira-sites')
+    }
+  }, [])
+
   const handleConnectNewSite = async () => {
     try {
       setConnectingNew(true)
