@@ -1,10 +1,12 @@
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { notificationsService } from "@/services/notificationsService";
 import { NOTIFICATION_TYPE } from "@/constants/tasks";
+import { useAuth } from "@/lib/AuthContext";
 
 const NotificationsContext = createContext();
 
 export function NotificationsProvider({ children }) {
+  const { user: appUser, loading: authLoading } = useAuth();
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -157,10 +159,12 @@ export function NotificationsProvider({ children }) {
     return styles[type] || styles[NOTIFICATION_TYPE.SYSTEM];
   };
 
-  // Load notifications on mount
+  // Load notifications on mount - SOLO cuando el usuario esté listo
   useEffect(() => {
-    fetchNotifications();
-  }, [fetchNotifications]);
+    if (!authLoading && appUser) {
+      fetchNotifications();
+    }
+  }, [authLoading, appUser, fetchNotifications]);
 
   const value = {
     notifications,

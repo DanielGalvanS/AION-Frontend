@@ -17,6 +17,7 @@ import {
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { jiraService } from "@/services/jiraService";
 import { api } from "@/lib/apiClient";
+import { useAuth } from "@/lib/AuthContext";
 
 // Jira Logo Component
 const JiraIcon = ({ className = "w-5 h-5" }) => (
@@ -43,6 +44,7 @@ const JiraIcon = ({ className = "w-5 h-5" }) => (
 export default function Integrations() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { user: appUser, loading: authLoading } = useAuth();
 
   // State for Jira connection
   const [jiraStatus, setJiraStatus] = useState({
@@ -52,10 +54,12 @@ export default function Integrations() {
     cloudId: null
   });
 
-  // Check Jira connection on mount
+  // Check Jira connection on mount - SOLO cuando el usuario esté listo
   useEffect(() => {
-    checkJiraConnection();
-  }, []);
+    if (!authLoading && appUser) {
+      checkJiraConnection();
+    }
+  }, [authLoading, appUser]);
 
   // Handle OAuth callback - redirect completo
   useEffect(() => {
