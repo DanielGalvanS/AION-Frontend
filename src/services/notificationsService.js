@@ -16,15 +16,6 @@ export const notificationsService = {
   },
 
   /**
-   * Obtiene contador de notificaciones no leídas
-   * @returns {Promise} Contador de no leídas
-   */
-  getUnreadCount: async () => {
-    const { data } = await api.get('/api/notifications/unread-count')
-    return data
-  },
-
-  /**
    * Marca una notificación como leída
    * @param {string} id - ID de la notificación
    * @returns {Promise} Notificación actualizada

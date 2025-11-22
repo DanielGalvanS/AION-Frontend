@@ -35,18 +35,6 @@ export function NotificationsProvider({ children }) {
   }, []);
 
   /**
-   * Fetch only unread count (for polling)
-   */
-  const fetchUnreadCount = useCallback(async () => {
-    try {
-      const response = await notificationsService.getUnreadCount();
-      setUnreadCount(response.unread_count || 0);
-    } catch (err) {
-      console.error('Error fetching unread count:', err);
-    }
-  }, []);
-
-  /**
    * Mark notification as read
    */
   const markAsRead = async (notificationId) => {
@@ -174,22 +162,12 @@ export function NotificationsProvider({ children }) {
     fetchNotifications();
   }, [fetchNotifications]);
 
-  // Setup polling for unread count every 30 seconds
-  useEffect(() => {
-    const interval = setInterval(() => {
-      fetchUnreadCount();
-    }, 30000); // 30 seconds
-
-    return () => clearInterval(interval);
-  }, [fetchUnreadCount]);
-
   const value = {
     notifications,
     unreadCount,
     loading,
     error,
     fetchNotifications,
-    fetchUnreadCount,
     markAsRead,
     markAllAsRead,
     archiveNotification,
