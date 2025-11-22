@@ -58,7 +58,11 @@ export default function JiraSitesManagement() {
       const sitesCount = urlParams.get('sites') || '1'
       alert(`✅ ${sitesCount} sitio(s) de Jira conectado(s) exitosamente`)
       window.history.replaceState({}, '', '/integrations/jira-sites')
-      fetchSites()
+
+      // Esperar un momento antes de recargar sitios para evitar race condition
+      setTimeout(() => {
+        fetchSites()
+      }, 1000)
     }
 
     if (urlParams.get('jira') === 'error') {
