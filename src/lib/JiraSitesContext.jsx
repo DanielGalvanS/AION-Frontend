@@ -1,18 +1,22 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import { jiraSitesService } from '@/services/jiraSitesService'
+import { useAuth } from '@/lib/AuthContext'
 
 const JiraSitesContext = createContext(null)
 
 export function JiraSitesProvider({ children }) {
+  const { user: appUser, loading: authLoading } = useAuth()
   const [sites, setSites] = useState([])
   const [selectedSite, setSelectedSite] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
-  // Cargar sitios al montar
+  // Cargar sitios al montar - SOLO cuando el usuario esté listo
   useEffect(() => {
-    fetchSites()
-  }, [])
+    if (!authLoading && appUser) {
+      fetchSites()
+    }
+  }, [authLoading, appUser])
 
   // Cargar sitio seleccionado desde localStorage
   useEffect(() => {
