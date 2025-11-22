@@ -57,8 +57,23 @@ export default function Integrations() {
     checkJiraConnection();
   }, []);
 
-  // Note: OAuth callback is now handled via popup + postMessage
-  // No need to detect URL params anymore
+  // Handle OAuth callback - redirect completo
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+
+    if (urlParams.get('jira') === 'success') {
+      const sitesCount = urlParams.get('sites') || '1';
+      alert(`✅ ${sitesCount} sitio(s) de Jira conectado(s) exitosamente`);
+      window.history.replaceState({}, '', '/integrations');
+      checkJiraConnection();
+    }
+
+    if (urlParams.get('jira') === 'error') {
+      const errorMsg = urlParams.get('message') || 'Error desconocido';
+      alert(`❌ Error al conectar Jira: ${errorMsg}`);
+      window.history.replaceState({}, '', '/integrations');
+    }
+  }, [])
 
   const checkJiraConnection = async () => {
     try {
@@ -91,53 +106,8 @@ export default function Integrations() {
         throw new Error('No authUrl received from backend');
       }
 
-      // Open popup for OAuth
-      const width = 600;
-      const height = 700;
-      const left = window.screenX + (window.outerWidth - width) / 2;
-      const top = window.screenY + (window.outerHeight - height) / 2;
-
-      const popup = window.open(
-        response.data.authUrl,
-        'Jira OAuth',
-        `width=${width},height=${height},left=${left},top=${top},toolbar=no,menubar=no,location=no,status=no`
-      );
-
-      if (!popup) {
-        alert('Por favor permite los popups para conectar con Jira');
-        return;
-      }
-
-      // Listen for message from popup
-      const handleMessage = (event) => {
-        // Verify origin for security
-        const backendUrl = import.meta.env.VITE_BACKEND_BASE_URL || 'http://localhost:8080';
-        if (event.origin !== backendUrl && event.origin !== window.location.origin) {
-          return;
-        }
-
-        if (event.data.type === 'jira-oauth-success') {
-          window.removeEventListener('message', handleMessage);
-          popup.close();
-
-          // Refresh connection status
-          checkJiraConnection();
-        } else if (event.data.type === 'jira-oauth-error') {
-          window.removeEventListener('message', handleMessage);
-          popup.close();
-          alert('Error al conectar con Jira. Por favor intenta de nuevo.');
-        }
-      };
-
-      window.addEventListener('message', handleMessage);
-
-      // Check if popup was closed manually
-      const checkPopupClosed = setInterval(() => {
-        if (popup.closed) {
-          clearInterval(checkPopupClosed);
-          window.removeEventListener('message', handleMessage);
-        }
-      }, 500);
+      // Redirect completo a Atlassian OAuth (NO popup)
+      window.location.href = response.data.authUrl;
 
     } catch (err) {
       console.error('Error connecting to Jira:', err);
