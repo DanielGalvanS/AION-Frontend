@@ -353,8 +353,8 @@ export default function JiraSitesManagement() {
                         </div>
                       </div>
 
-                      {/* Error Message */}
-                      {site.errorMessage && (
+                      {/* Error Message - Solo mostrar si el sitio está realmente desconectado */}
+                      {site.errorMessage && site.status === 'inactive' && (
                         <div className="mt-3 text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg flex items-start gap-2">
                           <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                           <span>{site.errorMessage}</span>
