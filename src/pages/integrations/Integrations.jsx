@@ -274,25 +274,17 @@ export default function Integrations() {
                         </div>
                       </div>
                       {!isLoading && (
-                        <Badge
-                          className={`${
-                            isConnected
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : 'bg-gray-100 text-gray-700'
-                          } border-0 text-xs font-medium px-2 py-0.5`}
-                        >
-                          {isConnected ? (
-                            <div className="flex items-center gap-1">
-                              <CheckCircle2 className="w-3 h-3" />
-                              Connected
-                            </div>
-                          ) : (
-                            <div className="flex items-center gap-1">
-                              <AlertCircle className="w-3 h-3" />
-                              Not Connected
-                            </div>
-                          )}
-                        </Badge>
+                        isConnected ? (
+                          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-200 bg-emerald-50/50">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            <span className="text-xs font-medium text-emerald-700">Active</span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-gray-200 bg-gray-50">
+                            <div className="w-3.5 h-3.5 border-2 border-gray-400 rounded-full" />
+                            <span className="text-xs font-medium text-gray-600">Inactive</span>
+                          </div>
+                        )
                       )}
                     </div>
 

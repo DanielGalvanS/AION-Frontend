@@ -30,10 +30,10 @@ export default function PrivateRoute({ permission, anyOf = [], allOf = [] }) {
 
     if (loading) {
         return (
-            <div className="flex min-h-screen items-center justify-center bg-[#333245]">
-                <div className="flex flex-col items-center gap-4">
-                    <Loader2 className="w-12 h-12 text-blue-500 animate-spin" />
-                    <p className="text-gray-300 text-lg">Cargando...</p>
+            <div className="flex min-h-screen items-center justify-center bg-background">
+                <div className="flex flex-col items-center gap-3">
+                    <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+                    <p className="text-sm text-gray-600">Cargando...</p>
                 </div>
             </div>
         )
