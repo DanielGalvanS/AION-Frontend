@@ -147,7 +147,7 @@ export default function Integrations() {
     {
       id: "jira",
       name: "Jira",
-      description: "Track and manage your Jira tickets integrated with your monitoring system",
+      description: "Rastrea y maneja tus Jira tickets integrados en tu sistema de monitoreo",
       icon: JiraIcon,
       color: "bg-white",
       status: jiraStatus.connected ? "connected" : "disconnected",
@@ -161,7 +161,7 @@ export default function Integrations() {
     {
       id: "slack",
       name: "Slack",
-      description: "Receive real-time notifications and alerts in your Slack channels",
+      description: "Recibe notificaciones en tiempo real y alertas en tus canales de Slack",
       icon: Webhook,
       color: "bg-purple-500",
       status: "disconnected",
@@ -171,21 +171,9 @@ export default function Integrations() {
       configured: false
     },
     {
-      id: "calendar",
-      name: "Google Calendar",
-      description: "Sync schedules and create events from monitoring alerts",
-      icon: Calendar,
-      color: "bg-red-500",
-      status: "disconnected",
-      lastSync: null,
-      issueCount: 0,
-      href: null,
-      configured: false
-    },
-    {
       id: "email",
-      name: "Email Notifications",
-      description: "Configure email alerts for critical incidents and updates",
+      name: "Notificaciones por Email",
+      description: "Configurar alertas por email para incidentes criticos y actualizaciones",
       icon: Mail,
       color: "bg-emerald-500",
       status: "disconnected",
@@ -206,7 +194,7 @@ export default function Integrations() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Link2 className="w-5 h-5" />
-              <h1 className="text-lg font-semibold">Integrations</h1>
+              <h1 className="text-lg font-semibold">Integraciones</h1>
             </div>
             <Button size="sm" className="bg-blue-600 hover:bg-blue-700">
               <Plus className="w-4 h-4 mr-2" />
@@ -221,9 +209,9 @@ export default function Integrations() {
         <div className="container mx-auto px-6 py-6">
           {/* Info Section */}
           <div className="mb-6">
-            <h3 className="text-lg font-semibold mb-1">Connected Apps & Services</h3>
+            <h3 className="text-lg font-semibold mb-1">Aplicaciones y servicios conectados</h3>
             <p className="text-sm text-gray-500">
-              Integrate your monitoring system with external tools to streamline your workflow
+              Integra tu sistema de monitoreo con herramientas externas para agilizar tu flujo de trabajo
             </p>
           </div>
 
@@ -232,12 +220,12 @@ export default function Integrations() {
             <div className="flex items-center gap-2">
               <div className="w-2 h-2 rounded-full bg-emerald-500" />
               <span className="font-medium">{connectedCount}</span>
-              <span className="text-gray-500">Connected</span>
+              <span className="text-gray-500">Conectado</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-2 h-2 rounded-full bg-gray-400" />
               <span className="font-medium">{integrations.length - connectedCount}</span>
-              <span className="text-gray-500">Available</span>
+              <span className="text-gray-500">Disponible</span>
             </div>
           </div>
 
@@ -345,7 +333,7 @@ export default function Integrations() {
                                   handleJiraDisconnect();
                                 }}
                               >
-                                Disconnect
+                                Desconectado
                               </Button>
                             </>
                           ) : (
@@ -355,7 +343,7 @@ export default function Integrations() {
                               className="text-xs h-7"
                               disabled
                             >
-                              Coming Soon
+                              Proximamente
                             </Button>
                           )}
                         </>
@@ -373,7 +361,7 @@ export default function Integrations() {
                             }}
                             disabled={!isJira}
                           >
-                            {isJira ? 'Connect' : 'Coming Soon'}
+                            {isJira ? 'Conectar' : 'Proximamente'}
                           </Button>
                           <Button
                             variant="ghost"
@@ -383,7 +371,7 @@ export default function Integrations() {
                               e.stopPropagation();
                             }}
                           >
-                            Learn More
+                            Saber más
                           </Button>
                         </>
                       )}
@@ -399,13 +387,13 @@ export default function Integrations() {
             <CardContent className="py-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium mb-1">Need help setting up an integration?</p>
+                  <p className="text-sm font-medium mb-1">¿Necesitas ayuda configurando una integración?</p>
                   <p className="text-xs text-gray-500">
-                    Check our documentation or contact support for assistance with connecting your tools
+                    Revisa nuestra documentacion o contacta a soporte para asistencia al conectar tus herramientas
                   </p>
                 </div>
                 <Button variant="outline" size="sm">
-                  View Docs
+                  Ver Docs
                 </Button>
               </div>
             </CardContent>

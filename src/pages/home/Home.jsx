@@ -194,19 +194,19 @@ export const Home = () => {
               value="overview"
               className="data-[state=active]:border-b-2 data-[state=active]:border-blue-600 rounded-none"
             >
-              Overview
+              Resumen
             </TabsTrigger>
             <TabsTrigger
               value="metrics"
               className="data-[state=active]:border-b-2 data-[state=active]:border-blue-600 rounded-none"
             >
-              Metrics
+              Metricas
             </TabsTrigger>
             <TabsTrigger
               value="analysis"
               className="data-[state=active]:border-b-2 data-[state=active]:border-blue-600 rounded-none"
             >
-              Analysis
+              Analisis
             </TabsTrigger>
           </TabsList>
 
@@ -228,7 +228,7 @@ export const Home = () => {
                       <div className="flex items-center gap-1 mt-1">
                         <TrendingUp className="h-3 w-3 text-emerald-500" />
                         <p className="text-xs text-muted-foreground">
-                          <span className="text-emerald-600">{totalLogsChange}</span> from last period
+                          <span className="text-emerald-600">{totalLogsChange}</span> del periodo pasado
                         </p>
                       </div>
                     </>
@@ -250,7 +250,7 @@ export const Home = () => {
                       <div className="flex items-center gap-1 mt-1">
                         <TrendingDown className="h-3 w-3 text-emerald-500" />
                         <p className="text-xs text-muted-foreground">
-                          <span className="text-emerald-600">{anomaliesChange}</span> vs yesterday
+                          <span className="text-emerald-600">{anomaliesChange}</span> vs Ayer
                         </p>
                       </div>
                     </>
@@ -260,7 +260,7 @@ export const Home = () => {
 
               <Card className="border-gray-200 hover:shadow-md transition-shadow">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Active Servers</CardTitle>
+                  <CardTitle className="text-sm font-medium">Servidores Activos</CardTitle>
                   <Server className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
@@ -270,7 +270,7 @@ export const Home = () => {
                     <>
                       <div className="text-2xl font-bold">{dashboard?.top?.servers?.length ?? 0}</div>
                       <p className="text-xs text-muted-foreground mt-1">
-                        Monitoring {dashboard?.top?.servers?.length ?? 0} servers
+                        Monitoreo {dashboard?.top?.servers?.length ?? 0} servidores
                       </p>
                     </>
                   )}
@@ -289,7 +289,7 @@ export const Home = () => {
                     <>
                       <div className="text-2xl font-bold">{dashboard?.top?.clients?.length ?? 0}</div>
                       <p className="text-xs text-muted-foreground mt-1">
-                        Connected clients
+                        Clientes conectados
                       </p>
                     </>
                   )}
