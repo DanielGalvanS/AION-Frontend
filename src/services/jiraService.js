@@ -176,5 +176,30 @@ export const jiraService = {
       projectKey,
       assignee: 'unassigned'
     })
+  },
+
+  // ==================== TRANSITIONS (WORKFLOW) ====================
+
+  /**
+   * Obtiene las transiciones disponibles para un issue
+   * @param {string} key - Key del issue (ej: "KAN-4")
+   * @returns {Promise} Lista de transiciones disponibles
+   */
+  getTransitions: async (key) => {
+    const { data } = await api.get(`/api/jira/issues/${key}/transitions`)
+    return data
+  },
+
+  /**
+   * Ejecuta una transición de workflow en un issue
+   * @param {string} key - Key del issue (ej: "KAN-4")
+   * @param {string} transitionId - ID de la transición a ejecutar
+   * @returns {Promise} Issue actualizado con el nuevo estado
+   */
+  transitionIssue: async (key, transitionId) => {
+    const { data } = await api.post(`/api/jira/issues/${key}/transition`, {
+      transitionId
+    })
+    return data
   }
 }

@@ -5,11 +5,13 @@ import { jiraService } from "@/services/jiraService";
 import { useAuth } from "@/lib/AuthContext";
 import { useJiraSites } from "@/lib/JiraSitesContext";
 import { JiraSiteSelector } from "@/components/jira/JiraSiteSelector";
+import { TaskStatusDisplay } from "@/components/jira/TaskStatusDisplay";
 import {
   mapJiraIssueToFrontend,
   buildKanbanColumnsFromJiraStatuses,
   groupIssuesByStatus,
   mapFrontendStatusToJira,
+  mapJiraStatusToFrontend,
   getStatusColor as getJiraStatusColor,
 } from "@/lib/jiraHelpers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -557,19 +559,30 @@ export default function MyTasks() {
     setEditTaskDialog(true);
 
     // Load comments and attachments from backend
-    try {
-      const [commentsData, attachmentsData] = await Promise.all([
-        tasksService.getComments(task.id),
-        tasksService.getAttachments(task.id)
-      ]);
+    // Solo para tareas AION (no Jira)
+    if (!task.isJiraIssue) {
+      try {
+        const [commentsData, attachmentsData] = await Promise.all([
+          tasksService.getComments(task.id),
+          tasksService.getAttachments(task.id)
+        ]);
 
+        setTaskForm(prev => ({
+          ...prev,
+          commentsList: commentsData.comments || [],
+          attachmentsList: attachmentsData.attachments || []
+        }));
+      } catch (err) {
+        console.error('Error loading task details:', err);
+      }
+    } else {
+      // Para issues de Jira, inicializar vacío por ahora
+      // TODO: Implementar carga de comentarios de Jira cuando esté disponible
       setTaskForm(prev => ({
         ...prev,
-        commentsList: commentsData.comments || [],
-        attachmentsList: attachmentsData.attachments || []
+        commentsList: [],
+        attachmentsList: []
       }));
-    } catch (err) {
-      console.error('Error loading task details:', err);
     }
   };
 
@@ -846,6 +859,12 @@ export default function MyTasks() {
     const file = e.target.files[0];
     if (!file || !selectedTask) return;
 
+    // Solo para tareas AION (Jira no soporta attachments por ahora)
+    if (selectedTask.isJiraIssue) {
+      alert('La carga de archivos no está disponible para issues de Jira');
+      return;
+    }
+
     try {
       const uploadedFile = await tasksService.uploadAttachment(selectedTask.id, file);
 
@@ -861,6 +880,12 @@ export default function MyTasks() {
 
   const handleRemoveAttachment = async (attachmentId) => {
     if (!selectedTask) return;
+
+    // Solo para tareas AION (Jira no soporta attachments por ahora)
+    if (selectedTask.isJiraIssue) {
+      alert('La eliminación de archivos no está disponible para issues de Jira');
+      return;
+    }
 
     try {
       await tasksService.deleteAttachment(selectedTask.id, attachmentId);
@@ -943,6 +968,13 @@ export default function MyTasks() {
 
   const handleConfirmDeleteTask = async () => {
     try {
+      if (selectedTask.isJiraIssue) {
+        // TODO: Implementar eliminación de issues de Jira cuando esté disponible
+        alert('La eliminación de issues de Jira no está implementada aún');
+        setDeleteTaskDialog(false);
+        return;
+      }
+
       await tasksService.delete(selectedTask.id);
       setMyTasks(myTasks.filter(task => task.id !== selectedTask.id));
       setDeleteTaskDialog(false);
@@ -1016,11 +1048,21 @@ export default function MyTasks() {
       const draggedTaskIndex = tasksCopy.findIndex(t => t.id === taskId);
       const draggedTaskObj = tasksCopy[draggedTaskIndex];
 
-      // Update status
+      // Update status (including fields.status for Jira tasks)
       const updatedTask = {
         ...draggedTaskObj,
         status: newStatus,
-        statusColor: getStatusColor(newStatus)
+        statusColor: getStatusColor(newStatus),
+        // Update fields.status for Jira tasks to keep StatusDropdown working
+        ...(draggedTaskObj.isJiraIssue && draggedTaskObj.fields ? {
+          fields: {
+            ...draggedTaskObj.fields,
+            status: {
+              ...draggedTaskObj.fields.status,
+              name: newStatus
+            }
+          }
+        } : {})
       };
 
       // Remove from original position
@@ -1058,18 +1100,35 @@ export default function MyTasks() {
       if (jiraConnected && selectedProject) {
         // Jira mode: Update issue status via transitions
         const task = myTasks.find(t => t.id === taskId);
+
         if (task && task.key) {
-          // Find the target status ID from jiraStatuses
+          // Find the target status from jiraStatuses
           const targetStatus = jiraStatuses.find(s => {
             const mappedStatus = mapJiraStatusToFrontend(s.name);
             return mappedStatus === newStatus;
           });
 
           if (targetStatus) {
-            // Update Jira issue - backend will handle the transition
-            await jiraService.updateIssue(task.key, {
-              statusId: targetStatus.id
-            });
+            // Get available transitions for this issue
+            const transitionsResponse = await jiraService.getTransitions(task.key);
+            const transitions = transitionsResponse.transitions || [];
+
+            // Find the transition that leads to the target status
+            const transition = transitions.find(t => t.to.id === targetStatus.id);
+
+            if (transition) {
+              // Execute the transition
+              await jiraService.transitionIssue(task.key, transition.id);
+
+              // No need to refetch - trust the optimistic update
+              // The UI already shows the correct state and Jira is updated
+            } else {
+              console.warn(`No transition available to status: ${targetStatus.name}`);
+              // Revert the optimistic update
+              if (jiraConnected && selectedProject) {
+                fetchJiraIssues(selectedProject.key);
+              }
+            }
           }
         }
       } else {
@@ -1197,7 +1256,9 @@ export default function MyTasks() {
   const tasksByStatus = useMemo(() => {
     const grouped = {};
     columns.forEach(column => {
-      grouped[column.status] = filteredTasks.filter(t => t.status === column.status);
+      // Support both local columns (column.status) and Jira columns (column.frontendStatus)
+      const statusKey = column.status || column.frontendStatus || column.name;
+      grouped[statusKey] = filteredTasks.filter(t => t.status === statusKey);
     });
     return grouped;
   }, [columns, filteredTasks]);
@@ -1424,7 +1485,7 @@ export default function MyTasks() {
 
   return (
     <TooltipProvider>
-    <div className="h-screen bg-background flex flex-col">
+    <div className="h-screen bg-background flex flex-col overflow-hidden">
       {/* Header */}
       <header className="border-b border-border bg-white flex-shrink-0">
         <div className="container mx-auto px-6 py-3">
@@ -1626,7 +1687,8 @@ export default function MyTasks() {
               {/* Dynamic Columns */}
               {columns.map((column, index) => {
                 const colorClasses = getColorClasses(column.color);
-                const columnTasks = tasksByStatus[column.status] || [];
+                const statusKey = column.status || column.frontendStatus || column.name;
+                const columnTasks = tasksByStatus[statusKey] || [];
 
                 return (
                   <Card
@@ -1697,7 +1759,7 @@ export default function MyTasks() {
                           return;
                         }
                         if (draggedTask) {
-                          handleTaskColumnDragEnter(e, column.status);
+                          handleTaskColumnDragEnter(e, statusKey);
                         }
                       }}
                       onDrop={(e) => {
@@ -1706,7 +1768,7 @@ export default function MyTasks() {
                           return;
                         }
                         if (draggedTask) {
-                          handleDrop(e, column.status);
+                          handleDrop(e, statusKey);
                         }
                       }}
                     >
@@ -1714,7 +1776,7 @@ export default function MyTasks() {
                         {columnTasks.map((task, taskIndex) => {
                           return (
                           <div
-                            key={task.id}
+                            key={task.key || task.id}
                             className="animate-in fade-in slide-in-from-top-1 duration-300"
                             style={{ animationFillMode: 'backwards', animationDelay: `${taskIndex * 50}ms` }}
                           >
@@ -1727,13 +1789,13 @@ export default function MyTasks() {
                               onDragEnd={handleDragEnd}
                               onDragOver={(e) => handleTaskDragOver(e, task)}
                               onDragLeave={handleTaskDragLeave}
-                              onDrop={(e) => handleTaskDrop(e, task, column.status)}
+                              onDrop={(e) => handleTaskDrop(e, task, statusKey)}
                             >
                           <CardContent className="p-4">
                             <div className="flex items-start justify-between mb-3">
                               <p
                                 className={`text-sm font-semibold flex-1 pr-2 cursor-pointer hover:underline ${
-                                  column.status === "Completed" ? "text-gray-500 line-through" : "text-gray-900"
+                                  statusKey === "Completed" ? "text-gray-500 line-through" : "text-gray-900"
                                 }`}
                                 onClick={(e) => {
                                   e.stopPropagation();
@@ -1743,13 +1805,13 @@ export default function MyTasks() {
                                 {task.name}
                               </p>
                               <Badge variant="outline" className={`${colorClasses.badgeBg} ${colorClasses.badgeText} ${colorClasses.badgeBorder} text-xs`}>
-                                {column.status === "Completed" && <CheckCircle2 className="w-3 h-3 mr-1" />}
-                                {column.status}
+                                {statusKey === "Completed" && <CheckCircle2 className="w-3 h-3 mr-1" />}
+                                {statusKey}
                               </Badge>
                             </div>
                             <div className="flex items-center justify-between mb-3">
                               <div className={`flex items-center gap-3 text-xs ${
-                                column.status === "Completed" ? "text-gray-400" : "text-gray-500"
+                                statusKey === "Completed" ? "text-gray-400" : "text-gray-500"
                               }`}>
                                 {task.commentsList && task.commentsList.length > 0 && (
                                   <div className="flex items-center gap-1">
@@ -1768,7 +1830,7 @@ export default function MyTasks() {
                                 <Tooltip>
                                   <TooltipTrigger asChild>
                                     <Avatar className={`h-7 w-7 border-2 border-white shadow-sm cursor-pointer ${
-                                      column.status === "Completed" ? "opacity-70" : ""
+                                      statusKey === "Completed" ? "opacity-70" : ""
                                     }`}>
                                       <AvatarFallback className={`${task.assignee.color} text-white text-xs font-semibold`}>
                                         {task.assignee.initials}
@@ -1789,7 +1851,7 @@ export default function MyTasks() {
                               )}
                             </div>
                             {/* Dynamic action buttons based on column */}
-                            {column.status === "Pending" && (
+                            {statusKey === "Pending" && (
                               <Button
                                 size="sm"
                                 className={`w-full h-8 text-xs ${colorClasses.buttonBg} ${colorClasses.buttonHover} text-white`}
@@ -1798,7 +1860,7 @@ export default function MyTasks() {
                                 Start Task
                               </Button>
                             )}
-                            {column.status === "In Progress" && (
+                            {statusKey === "In Progress" && (
                               <div className="flex gap-2">
                                 <Button
                                   size="sm"
@@ -1817,7 +1879,7 @@ export default function MyTasks() {
                                 </Button>
                               </div>
                             )}
-                            {column.status === "Completed" && (
+                            {statusKey === "Completed" && (
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -1893,7 +1955,7 @@ export default function MyTasks() {
                     </TableHeader>
                     <TableBody>
                       {filteredTasks.map((task) => (
-                        <TableRow key={task.id} className="border-gray-100 hover:bg-gray-50/50">
+                        <TableRow key={task.key || task.id} className="border-gray-100 hover:bg-gray-50/50">
                           <TableCell>
                             <div className="flex items-center gap-3">
                               <div className="flex items-center gap-2 text-gray-400">
@@ -1928,9 +1990,14 @@ export default function MyTasks() {
                             </div>
                           </TableCell>
                           <TableCell className="text-center">
-                            <Badge variant="outline" className={`${task.statusColor} border font-medium`}>
-                              {task.status}
-                            </Badge>
+                            <TaskStatusDisplay
+                              task={task}
+                              onStatusChange={(updatedTask) => {
+                                setMyTasks(myTasks.map(t =>
+                                  t.id === updatedTask.id ? updatedTask : t
+                                ));
+                              }}
+                            />
                           </TableCell>
                           <TableCell>
                             <DropdownMenu>
