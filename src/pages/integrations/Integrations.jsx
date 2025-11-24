@@ -249,6 +249,38 @@ export default function Integrations() {
               const isLoading = integration.loading;
               const isJira = integration.id === "jira";
 
+              // Skeleton completo para Jira mientras carga
+              if (isLoading && isJira) {
+                return (
+                  <Card
+                    key={integration.id}
+                    className="border-gray-200 animate-pulse"
+                  >
+                    <CardHeader className="pb-3">
+                      <div className="flex items-start justify-between mb-2">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 bg-gray-200 rounded-lg" />
+                          <div>
+                            <div className="h-4 w-24 bg-gray-200 rounded mb-2" />
+                            <div className="h-3 w-32 bg-gray-200 rounded" />
+                          </div>
+                        </div>
+                        <div className="h-6 w-20 bg-gray-200 rounded-full" />
+                      </div>
+                      <div className="h-3 w-full bg-gray-200 rounded mb-2" />
+                      <div className="h-3 w-3/4 bg-gray-200 rounded" />
+                    </CardHeader>
+
+                    <CardContent className="pt-0 border-t border-gray-100">
+                      <div className="flex items-center justify-end gap-2 mt-3">
+                        <div className="h-7 flex-1 bg-gray-200 rounded mr-2" />
+                        <div className="h-7 w-[88px] bg-gray-200 rounded" />
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              }
+
               return (
                 <Card
                   key={integration.id}
@@ -258,11 +290,7 @@ export default function Integrations() {
                     <div className="flex items-start justify-between mb-2">
                       <div className="flex items-center gap-3">
                         <div className={`${integration.color} p-2.5 rounded-lg ${integration.color === 'bg-white' ? 'border border-gray-200' : ''}`}>
-                          {isLoading && isJira ? (
-                            <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
-                          ) : (
-                            <Icon className={`w-5 h-5 ${integration.color === 'bg-white' ? '' : 'text-white'}`} />
-                          )}
+                          <Icon className={`w-5 h-5 ${integration.color === 'bg-white' ? '' : 'text-white'}`} />
                         </div>
                         <div>
                           <CardTitle className="text-base font-semibold">{integration.name}</CardTitle>
@@ -273,18 +301,16 @@ export default function Integrations() {
                           )}
                         </div>
                       </div>
-                      {!isLoading && (
-                        isConnected ? (
-                          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-200 bg-emerald-50/50">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                            <span className="text-xs font-medium text-emerald-700">Active</span>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-gray-200 bg-gray-50">
-                            <div className="w-3.5 h-3.5 border-2 border-gray-400 rounded-full" />
-                            <span className="text-xs font-medium text-gray-600">Inactive</span>
-                          </div>
-                        )
+                      {isConnected ? (
+                        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-200 bg-emerald-50/50">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          <span className="text-xs font-medium text-emerald-700">Active</span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-gray-200 bg-gray-50">
+                          <div className="w-3.5 h-3.5 border-2 border-gray-400 rounded-full" />
+                          <span className="text-xs font-medium text-gray-600">Inactive</span>
+                        </div>
                       )}
                     </div>
 
@@ -295,9 +321,7 @@ export default function Integrations() {
 
                   <CardContent className="pt-0 border-t border-gray-100">
                     <div className="flex items-center justify-end gap-2 mt-3">
-                      {isLoading && isJira ? (
-                        <div className="text-xs text-gray-500">Verificando conexión...</div>
-                      ) : isConnected ? (
+                      {isConnected ? (
                         <>
                           {isJira ? (
                             <>
