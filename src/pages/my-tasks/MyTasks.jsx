@@ -113,9 +113,9 @@ export default function MyTasks() {
 
   // Kanban Columns Configuration
   const [columns, setColumns] = useState([
-    { id: "pending", name: "Pending", color: "amber", status: "Pending" },
-    { id: "in-progress", name: "In Progress", color: "emerald", status: "In Progress" },
-    { id: "completed", name: "Completed", color: "blue", status: "Completed" }
+    { id: "pending", name: "Pendiente", color: "amber", status: "Pending" },
+    { id: "in-progress", name: "En progreso", color: "emerald", status: "In Progress" },
+    { id: "completed", name: "Completado", color: "blue", status: "Completed" }
   ]);
 
   // Dialog States
@@ -1505,12 +1505,11 @@ export default function MyTasks() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
-
               <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 rounded-lg">
                 <Search className="w-4 h-4 text-gray-400" />
                 <input
                   type="text"
-                  placeholder="Search tasks..."
+                  placeholder="Buscar tareas..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="bg-transparent border-none outline-none text-sm w-64"
@@ -1537,23 +1536,23 @@ export default function MyTasks() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={() => setStatusFilter("All")}>
-                    <span className={statusFilter === "All" ? "font-semibold" : ""}>All</span>
+                    <span className={statusFilter === "All" ? "font-semibold" : ""}>Todos</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setStatusFilter("Pending")}>
-                    <span className={statusFilter === "Pending" ? "font-semibold" : ""}>Pending</span>
+                    <span className={statusFilter === "Pending" ? "font-semibold" : ""}>Pendiente</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setStatusFilter("In Progress")}>
-                    <span className={statusFilter === "In Progress" ? "font-semibold" : ""}>In Progress</span>
+                    <span className={statusFilter === "In Progress" ? "font-semibold" : ""}>En progreso</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setStatusFilter("Completed")}>
-                    <span className={statusFilter === "Completed" ? "font-semibold" : ""}>Completed</span>
+                    <span className={statusFilter === "Completed" ? "font-semibold" : ""}>Completado</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
 
               {statusFilter !== "All" && (
                 <Button variant="ghost" size="sm" onClick={clearAllFilters}>
-                  Clear Filter
+                  Borrar Filtro
                 </Button>
               )}
 
@@ -1566,7 +1565,7 @@ export default function MyTasks() {
                   onClick={() => setViewMode("table")}
                 >
                   <LayoutList className="w-4 h-4 mr-1.5" />
-                  Table
+                  Tabla
                 </Button>
                 <Button
                   variant="ghost"
@@ -1582,7 +1581,7 @@ export default function MyTasks() {
               {/* Add Task Button */}
               <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={handleAddTask}>
                 <Plus className="w-4 h-4 mr-2" />
-                Add Task
+                Agregar Tarea
               </Button>
             </div>
           </div>
@@ -1597,24 +1596,24 @@ export default function MyTasks() {
             <p className="text-sm text-gray-500 mb-1">
               {new Date().toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
             </p>
-            <h2 className="text-2xl font-bold mb-4">Good day!</h2>
+            <h2 className="text-2xl font-bold mb-4">Buen dia!</h2>
 
             {/* Stats Pills */}
             <div className="flex items-center gap-4 text-sm">
               <div className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-blue-500" />
                 <span className="font-medium">{stats.timeSaved}</span>
-                <span className="text-gray-500">Time Saved</span>
+                <span className="text-gray-500">Tiempo ahorrado</span>
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                 <span className="font-medium">{stats.completed}</span>
-                <span className="text-gray-500">Completed</span>
+                <span className="text-gray-500">Completados</span>
               </div>
               <div className="flex items-center gap-2">
                 <Circle className="w-4 h-4 text-amber-500" />
                 <span className="font-medium">{stats.inProgress}</span>
-                <span className="text-gray-500">In Progress</span>
+                <span className="text-gray-500">En progreso</span>
               </div>
             </div>
           </div>
@@ -1664,16 +1663,16 @@ export default function MyTasks() {
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onClick={() => handleEditColumn(column)}>
                               <Edit className="w-4 h-4 mr-2" />
-                              Rename
+                              Renombrar
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => handleChangeColumnColor(column)}>
                               <Palette className="w-4 h-4 mr-2" />
-                              Change Color
+                              Cambiar color
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onClick={() => handleDeleteColumn(column)} className="text-red-600">
                               <Trash className="w-4 h-4 mr-2" />
-                              Delete
+                              Borrar
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -1795,7 +1794,7 @@ export default function MyTasks() {
                                 className={`w-full h-8 text-xs ${colorClasses.buttonBg} ${colorClasses.buttonHover} text-white`}
                                 onClick={(e) => { e.stopPropagation(); moveTask(task.id, "In Progress"); }}
                               >
-                                Start Task
+                                Iniciar Tarea
                               </Button>
                             )}
                             {column.status === "In Progress" && (
@@ -1806,14 +1805,14 @@ export default function MyTasks() {
                                   className="flex-1 h-8 text-xs border-gray-300 hover:bg-gray-50"
                                   onClick={(e) => { e.stopPropagation(); moveTask(task.id, "Pending"); }}
                                 >
-                                  Back
+                                  Atras
                                 </Button>
                                 <Button
                                   size="sm"
                                   className={`flex-1 h-8 text-xs ${colorClasses.buttonBg} ${colorClasses.buttonHover} text-white`}
                                   onClick={(e) => { e.stopPropagation(); moveTask(task.id, "Completed"); }}
                                 >
-                                  Complete
+                                  Completar
                                 </Button>
                               </div>
                             )}
@@ -1824,7 +1823,7 @@ export default function MyTasks() {
                                 className={`w-full h-8 text-xs border-${column.color}-300 text-${column.color}-600 hover:bg-${column.color}-50`}
                                 onClick={(e) => { e.stopPropagation(); moveTask(task.id, "In Progress"); }}
                               >
-                                Reopen Task
+                                Reabrir Tarea
                               </Button>
                             )}
                           </CardContent>
@@ -1862,22 +1861,22 @@ export default function MyTasks() {
                       <CardTitle className="text-base font-semibold">Mis tareas</CardTitle>
                       {stats.showing !== stats.total && (
                         <span className="text-xs text-gray-500">
-                          Showing {stats.showing} of {stats.total}
+                          Mostrando {stats.showing} de {stats.total}
                         </span>
                       )}
                     </div>
                     <Button variant="link" size="sm" className="text-xs text-blue-600">
-                      See All
+                      Ver todo
                     </Button>
                   </div>
                 </CardHeader>
                 <CardContent className="pt-0">
                   {filteredTasks.length === 0 ? (
                     <div className="text-center py-8">
-                      <p className="text-gray-500 text-sm">No tasks found matching your filters</p>
+                      <p className="text-gray-500 text-sm">No hay tareas encontradas para tus filtros</p>
                       {(searchQuery || statusFilter !== "All") && (
                         <Button variant="link" size="sm" onClick={clearAllFilters} className="mt-2">
-                          Clear filters
+                          Limpiar filtros
                         </Button>
                       )}
                     </div>
@@ -1885,9 +1884,9 @@ export default function MyTasks() {
                   <Table>
                     <TableHeader>
                       <TableRow className="border-gray-200 hover:bg-transparent">
-                        <TableHead className="text-xs font-medium text-gray-600">Task Name</TableHead>
-                        <TableHead className="text-xs font-medium text-gray-600 text-center">Assignee</TableHead>
-                        <TableHead className="text-xs font-medium text-gray-600 text-center">Status</TableHead>
+                        <TableHead className="text-xs font-medium text-gray-600">Nombre de Tarea</TableHead>
+                        <TableHead className="text-xs font-medium text-gray-600 text-center">Responsable</TableHead>
+                        <TableHead className="text-xs font-medium text-gray-600 text-center">Estatus</TableHead>
                         <TableHead className="w-[50px]"></TableHead>
                       </TableRow>
                     </TableHeader>
@@ -1942,12 +1941,12 @@ export default function MyTasks() {
                               <DropdownMenuContent align="end">
                                 <DropdownMenuItem onClick={() => handleEditTask(task)}>
                                   <Edit className="w-4 h-4 mr-2" />
-                                  Edit task
+                                  Editar tarea
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem onClick={() => handleDeleteTask(task)} className="text-red-600">
                                   <Trash className="w-4 h-4 mr-2" />
-                                  Delete task
+                                  Borrar tarea
                                 </DropdownMenuItem>
                               </DropdownMenuContent>
                             </DropdownMenu>
@@ -1967,7 +1966,7 @@ export default function MyTasks() {
               <Card className="border-gray-200">
                 <CardHeader className="pb-3">
                   <div className="flex items-center justify-between">
-                    <CardTitle className="text-sm font-semibold">Schedule</CardTitle>
+                    <CardTitle className="text-sm font-semibold">Agenda</CardTitle>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
@@ -1975,8 +1974,8 @@ export default function MyTasks() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent>
-                        <DropdownMenuItem>View Calendar</DropdownMenuItem>
-                        <DropdownMenuItem>Add Event</DropdownMenuItem>
+                        <DropdownMenuItem>Ver calendario</DropdownMenuItem>
+                        <DropdownMenuItem>Agregar evento</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
@@ -2042,7 +2041,7 @@ export default function MyTasks() {
               <Card className="border-gray-200">
                 <CardHeader className="pb-3">
                   <div className="flex items-center justify-between">
-                    <CardTitle className="text-sm font-semibold">Quick Notes</CardTitle>
+                    <CardTitle className="text-sm font-semibold">Notas</CardTitle>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
@@ -2050,8 +2049,8 @@ export default function MyTasks() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent>
-                        <DropdownMenuItem>Add Note</DropdownMenuItem>
-                        <DropdownMenuItem>Clear All</DropdownMenuItem>
+                        <DropdownMenuItem>Agregar nota</DropdownMenuItem>
+                        <DropdownMenuItem>Limpiar todo</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
@@ -2092,11 +2091,11 @@ export default function MyTasks() {
     <Dialog open={editColumnDialog} onOpenChange={setEditColumnDialog}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Edit Column Name</DialogTitle>
-          <DialogDescription>Change the name of this column</DialogDescription>
+          <DialogTitle>Editar nombre de columna</DialogTitle>
+          <DialogDescription>Cambia el nombre de esta columna</DialogDescription>
         </DialogHeader>
         <div className="py-4">
-          <Label htmlFor="column-name">Column Name</Label>
+          <Label htmlFor="column-name">Nombre de Columna</Label>
           <Input
             id="column-name"
             value={editingColumnName}
@@ -2115,8 +2114,8 @@ export default function MyTasks() {
     <Dialog open={colorPickerDialog} onOpenChange={setColorPickerDialog}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Change Column Color</DialogTitle>
-          <DialogDescription>Select a color for this column</DialogDescription>
+          <DialogTitle>Cambiar el color de la columna</DialogTitle>
+          <DialogDescription>Selecciona un color para esta columna</DialogDescription>
         </DialogHeader>
         <div className="py-4">
           <div className="grid grid-cols-3 gap-3">
@@ -2138,9 +2137,9 @@ export default function MyTasks() {
     <Dialog open={deleteColumnDialog} onOpenChange={setDeleteColumnDialog}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Delete Column</DialogTitle>
+          <DialogTitle>Borrar columna</DialogTitle>
           <DialogDescription>
-            Are you sure you want to delete "{selectedColumn?.name}"? All tasks in this column will need to be moved.
+            ¿Estas seguro que deseas borrar "{selectedColumn?.name}"? Todas las tareas en esta columna tendran que moverse.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -2154,12 +2153,12 @@ export default function MyTasks() {
     <Dialog open={addColumnDialog} onOpenChange={setAddColumnDialog}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add New Column</DialogTitle>
-          <DialogDescription>Create a new column for your Kanban board</DialogDescription>
+          <DialogTitle>Agrega nueva columna</DialogTitle>
+          <DialogDescription>Crea una nueva columna para tu tablero</DialogDescription>
         </DialogHeader>
         <div className="py-4 space-y-4">
           <div>
-            <Label htmlFor="new-column-name">Column Name</Label>
+            <Label htmlFor="new-column-name">Nombre de columna</Label>
             <Input
               id="new-column-name"
               value={editingColumnName}
@@ -2169,7 +2168,7 @@ export default function MyTasks() {
             />
           </div>
           <div>
-            <Label>Column Color</Label>
+            <Label>Color de columna</Label>
             <div className="grid grid-cols-3 gap-3 mt-2">
               {columnColors.map((color) => (
                 <button
@@ -2191,7 +2190,7 @@ export default function MyTasks() {
             setEditingColumnName("");
             setNewColumnColor("gray");
           }}>Cancel</Button>
-          <Button onClick={handleAddColumn}>Add Column</Button>
+          <Button onClick={handleAddColumn}>Agregar Columna</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -2200,22 +2199,22 @@ export default function MyTasks() {
     <Dialog open={addTaskDialog} onOpenChange={setAddTaskDialog}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add New Task</DialogTitle>
-          <DialogDescription>Create a new task for your workflow</DialogDescription>
+          <DialogTitle>Agregar nueva tarea</DialogTitle>
+          <DialogDescription>Crea una nueva tarea para tu flujo de trabajo</DialogDescription>
         </DialogHeader>
         <div className="py-4 space-y-4">
           <div>
-            <Label htmlFor="task-name">Task Name</Label>
+            <Label htmlFor="task-name">Nombre de Tarea</Label>
             <Input
               id="task-name"
               value={taskForm.name}
               onChange={(e) => setTaskForm({ ...taskForm, name: e.target.value })}
-              placeholder="Enter task name..."
+              placeholder="Ingresa el nombre de la tarea..."
               className="mt-2"
             />
           </div>
           <div>
-            <Label htmlFor="task-status">Status</Label>
+            <Label htmlFor="task-status">Estatus</Label>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="w-full mt-2 justify-between">
@@ -2225,13 +2224,13 @@ export default function MyTasks() {
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-full">
                 <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "Pending" })}>
-                  Pending
+                  Pendiente
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "In Progress" })}>
-                  In Progress
+                  En progreso
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setTaskForm({ ...taskForm, status: "Completed" })}>
-                  Completed
+                  Completado
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -2239,7 +2238,7 @@ export default function MyTasks() {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setAddTaskDialog(false)}>Cancel</Button>
-          <Button onClick={handleSaveNewTask}>Add Task</Button>
+          <Button onClick={handleSaveNewTask}>Agregar Tarea</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -2248,8 +2247,8 @@ export default function MyTasks() {
     <Dialog open={editTaskDialog} onOpenChange={setEditTaskDialog}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Task Details</DialogTitle>
-          <DialogDescription>View and edit task information</DialogDescription>
+          <DialogTitle>Detalles de la tarea</DialogTitle>
+          <DialogDescription>Ver y editar informacion de las tareas</DialogDescription>
         </DialogHeader>
         <div className="py-4 space-y-5">
           {/* Task Name */}
@@ -2259,7 +2258,7 @@ export default function MyTasks() {
               id="edit-task-name"
               value={taskForm.name}
               onChange={(e) => setTaskForm({ ...taskForm, name: e.target.value })}
-              placeholder="Enter task name..."
+              placeholder="Ingresa el nombre de la tarea..."
               className="mt-2"
             />
           </div>
@@ -2407,7 +2406,7 @@ export default function MyTasks() {
                       return (
                         <>
                           <Input
-                            placeholder="Add a comment... (use @ for mentions, # for Jira tickets)"
+                            placeholder="Añade un comentario... (usa @ para menciones, # para Jira tickets)"
                             value={newComment}
                             onChange={handleCommentChange}
                             onKeyDown={(e) => handleCommentKeyDown(e, filteredOptions, isMentionMode)}
@@ -2478,7 +2477,7 @@ export default function MyTasks() {
                   </Button>
                 </div>
                 <p className="text-xs text-gray-500 mt-1">
-                  Tip: Use @ to mention users, # to reference Jira tickets
+                  Tip: Usa @ para menciones, # para Jira tickets
                 </p>
               </div>
             </div>
@@ -2486,7 +2485,7 @@ export default function MyTasks() {
 
           {/* Attachments Section */}
           <div>
-            <Label className="text-sm font-semibold">Attachments ({taskForm.attachmentsList.length})</Label>
+            <Label className="text-sm font-semibold">Adjuntos ({taskForm.attachmentsList.length})</Label>
             <div className="mt-2 space-y-3">
               {taskForm.attachmentsList.length > 0 && (
                 <div className="space-y-2 p-3 bg-gray-50 rounded-lg border border-gray-200">
@@ -2533,7 +2532,7 @@ export default function MyTasks() {
                   onClick={() => document.getElementById('file-upload').click()}
                 >
                   <Paperclip className="w-4 h-4 mr-2" />
-                  Add Attachment
+                  Agregar adjunto
                 </Button>
               </div>
             </div>
@@ -2549,11 +2548,11 @@ export default function MyTasks() {
             className="mr-auto"
           >
             <Trash className="w-4 h-4 mr-2" />
-            Delete Task
+            Borrar tarea
           </Button>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setEditTaskDialog(false)}>Cancel</Button>
-            <Button onClick={handleSaveEditTask}>Save Changes</Button>
+            <Button variant="outline" onClick={() => setEditTaskDialog(false)}>Cancelar</Button>
+            <Button onClick={handleSaveEditTask}>Guardar cambios</Button>
           </div>
         </DialogFooter>
       </DialogContent>
@@ -2563,9 +2562,9 @@ export default function MyTasks() {
     <Dialog open={deleteTaskDialog} onOpenChange={setDeleteTaskDialog}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Delete Task</DialogTitle>
+          <DialogTitle>Borrar tarea</DialogTitle>
           <DialogDescription>
-            Are you sure you want to delete "{selectedTask?.name}"? This action cannot be undone.
+            ¿Estas seguro de querer borrar "{selectedTask?.name}"? Esta accion no se puede deshacer.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
