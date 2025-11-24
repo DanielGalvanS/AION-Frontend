@@ -261,22 +261,17 @@ export default function JiraSitesManagement() {
                             </p>
 
                             <div className="flex items-center gap-3">
-                              <Badge
-                                className={`${
-                                  isActive
-                                    ? 'bg-emerald-100 text-emerald-700'
-                                    : 'bg-red-100 text-red-700'
-                                } border-0 text-xs font-medium`}
-                              >
-                                <div className="flex items-center gap-1">
-                                  {isActive ? (
-                                    <CheckCircle2 className="w-3 h-3" />
-                                  ) : (
-                                    <AlertCircle className="w-3 h-3" />
-                                  )}
-                                  {isActive ? 'Conectado' : 'Desconectado'}
+                              {isActive ? (
+                                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-200 bg-emerald-50/50">
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                  <span className="text-xs font-medium text-emerald-700">Conectado</span>
                                 </div>
-                              </Badge>
+                              ) : (
+                                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-red-200 bg-red-50">
+                                  <AlertCircle className="w-3.5 h-3.5 text-red-600" />
+                                  <span className="text-xs font-medium text-red-700">Desconectado</span>
+                                </div>
+                              )}
 
                               {site.cloudId && (
                                 <span className="text-xs text-gray-500">
