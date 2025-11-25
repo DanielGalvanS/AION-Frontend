@@ -1,23 +1,48 @@
-import { api } from '@/lib/apiClient'
+import { api, baseURL } from '@/lib/apiClient'
+
+// Endpoint del chat AI (mismo que usaba el chat viejo)
+const CHAT_ENDPOINT = baseURL !== "/api" ? `${baseURL}/api/ai/chat` : "/api/ai/chat"
 
 /**
  * Chat Service - Comunicación con el chatbot de IA
+ * Usa el endpoint existente /api/ai/chat del backend
  * Los chats NO son persistentes por ahora
  */
 export const chatService = {
   /**
-   * Envía un mensaje al chatbot y recibe una respuesta estructurada
+   * Envía un mensaje al chatbot y recibe una respuesta
    * @param {Object} params
    * @param {string} params.message - Mensaje del usuario
    * @param {Object} params.context - Contexto adicional (proyecto actual, etc.)
    * @returns {Promise<AIResponse>}
    */
   sendMessage: async ({ message, context = {} }) => {
-    const { data } = await api.post('/api/chat/message', {
-      message,
-      context
-    })
-    return data
+    try {
+      const response = await fetch(CHAT_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ message })
+      })
+
+      if (!response.ok) {
+        const errorBody = await response.text()
+        throw new Error(`API error (${response.status}): ${errorBody}`)
+      }
+
+      const data = await response.json()
+
+      // Adaptar la respuesta al formato estructurado
+      return {
+        type: 'text',
+        content: data.reply,
+        timestamp: new Date().toISOString()
+      }
+    } catch (error) {
+      console.error('Error in sendMessage:', error)
+      throw error
+    }
   },
 
   /**

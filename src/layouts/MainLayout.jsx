@@ -1,6 +1,6 @@
 import Sidebar from "../components/Sidebar"
 import { Outlet } from "react-router-dom"
-import FloatingChat from "@/components/chat/floatingchat"
+import { AIChatWidget } from "@/components/chat/AIChatWidget"
 import { useAuth } from "@/lib/AuthContext"
 
 export default function MainLayout() {
@@ -13,8 +13,10 @@ export default function MainLayout() {
       {/* Contenido principal - Con scroll vertical */}
       <main className="flex-1 overflow-y-auto">
         <Outlet />
-        {session && <FloatingChat/>}
       </main>
+
+      {/* AI Chat Assistant - Global para todas las páginas */}
+      {session && <AIChatWidget position="bottom-right" />}
     </div>
   )
 }
