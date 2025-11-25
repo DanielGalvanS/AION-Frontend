@@ -130,31 +130,22 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
             animation: !isAnimating ? 'chatSlideIn 0.3s ease-out' : undefined
           }}
         >
-          {/* Header con gradiente animado */}
+          {/* Header suave light - colores del proyecto */}
           <div className="
             relative flex items-center justify-between px-4 py-3.5
-            bg-gradient-to-r from-indigo-600 via-indigo-500 to-violet-600
-            overflow-hidden
+            bg-gradient-to-r from-slate-50 via-indigo-50 to-blue-50
+            border-b border-indigo-200/50
           ">
-            {/* Efecto de brillo animado */}
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full animate-shimmer" />
-
-            <div className="flex items-center gap-2.5 relative z-10">
-              <div className="relative">
-                <Sparkles className="w-5 h-5 text-white animate-pulse" />
-                <div className="absolute inset-0 w-5 h-5 bg-white/30 rounded-full blur-md animate-ping" style={{ animationDuration: '2s' }} />
-              </div>
-              <span className="font-semibold text-white tracking-tight">AION Assistant</span>
-              <Badge className="text-[10px] bg-white/20 text-white border-0 backdrop-blur-sm px-1.5 py-0">
-                AI
-              </Badge>
+            <div className="flex items-center gap-2.5">
+              <MessageSquare className="w-5 h-5 text-indigo-600" />
+              <span className="font-semibold text-slate-800 tracking-tight">Asistente</span>
             </div>
 
-            <div className="flex items-center gap-0.5 relative z-10">
+            <div className="flex items-center gap-0.5">
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 w-8 p-0 text-white/80 hover:text-white hover:bg-white/20 rounded-lg transition-all duration-200 hover:scale-110"
+                className="h-8 w-8 p-0 text-slate-400 hover:text-indigo-600 hover:bg-indigo-100/50 rounded-lg transition-all duration-200"
                 onClick={clearMessages}
                 title="Limpiar chat"
               >
@@ -163,21 +154,19 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 w-8 p-0 text-white/80 hover:text-white hover:bg-white/20 rounded-lg transition-all duration-200 hover:scale-110"
+                className="h-8 w-8 p-0 text-slate-400 hover:text-indigo-600 hover:bg-indigo-100/50 rounded-lg transition-all duration-200"
                 onClick={() => setIsExpanded(!isExpanded)}
               >
-                <div className="transition-transform duration-200">
-                  {isExpanded ? (
-                    <Minimize2 className="w-4 h-4" />
-                  ) : (
-                    <Maximize2 className="w-4 h-4" />
-                  )}
-                </div>
+                {isExpanded ? (
+                  <Minimize2 className="w-4 h-4" />
+                ) : (
+                  <Maximize2 className="w-4 h-4" />
+                )}
               </Button>
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 w-8 p-0 text-white/80 hover:text-white hover:bg-white/20 rounded-lg transition-all duration-200 hover:scale-110 hover:rotate-90"
+                className="h-8 w-8 p-0 text-slate-400 hover:text-indigo-600 hover:bg-indigo-100/50 rounded-lg transition-all duration-200"
                 onClick={handleToggle}
               >
                 <X className="w-4 h-4" />
@@ -232,17 +221,19 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
               </>
             )}
 
-            {/* Loading indicator mejorado */}
+            {/* Typing indicator - limpio y minimalista */}
             {isLoading && (
-              <div className="flex items-center gap-3 animate-fadeIn">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-slate-600 to-indigo-600 flex items-center justify-center shadow-lg">
-                  <Sparkles className="w-4 h-4 text-white" />
+              <div className="flex gap-3 animate-fadeIn">
+                <div className="flex-shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-slate-500 via-indigo-500 to-indigo-600 flex items-center justify-center shadow-md">
+                    <Sparkles className="w-4 h-4 text-white animate-pulse" />
+                  </div>
                 </div>
-                <div className="bg-gray-100 rounded-2xl rounded-bl-md px-4 py-3">
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-2 h-2 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <div className="w-2 h-2 bg-indigo-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                    <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1 px-3 py-2 bg-gray-100/80 rounded-full">
+                    <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-typing-dot" style={{ animationDelay: '0ms' }} />
+                    <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-typing-dot" style={{ animationDelay: '200ms' }} />
+                    <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-typing-dot" style={{ animationDelay: '400ms' }} />
                   </div>
                 </div>
               </div>
@@ -343,7 +334,7 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
           {isOpen ? (
             <X className="w-6 h-6" />
           ) : (
-            <MessageSquare className="w-6 h-6" />
+            <MessageSquare className="w-6 h-6 animate-pulse" />
           )}
         </div>
 
@@ -427,6 +418,21 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
 
         .animate-shake {
           animation: shake 0.3s ease-out;
+        }
+
+        @keyframes typingDot {
+          0%, 60%, 100% {
+            opacity: 0.3;
+            transform: scale(1);
+          }
+          30% {
+            opacity: 1;
+            transform: scale(1.2);
+          }
+        }
+
+        .animate-typing-dot {
+          animation: typingDot 1.4s ease-in-out infinite;
         }
       `}</style>
     </div>

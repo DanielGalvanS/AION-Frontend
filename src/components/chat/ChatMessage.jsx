@@ -22,7 +22,7 @@ export function ChatMessage({ message, onAction }) {
             transition-all duration-300
             ${isUser
               ? 'bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg shadow-blue-500/30'
-              : 'bg-gradient-to-br from-slate-600 to-indigo-600 shadow-lg shadow-indigo-500/30'
+              : 'bg-gradient-to-br from-slate-500 via-indigo-500 to-indigo-600 shadow-lg shadow-indigo-500/30'
             }
           `}
         >

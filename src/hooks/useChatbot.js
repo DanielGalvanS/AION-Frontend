@@ -36,20 +36,21 @@ export function useChatbot({ context: initialContext = {}, useStreaming = false 
     setIsLoading(true)
     setError(null)
 
-    // Placeholder para respuesta de IA
     const aiMessageId = Date.now() + 1
-    const aiMessage = {
-      id: aiMessageId,
-      role: 'assistant',
-      content: '',
-      type: 'text',
-      isStreaming: useStreaming,
-      timestamp: new Date().toISOString()
-    }
-    setMessages(prev => [...prev, aiMessage])
 
     try {
       if (useStreaming) {
+        // Placeholder solo para streaming (se va llenando con chunks)
+        const aiMessage = {
+          id: aiMessageId,
+          role: 'assistant',
+          content: '',
+          type: 'text',
+          isStreaming: true,
+          timestamp: new Date().toISOString()
+        }
+        setMessages(prev => [...prev, aiMessage])
+
         // Streaming response
         await chatService.sendMessageStream(
           { message: text, context },
@@ -75,22 +76,21 @@ export function useChatbot({ context: initialContext = {}, useStreaming = false 
           }
         )
       } else {
-        // Non-streaming response
+        // Non-streaming: NO crear placeholder, el loading indicator se encarga
         const response = await chatService.sendMessage({ message: text, context })
 
-        setMessages(prev => prev.map(msg =>
-          msg.id === aiMessageId
-            ? {
-                ...msg,
-                content: response.content,
-                type: response.type || 'text',
-                data: response.data,
-                actions: response.actions,
-                metadata: response.metadata,
-                isStreaming: false
-              }
-            : msg
-        ))
+        // Agregar mensaje de IA con la respuesta completa
+        setMessages(prev => [...prev, {
+          id: aiMessageId,
+          role: 'assistant',
+          content: response.content,
+          type: response.type || 'text',
+          data: response.data,
+          actions: response.actions,
+          metadata: response.metadata,
+          isStreaming: false,
+          timestamp: new Date().toISOString()
+        }])
 
         // Actualizar sugerencias si vienen en la respuesta
         if (response.metadata?.suggestions) {
@@ -99,7 +99,6 @@ export function useChatbot({ context: initialContext = {}, useStreaming = false 
       }
     } catch (err) {
       setError(err.message || 'Error al enviar mensaje')
-      setMessages(prev => prev.filter(msg => msg.id !== aiMessageId))
     } finally {
       setIsLoading(false)
     }
