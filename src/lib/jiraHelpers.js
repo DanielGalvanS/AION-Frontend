@@ -103,6 +103,15 @@ export const mapJiraIssueToFrontend = (jiraIssue) => {
 
     // Meta
     isJiraIssue: true, // Flag para identificar que viene de Jira
+
+    // Fields completos de Jira (para componentes avanzados como StatusDropdown)
+    fields: {
+      status: fields.status, // Incluir objeto status completo con id, name, statusCategory
+      priority: fields.priority,
+      assignee: fields.assignee,
+      summary: fields.summary,
+      description: fields.description,
+    },
   };
 };
 

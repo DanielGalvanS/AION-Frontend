@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
+import { CreateTaskModal } from "@/components/quick-actions/CreateTaskModal"
+import { MyIssuesWidget } from "@/components/quick-actions/MyIssuesWidget"
+import { useJiraSites } from "@/lib/JiraSitesContext"
+import { jiraService } from "@/services/jiraService"
 import {
   ResponsiveContainer,
   LineChart,
@@ -41,10 +45,31 @@ import {
   Settings,
   CheckCircle2,
   GitPullRequest,
-  Code
+  Code,
+  Zap,
+  ExternalLink,
+  User,
+  Target,
+  MessageSquare,
+  Link2,
+  Copy,
+  Bug,
+  BookOpen,
+  Sparkles
 } from "lucide-react"
 
+// Workflow Analysis Components
+import { WorkflowGraph } from "@/components/workflow-analysis/WorkflowGraph"
+import { SuggestionsPanel } from "@/components/workflow-analysis/SuggestionsPanel"
+import { useWorkflowAnalysis } from "@/hooks/useWorkflowAnalysis"
+
+// Reports Components
+import { ReportBuilder } from "@/components/reports/ReportBuilder"
+
 export const Home = () => {
+  // Jira context
+  const { selectedSite } = useJiraSites()
+
   // Estado para dashboard
   const [dashboard, setDashboard] = useState(null)
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(false)
@@ -53,6 +78,101 @@ export const Home = () => {
   const [selectedMetrics, setSelectedMetrics] = useState([])
   const [selectedGroup, setSelectedGroup] = useState('')
   const [activeTab, setActiveTab] = useState('overview')
+
+  // Estado para Jira projects
+  const [jiraProjects, setJiraProjects] = useState([])
+  const [selectedProject, setSelectedProject] = useState(null)
+
+  // Estado para Quick Actions
+  const [createTaskModal, setCreateTaskModal] = useState({
+    open: false,
+    defaultTab: 'aion',
+    defaultIssueType: 'Task',
+    defaultPriority: 'Medium'
+  })
+
+  // Workflow Analysis
+  const {
+    graph: workflowGraph,
+    suggestions: workflowSuggestions,
+    isLoading: isLoadingWorkflow,
+    loadAnalysis: loadWorkflowAnalysis,
+    loadSuggestions: loadWorkflowSuggestions
+  } = useWorkflowAnalysis(selectedProject?.key)
+
+  // Reports - con datos mock
+  const [isGeneratingReport, setIsGeneratingReport] = useState(false)
+  const [currentReport, setCurrentReport] = useState({
+    title: 'Reporte de Sprint',
+    description: 'Análisis del rendimiento del equipo en el último sprint',
+    period: 'last_sprint',
+    sections: []
+  })
+
+  // Mock: Generar reporte con IA
+  const handleGenerateWithAI = async (prompt) => {
+    setIsGeneratingReport(true)
+
+    // Simular delay de IA
+    await new Promise(resolve => setTimeout(resolve, 2000))
+
+    // Generar secciones basadas en el prompt
+    const mockSections = generateMockSections(prompt)
+
+    setCurrentReport(prev => ({
+      ...prev,
+      title: extractTitleFromPrompt(prompt),
+      sections: [...prev.sections, ...mockSections]
+    }))
+
+    setIsGeneratingReport(false)
+  }
+
+  // Mock: Exportar reporte
+  const handleExportReport = (format) => {
+    alert(`Exportando reporte en formato ${format.toUpperCase()}...\n\nEn producción, esto descargaría el archivo.`)
+  }
+
+  // Mock: Vista previa
+  const handlePreviewReport = () => {
+    alert('Vista previa del reporte:\n\n' +
+      `Título: ${currentReport.title}\n` +
+      `Secciones: ${currentReport.sections.length}\n` +
+      `Período: ${currentReport.period}`)
+  }
+
+  const openCreateTaskModal = (options = {}) => {
+    setCreateTaskModal({
+      open: true,
+      defaultTab: options.defaultTab || 'aion',
+      defaultIssueType: options.defaultIssueType || 'Task',
+      defaultPriority: options.defaultPriority || 'Medium'
+    })
+  }
+
+  const closeCreateTaskModal = () => {
+    setCreateTaskModal(prev => ({ ...prev, open: false }))
+  }
+
+  // Cargar proyectos de Jira cuando hay sitio seleccionado
+  useEffect(() => {
+    if (selectedSite) {
+      loadJiraProjects()
+    }
+  }, [selectedSite])
+
+  async function loadJiraProjects() {
+    try {
+      const response = await jiraService.getProjects()
+      const projects = response.projects || []
+      setJiraProjects(projects)
+      if (projects.length > 0 && !selectedProject) {
+        setSelectedProject(projects[0])
+      }
+    } catch (error) {
+      console.error('Error loading Jira projects:', error)
+    }
+  }
 
   // Rango por defecto
   const defaultTo = useMemo(() => new Date().toISOString(), [])
@@ -197,16 +317,18 @@ export const Home = () => {
               Resumen
             </TabsTrigger>
             <TabsTrigger
-              value="metrics"
+              value="reports"
               className="data-[state=active]:border-b-2 data-[state=active]:border-blue-600 rounded-none"
             >
-              Metricas
+              <FileText className="w-4 h-4 mr-1.5" />
+              Reportes
             </TabsTrigger>
             <TabsTrigger
               value="analysis"
               className="data-[state=active]:border-b-2 data-[state=active]:border-blue-600 rounded-none"
             >
-              Analisis
+              <Sparkles className="w-4 h-4 mr-1.5" />
+              Workflow Analysis
             </TabsTrigger>
           </TabsList>
 
@@ -297,13 +419,13 @@ export const Home = () => {
               </Card>
             </div>
 
-            {/* Quick Actions & Recent Activity */}
-            <div className="grid gap-6 md:grid-cols-3">
-              {/* Quick Actions Widget */}
+            {/* Quick Actions & My Issues */}
+            <div className="grid gap-6 md:grid-cols-2">
+              {/* Quick Actions Widget - Simplified */}
               <Card className="border-gray-200">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm font-medium flex items-center gap-2">
-                    <BarChart3 className="w-4 h-4" />
+                    <Zap className="w-4 h-4 text-blue-600" />
                     Quick Actions
                   </CardTitle>
                 </CardHeader>
@@ -311,40 +433,44 @@ export const Home = () => {
                   <Button
                     variant="outline"
                     className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
+                    onClick={() => openCreateTaskModal()}
+                  >
+                    <Plus className="w-4 h-4 mr-2 text-green-600" />
+                    Create Task
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
+                    onClick={() => openCreateTaskModal({ defaultTab: 'jira', defaultIssueType: 'Bug', defaultPriority: 'High' })}
+                  >
+                    <Bug className="w-4 h-4 mr-2 text-red-600" />
+                    Report Bug
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
+                    onClick={() => openCreateTaskModal({ defaultTab: 'jira', defaultIssueType: 'Story' })}
+                  >
+                    <BookOpen className="w-4 h-4 mr-2 text-purple-600" />
+                    Create Story
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
                     onClick={() => window.location.href = '/my-tasks'}
                   >
-                    <Plus className="w-4 h-4 mr-2" />
-                    Create New Task
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                    onClick={() => window.location.href = '/logs-activity'}
-                  >
-                    <AlertCircle className="w-4 h-4 mr-2 text-red-500" />
-                    View Critical Logs
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                    onClick={() => window.location.href = '/team'}
-                  >
-                    <Users className="w-4 h-4 mr-2 text-blue-500" />
-                    Manage Team
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                    onClick={() => window.location.href = '/integrations/jira'}
-                  >
-                    <Server className="w-4 h-4 mr-2 text-purple-500" />
-                    Sync Integrations
+                    <User className="w-4 h-4 mr-2 text-blue-600" />
+                    View All Tasks
                   </Button>
                 </CardContent>
               </Card>
 
-              {/* Recent Activity Widget */}
-              <Card className="border-gray-200 md:col-span-2">
+              {/* My Issues Widget */}
+              <MyIssuesWidget projectKey={selectedProject?.key} maxItems={5} />
+            </div>
+
+            {/* Recent Activity */}
+            <Card className="border-gray-200">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm font-medium flex items-center gap-2">
                     <Activity className="w-4 h-4" />
@@ -403,7 +529,6 @@ export const Home = () => {
                   </div>
                 </CardContent>
               </Card>
-            </div>
 
             {/* Time Series Chart */}
             <Card className="border-gray-200">
@@ -552,105 +677,266 @@ export const Home = () => {
             </div>
           </TabsContent>
 
-          {/* Metrics Tab */}
-          <TabsContent value="metrics" className="space-y-4">
-            <Card className="border-gray-200">
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle>Metric Configuration</CardTitle>
-                    <CardDescription>Select metrics to visualize</CardDescription>
-                  </div>
-                  <Button variant="outline" size="sm">
-                    <Filter className="w-4 h-4 mr-2" />
-                    Filters
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center gap-2">
-                  <label className="text-sm font-medium">Category:</label>
-                  <select
-                    className="text-sm border border-gray-200 rounded-md px-3 py-1.5 outline-none focus:border-blue-500"
-                    value={selectedGroup}
-                    onChange={(e) => setSelectedGroup(e.target.value)}
-                  >
-                    <option value="">All Categories</option>
-                    {Object.keys(METRIC_GROUPS).map((k) => (
-                      <option key={k} value={k}>{METRIC_GROUP_LABELS[k]}</option>
-                    ))}
-                  </select>
-                </div>
-
-                {selectedGroup && (
-                  <div className="p-4 border border-gray-200 rounded-lg bg-gray-50">
-                    <div className="flex items-center justify-between mb-3">
-                      <p className="text-sm font-medium">Metrics in {METRIC_GROUP_LABELS[selectedGroup]}</p>
-                      <div className="flex items-center gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            const all = getMetricsForGroup(selectedGroup)
-                            setSelectedMetrics(prev => Array.from(new Set([...prev, ...all])))
-                          }}
-                        >
-                          Add All
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            const toRemove = new Set(getMetricsForGroup(selectedGroup))
-                            setSelectedMetrics(prev => prev.filter(m => !toRemove.has(m)))
-                          }}
-                        >
-                          Remove All
-                        </Button>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
-                      {getMetricsForGroup(selectedGroup).map((m) => {
-                        const checked = selectedMetrics.includes(m)
-                        return (
-                          <label key={m} className="flex items-center gap-2 text-sm cursor-pointer">
-                            <input
-                              type="checkbox"
-                              className="rounded border-gray-300"
-                              checked={checked}
-                              onChange={(e) => {
-                                if (e.target.checked) setSelectedMetrics(prev => prev.includes(m) ? prev : [...prev, m])
-                                else setSelectedMetrics(prev => prev.filter(x => x !== m))
-                              }}
-                            />
-                            <span>{prettyMetricName(m)}</span>
-                          </label>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+          {/* Reports Tab */}
+          <TabsContent value="reports" className="space-y-4">
+            <ReportBuilder
+              report={currentReport}
+              onUpdate={setCurrentReport}
+              onGenerateWithAI={handleGenerateWithAI}
+              onPreview={handlePreviewReport}
+              onExport={handleExportReport}
+              isGenerating={isGeneratingReport}
+            />
           </TabsContent>
 
-          {/* Analysis Tab */}
-          <TabsContent value="analysis" className="space-y-4">
-            <Card className="border-gray-200">
-              <CardHeader>
-                <CardTitle>System Analysis</CardTitle>
-                <CardDescription>Deep insights into your metrics</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-gray-500">Analysis tools coming soon...</p>
-              </CardContent>
-            </Card>
+          {/* Analysis Tab - Workflow Analysis */}
+          <TabsContent value="analysis" className="space-y-6">
+            {/* Header con selector de proyecto */}
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-semibold flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-indigo-500" />
+                  Workflow Analysis
+                </h2>
+                <p className="text-sm text-gray-500 mt-1">
+                  Análisis del flujo de trabajo y detección de cuellos de botella con IA
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                {jiraProjects.length > 0 && (
+                  <select
+                    className="text-sm border border-gray-200 rounded-md px-3 py-1.5 outline-none focus:border-indigo-500"
+                    value={selectedProject?.key || ''}
+                    onChange={(e) => {
+                      const project = jiraProjects.find(p => p.key === e.target.value)
+                      setSelectedProject(project)
+                    }}
+                  >
+                    {jiraProjects.map(p => (
+                      <option key={p.key} value={p.key}>{p.name}</option>
+                    ))}
+                  </select>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    loadWorkflowAnalysis()
+                    loadWorkflowSuggestions()
+                  }}
+                  disabled={isLoadingWorkflow}
+                >
+                  <RefreshCw className={`w-4 h-4 mr-2 ${isLoadingWorkflow ? 'animate-spin' : ''}`} />
+                  Actualizar
+                </Button>
+              </div>
+            </div>
+
+            {/* Workflow Graph */}
+            {isLoadingWorkflow ? (
+              <Card className="border-gray-200">
+                <CardContent className="py-12">
+                  <div className="flex flex-col items-center justify-center">
+                    <RefreshCw className="w-8 h-8 text-indigo-500 animate-spin mb-4" />
+                    <p className="text-sm text-gray-500">Analizando workflow...</p>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : (
+              <WorkflowGraph
+                graph={workflowGraph}
+                onNodeClick={(node) => {
+                  console.log('Node clicked:', node)
+                }}
+              />
+            )}
+
+            {/* Suggestions Panel */}
+            <SuggestionsPanel
+              suggestions={workflowSuggestions}
+              isLoading={isLoadingWorkflow}
+              onApplySuggestion={(suggestion) => {
+                console.log('Apply suggestion:', suggestion)
+              }}
+            />
           </TabsContent>
         </Tabs>
         </div>
       </div>
+
+      {/* Quick Actions Modals */}
+      <CreateTaskModal
+        open={createTaskModal.open}
+        onOpenChange={(open) => open ? null : closeCreateTaskModal()}
+        onTaskCreated={() => {
+          // Refresh dashboard or show success message
+          console.log('Task created successfully!');
+        }}
+        defaultTab={createTaskModal.defaultTab}
+        defaultIssueType={createTaskModal.defaultIssueType}
+        defaultPriority={createTaskModal.defaultPriority}
+      />
     </div>
   )
+}
+
+// ============ MOCK HELPERS ============
+
+/**
+ * Extrae un título del prompt del usuario
+ */
+function extractTitleFromPrompt(prompt) {
+  const lower = prompt.toLowerCase()
+  if (lower.includes('sprint')) return 'Reporte de Sprint'
+  if (lower.includes('bug')) return 'Análisis de Bugs'
+  if (lower.includes('productividad') || lower.includes('productivity')) return 'Reporte de Productividad'
+  if (lower.includes('equipo') || lower.includes('team')) return 'Rendimiento del Equipo'
+  if (lower.includes('métrica') || lower.includes('metric')) return 'Métricas del Proyecto'
+  return 'Reporte Generado con IA'
+}
+
+/**
+ * Genera secciones mock basadas en el prompt
+ */
+function generateMockSections(prompt) {
+  const lower = prompt.toLowerCase()
+  const sections = []
+  const timestamp = Date.now()
+
+  // Siempre agregar un resumen ejecutivo
+  sections.push({
+    id: `section-${timestamp}-1`,
+    type: 'text',
+    title: 'Resumen Ejecutivo',
+    content: `Este reporte fue generado automáticamente basado en tu solicitud: "${prompt}"\n\n` +
+      'Durante el período analizado, el equipo completó 47 tareas con un tiempo promedio de resolución de 2.3 días. ' +
+      'Se identificaron 3 cuellos de botella principales en el proceso de Code Review. ' +
+      'La velocidad del sprint fue de 34 puntos, un 12% más que el sprint anterior.',
+    config: {}
+  })
+
+  // Si menciona métricas o KPIs
+  if (lower.includes('métrica') || lower.includes('kpi') || lower.includes('resumen')) {
+    sections.push({
+      id: `section-${timestamp}-2`,
+      type: 'kpi',
+      title: 'Métricas Clave',
+      content: '',
+      config: {
+        kpis: [
+          { label: 'Tareas Completadas', value: '47', change: '+15%' },
+          { label: 'Tiempo Promedio', value: '2.3d', change: '-8%' },
+          { label: 'Velocidad Sprint', value: '34 pts', change: '+12%' },
+          { label: 'Bugs Resueltos', value: '12', change: '+5%' }
+        ]
+      }
+    })
+  }
+
+  // Si menciona bugs
+  if (lower.includes('bug')) {
+    sections.push({
+      id: `section-${timestamp}-3`,
+      type: 'chart_pie',
+      title: 'Distribución de Bugs por Prioridad',
+      content: '',
+      config: {
+        dataSource: 'bugs_by_priority',
+        data: [
+          { name: 'Critical', value: 3, color: '#ef4444' },
+          { name: 'High', value: 8, color: '#f97316' },
+          { name: 'Medium', value: 15, color: '#eab308' },
+          { name: 'Low', value: 7, color: '#22c55e' }
+        ]
+      }
+    })
+  }
+
+  // Si menciona sprint o progreso
+  if (lower.includes('sprint') || lower.includes('progreso') || lower.includes('progress')) {
+    sections.push({
+      id: `section-${timestamp}-4`,
+      type: 'chart_line',
+      title: 'Burndown del Sprint',
+      content: '',
+      config: {
+        dataSource: 'sprint_burndown',
+        data: [
+          { day: 'Día 1', ideal: 34, actual: 34 },
+          { day: 'Día 2', ideal: 30, actual: 32 },
+          { day: 'Día 3', ideal: 26, actual: 28 },
+          { day: 'Día 4', ideal: 22, actual: 25 },
+          { day: 'Día 5', ideal: 18, actual: 20 },
+          { day: 'Día 6', ideal: 14, actual: 16 },
+          { day: 'Día 7', ideal: 10, actual: 12 },
+          { day: 'Día 8', ideal: 6, actual: 8 },
+          { day: 'Día 9', ideal: 2, actual: 4 },
+          { day: 'Día 10', ideal: 0, actual: 0 }
+        ]
+      }
+    })
+  }
+
+  // Si menciona equipo o usuarios
+  if (lower.includes('equipo') || lower.includes('team') || lower.includes('usuario')) {
+    sections.push({
+      id: `section-${timestamp}-5`,
+      type: 'table',
+      title: 'Rendimiento por Miembro',
+      content: '',
+      config: {
+        dataSource: 'team_performance',
+        columns: ['Miembro', 'Tareas', 'Puntos', 'Tiempo Prom.'],
+        data: [
+          ['María García', '12', '15 pts', '1.8d'],
+          ['Carlos López', '10', '12 pts', '2.1d'],
+          ['Ana Martínez', '9', '11 pts', '2.4d'],
+          ['Juan Pérez', '8', '10 pts', '2.5d'],
+          ['Laura Sánchez', '8', '9 pts', '2.2d']
+        ]
+      }
+    })
+  }
+
+  // Si menciona estados o workflow
+  if (lower.includes('estado') || lower.includes('workflow') || lower.includes('status')) {
+    sections.push({
+      id: `section-${timestamp}-6`,
+      type: 'chart_bar',
+      title: 'Tareas por Estado',
+      content: '',
+      config: {
+        dataSource: 'issues_by_status',
+        data: [
+          { status: 'Backlog', count: 23 },
+          { status: 'To Do', count: 12 },
+          { status: 'In Progress', count: 8 },
+          { status: 'Code Review', count: 5 },
+          { status: 'Done', count: 47 }
+        ]
+      }
+    })
+  }
+
+  // Siempre agregar conclusiones
+  sections.push({
+    id: `section-${timestamp}-7`,
+    type: 'text',
+    title: 'Conclusiones y Recomendaciones',
+    content: '**Puntos positivos:**\n' +
+      '• La velocidad del sprint aumentó un 12%\n' +
+      '• El tiempo de resolución de bugs mejoró significativamente\n\n' +
+      '**Áreas de mejora:**\n' +
+      '• El proceso de Code Review sigue siendo un cuello de botella\n' +
+      '• Se recomienda implementar pair programming para tareas complejas\n\n' +
+      '**Próximos pasos:**\n' +
+      '1. Revisar la asignación de reviewers\n' +
+      '2. Establecer SLAs para code review\n' +
+      '3. Considerar automatización de tests',
+    config: {}
+  })
+
+  return sections
 }
 
 export default Home
