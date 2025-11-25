@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import { CreateTaskModal } from "@/components/quick-actions/CreateTaskModal"
 import {
   ResponsiveContainer,
   LineChart,
@@ -60,6 +61,9 @@ export const Home = () => {
   const [selectedMetrics, setSelectedMetrics] = useState([])
   const [selectedGroup, setSelectedGroup] = useState('')
   const [activeTab, setActiveTab] = useState('overview')
+
+  // Estado para Quick Actions
+  const [createTaskModalOpen, setCreateTaskModalOpen] = useState(false)
 
   // Rango por defecto
   const defaultTo = useMemo(() => new Date().toISOString(), [])
@@ -331,7 +335,7 @@ export const Home = () => {
                       <Button
                         variant="outline"
                         className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                        onClick={() => window.location.href = '/my-tasks'}
+                        onClick={() => setCreateTaskModalOpen(true)}
                       >
                         <Plus className="w-4 h-4 mr-2 text-green-600" />
                         Create New Task
@@ -706,6 +710,16 @@ export const Home = () => {
         </Tabs>
         </div>
       </div>
+
+      {/* Quick Actions Modals */}
+      <CreateTaskModal
+        open={createTaskModalOpen}
+        onOpenChange={setCreateTaskModalOpen}
+        onTaskCreated={() => {
+          // Refresh dashboard or show success message
+          console.log('Task created successfully!');
+        }}
+      />
     </div>
   )
 }

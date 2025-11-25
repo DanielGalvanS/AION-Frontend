@@ -1786,8 +1786,8 @@ export default function MyTasks() {
                             style={{ animationFillMode: 'backwards', animationDelay: `${taskIndex * 50}ms` }}
                           >
                             <Card
-                              className={`border-l-4 ${colorClasses.borderL} bg-white hover:shadow-lg transition-all duration-300 cursor-grab active:cursor-grabbing hover:scale-[1.02] ${
-                                dropTargetTaskId === task.id ? 'ring-2 ring-blue-400 scale-[1.02]' : ''
+                              className={`border-l-4 ${colorClasses.borderL} bg-white hover:shadow-xl transition-shadow duration-300 cursor-grab active:cursor-grabbing ${
+                                dropTargetTaskId === task.id ? 'ring-2 ring-blue-400 shadow-xl' : ''
                               }`}
                               draggable={true}
                               onDragStart={(e) => handleDragStart(e, task)}

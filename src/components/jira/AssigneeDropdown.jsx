@@ -38,9 +38,10 @@ export function AssigneeDropdown({ issue, projectKey, onAssigneeChange }) {
   function calculateDropdownPosition() {
     if (buttonRef.current) {
       const rect = buttonRef.current.getBoundingClientRect();
+      // Usar position fixed basado en viewport, no en scroll del documento
       setDropdownPosition({
-        top: rect.bottom + window.scrollY + 8,
-        left: rect.left + window.scrollX
+        top: rect.bottom + 8,
+        left: rect.left
       });
     }
   }
@@ -106,20 +107,20 @@ export function AssigneeDropdown({ issue, projectKey, onAssigneeChange }) {
           <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
         ) : currentAssignee ? (
           <>
-            <Avatar className="h-6 w-6">
+            <Avatar className="h-6 w-6 flex-shrink-0">
               <AvatarImage src={currentAssignee.avatarUrls?.['24x24']} />
               <AvatarFallback className="text-xs bg-blue-500 text-white">
                 {currentAssignee.displayName?.substring(0, 2).toUpperCase()}
               </AvatarFallback>
             </Avatar>
-            <span className="text-sm text-gray-700">{currentAssignee.displayName}</span>
-            <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+            <span className="text-sm text-gray-700 truncate max-w-[120px]">{currentAssignee.displayName}</span>
+            <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform flex-shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
           </>
         ) : (
           <>
-            <UserX className="w-5 h-5 text-gray-400" />
+            <UserX className="w-5 h-5 text-gray-400 flex-shrink-0" />
             <span className="text-sm text-gray-500">Unassigned</span>
-            <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform flex-shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
           </>
         )}
       </button>
@@ -175,18 +176,18 @@ export function AssigneeDropdown({ issue, projectKey, onAssigneeChange }) {
                           : 'hover:bg-gray-50'
                       }`}
                     >
-                      <Avatar className="h-8 w-8">
+                      <Avatar className="h-8 w-8 flex-shrink-0">
                         <AvatarImage src={user.avatarUrls?.['24x24']} />
                         <AvatarFallback className="text-xs bg-blue-500 text-white">
                           {user.displayName?.substring(0, 2).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
-                      <div className="flex-1 text-left">
-                        <div className={`font-medium ${isCurrentAssignee ? 'text-blue-700' : 'text-gray-700'}`}>
+                      <div className="flex-1 text-left min-w-0">
+                        <div className={`font-medium truncate ${isCurrentAssignee ? 'text-blue-700' : 'text-gray-700'}`}>
                           {user.displayName}
                         </div>
                         {user.emailAddress && (
-                          <div className="text-xs text-gray-500">{user.emailAddress}</div>
+                          <div className="text-xs text-gray-500 truncate">{user.emailAddress}</div>
                         )}
                       </div>
                     </button>

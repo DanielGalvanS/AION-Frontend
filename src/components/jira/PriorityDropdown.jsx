@@ -24,8 +24,8 @@ export function PriorityDropdown({ issue, onPriorityChange }) {
     if (buttonRef.current) {
       const rect = buttonRef.current.getBoundingClientRect();
       setDropdownPosition({
-        top: rect.bottom + window.scrollY + 8,
-        left: rect.left + window.scrollX
+        top: rect.bottom + 8,
+        left: rect.left
       });
     }
   }
