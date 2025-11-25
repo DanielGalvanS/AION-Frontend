@@ -133,7 +133,7 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
           {/* Header con gradiente animado */}
           <div className="
             relative flex items-center justify-between px-4 py-3.5
-            bg-gradient-to-r from-slate-700 via-slate-600 to-indigo-700
+            bg-gradient-to-r from-indigo-600 via-indigo-500 to-violet-600
             overflow-hidden
           ">
             {/* Efecto de brillo animado */}
@@ -203,7 +203,7 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
                       size="sm"
                       className="
                         text-xs border-indigo-200 text-indigo-700
-                        hover:bg-indigo-50 hover:border-indigo-300 hover:scale-105
+                        hover:bg-indigo-100 hover:border-indigo-300 hover:text-indigo-800 hover:scale-105
                         transition-all duration-200
                         animate-fadeInUp
                       "
@@ -305,8 +305,7 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
                 type="submit"
                 disabled={isLoading || !input.trim()}
                 className="
-                  bg-gradient-to-r from-slate-600 to-indigo-600
-                  hover:from-slate-700 hover:to-indigo-700
+                  bg-indigo-600 hover:bg-indigo-700
                   rounded-xl px-4
                   shadow-lg shadow-indigo-500/25
                   transition-all duration-200
