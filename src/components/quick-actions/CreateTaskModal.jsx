@@ -14,11 +14,26 @@ import { useJiraSites } from '@/lib/JiraSitesContext';
 /**
  * Modal para crear tareas rápidamente desde el dashboard
  * Permite crear tareas locales (AION) o issues de Jira
+ *
+ * @param {Object} props
+ * @param {boolean} props.open - Si el modal está abierto
+ * @param {function} props.onOpenChange - Callback para cambiar estado del modal
+ * @param {function} props.onTaskCreated - Callback cuando se crea una tarea
+ * @param {string} props.defaultTab - Tab inicial ('aion' | 'jira')
+ * @param {string} props.defaultIssueType - Tipo de issue preseleccionado ('Task' | 'Bug' | 'Story')
+ * @param {string} props.defaultPriority - Prioridad preseleccionada
  */
-export function CreateTaskModal({ open, onOpenChange, onTaskCreated }) {
+export function CreateTaskModal({
+  open,
+  onOpenChange,
+  onTaskCreated,
+  defaultTab = 'aion',
+  defaultIssueType = 'Task',
+  defaultPriority = 'Medium'
+}) {
   const { selectedSite } = useJiraSites();
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState('aion');
+  const [activeTab, setActiveTab] = useState(defaultTab);
 
   // Form data for AION tasks
   const [aionForm, setAionForm] = useState({
@@ -32,10 +47,22 @@ export function CreateTaskModal({ open, onOpenChange, onTaskCreated }) {
   const [jiraForm, setJiraForm] = useState({
     summary: '',
     description: '',
-    priority: 'Medium',
-    issueType: 'Task',
+    priority: defaultPriority,
+    issueType: defaultIssueType,
     projectKey: ''
   });
+
+  // Reset form cuando cambian los defaults o se abre el modal
+  useEffect(() => {
+    if (open) {
+      setActiveTab(selectedSite ? defaultTab : 'aion');
+      setJiraForm(prev => ({
+        ...prev,
+        issueType: defaultIssueType,
+        priority: defaultPriority
+      }));
+    }
+  }, [open, defaultTab, defaultIssueType, defaultPriority, selectedSite]);
 
   const [jiraProjects, setJiraProjects] = useState([]);
   const [loadingProjects, setLoadingProjects] = useState(false);
@@ -125,9 +152,15 @@ export function CreateTaskModal({ open, onOpenChange, onTaskCreated }) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>
-          <DialogTitle>Create New Task</DialogTitle>
+          <DialogTitle>
+            {defaultIssueType === 'Bug' ? 'Report Bug' :
+             defaultIssueType === 'Story' ? 'Create Story' :
+             'Create New Task'}
+          </DialogTitle>
           <DialogDescription>
-            Create a task in AION or Jira
+            {defaultIssueType === 'Bug' ? 'Report a bug in Jira' :
+             defaultIssueType === 'Story' ? 'Create a new story in Jira' :
+             'Create a task in AION or Jira'}
           </DialogDescription>
         </DialogHeader>
 

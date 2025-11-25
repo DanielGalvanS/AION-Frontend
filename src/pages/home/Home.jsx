@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
 import { CreateTaskModal } from "@/components/quick-actions/CreateTaskModal"
+import { MyIssuesWidget } from "@/components/quick-actions/MyIssuesWidget"
+import { useJiraSites } from "@/lib/JiraSitesContext"
+import { jiraService } from "@/services/jiraService"
 import {
   ResponsiveContainer,
   LineChart,
@@ -49,10 +52,15 @@ import {
   Target,
   MessageSquare,
   Link2,
-  Copy
+  Copy,
+  Bug,
+  BookOpen
 } from "lucide-react"
 
 export const Home = () => {
+  // Jira context
+  const { selectedSite } = useJiraSites()
+
   // Estado para dashboard
   const [dashboard, setDashboard] = useState(null)
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(false)
@@ -62,8 +70,50 @@ export const Home = () => {
   const [selectedGroup, setSelectedGroup] = useState('')
   const [activeTab, setActiveTab] = useState('overview')
 
+  // Estado para Jira projects
+  const [jiraProjects, setJiraProjects] = useState([])
+  const [selectedProject, setSelectedProject] = useState(null)
+
   // Estado para Quick Actions
-  const [createTaskModalOpen, setCreateTaskModalOpen] = useState(false)
+  const [createTaskModal, setCreateTaskModal] = useState({
+    open: false,
+    defaultTab: 'aion',
+    defaultIssueType: 'Task',
+    defaultPriority: 'Medium'
+  })
+
+  const openCreateTaskModal = (options = {}) => {
+    setCreateTaskModal({
+      open: true,
+      defaultTab: options.defaultTab || 'aion',
+      defaultIssueType: options.defaultIssueType || 'Task',
+      defaultPriority: options.defaultPriority || 'Medium'
+    })
+  }
+
+  const closeCreateTaskModal = () => {
+    setCreateTaskModal(prev => ({ ...prev, open: false }))
+  }
+
+  // Cargar proyectos de Jira cuando hay sitio seleccionado
+  useEffect(() => {
+    if (selectedSite) {
+      loadJiraProjects()
+    }
+  }, [selectedSite])
+
+  async function loadJiraProjects() {
+    try {
+      const response = await jiraService.getProjects()
+      const projects = response.projects || []
+      setJiraProjects(projects)
+      if (projects.length > 0 && !selectedProject) {
+        setSelectedProject(projects[0])
+      }
+    } catch (error) {
+      console.error('Error loading Jira projects:', error)
+    }
+  }
 
   // Rango por defecto
   const defaultTo = useMemo(() => new Date().toISOString(), [])
@@ -308,9 +358,9 @@ export const Home = () => {
               </Card>
             </div>
 
-            {/* Quick Actions & Recent Activity */}
-            <div className="grid gap-6 md:grid-cols-3">
-              {/* Quick Actions Widget */}
+            {/* Quick Actions & My Issues */}
+            <div className="grid gap-6 md:grid-cols-2">
+              {/* Quick Actions Widget - Simplified */}
               <Card className="border-gray-200">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm font-medium flex items-center gap-2">
@@ -318,94 +368,48 @@ export const Home = () => {
                     Quick Actions
                   </CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <Tabs defaultValue="quick" className="w-full">
-                    <TabsList className="grid w-full grid-cols-2 mb-3">
-                      <TabsTrigger value="quick" className="text-xs">
-                        <Zap className="w-3 h-3 mr-1" />
-                        Quick
-                      </TabsTrigger>
-                      <TabsTrigger value="jira" className="text-xs">
-                        <ExternalLink className="w-3 h-3 mr-1" />
-                        Jira
-                      </TabsTrigger>
-                    </TabsList>
-
-                    <TabsContent value="quick" className="space-y-2 mt-0">
-                      <Button
-                        variant="outline"
-                        className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                        onClick={() => setCreateTaskModalOpen(true)}
-                      >
-                        <Plus className="w-4 h-4 mr-2 text-green-600" />
-                        Create New Task
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                        onClick={() => window.location.href = '/my-tasks'}
-                      >
-                        <User className="w-4 h-4 mr-2 text-blue-600" />
-                        View My Tasks
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                        onClick={() => window.location.href = '/team'}
-                      >
-                        <Users className="w-4 h-4 mr-2 text-purple-600" />
-                        Manage Team
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                        onClick={() => window.location.href = '/integrations'}
-                      >
-                        <Server className="w-4 h-4 mr-2 text-orange-600" />
-                        Integrations
-                      </Button>
-                    </TabsContent>
-
-                    <TabsContent value="jira" className="space-y-2 mt-0">
-                      <Button
-                        variant="outline"
-                        className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                        onClick={() => window.location.href = '/integrations/jira-sites'}
-                      >
-                        <Server className="w-4 h-4 mr-2 text-blue-600" />
-                        Manage Sites
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                        onClick={() => window.location.href = '/my-tasks'}
-                      >
-                        <ExternalLink className="w-4 h-4 mr-2 text-purple-600" />
-                        View Jira Tasks
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                        onClick={() => window.location.href = '/integrations/jira'}
-                      >
-                        <RefreshCw className="w-4 h-4 mr-2 text-green-600" />
-                        Sync Projects
-                      </Button>
-                      <div className="mt-3 p-2.5 bg-blue-50 border border-blue-200 rounded-lg">
-                        <div className="flex items-start gap-2">
-                          <AlertCircle className="w-3.5 h-3.5 text-blue-600 mt-0.5 flex-shrink-0" />
-                          <p className="text-xs text-blue-800">
-                            Quick access to Jira integration features
-                          </p>
-                        </div>
-                      </div>
-                    </TabsContent>
-                  </Tabs>
+                <CardContent className="space-y-2">
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
+                    onClick={() => openCreateTaskModal()}
+                  >
+                    <Plus className="w-4 h-4 mr-2 text-green-600" />
+                    Create Task
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
+                    onClick={() => openCreateTaskModal({ defaultTab: 'jira', defaultIssueType: 'Bug', defaultPriority: 'High' })}
+                  >
+                    <Bug className="w-4 h-4 mr-2 text-red-600" />
+                    Report Bug
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
+                    onClick={() => openCreateTaskModal({ defaultTab: 'jira', defaultIssueType: 'Story' })}
+                  >
+                    <BookOpen className="w-4 h-4 mr-2 text-purple-600" />
+                    Create Story
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
+                    onClick={() => window.location.href = '/my-tasks'}
+                  >
+                    <User className="w-4 h-4 mr-2 text-blue-600" />
+                    View All Tasks
+                  </Button>
                 </CardContent>
               </Card>
 
-              {/* Recent Activity Widget */}
-              <Card className="border-gray-200 md:col-span-2">
+              {/* My Issues Widget */}
+              <MyIssuesWidget projectKey={selectedProject?.key} maxItems={5} />
+            </div>
+
+            {/* Recent Activity */}
+            <Card className="border-gray-200">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm font-medium flex items-center gap-2">
                     <Activity className="w-4 h-4" />
@@ -464,7 +468,6 @@ export const Home = () => {
                   </div>
                 </CardContent>
               </Card>
-            </div>
 
             {/* Time Series Chart */}
             <Card className="border-gray-200">
@@ -713,12 +716,15 @@ export const Home = () => {
 
       {/* Quick Actions Modals */}
       <CreateTaskModal
-        open={createTaskModalOpen}
-        onOpenChange={setCreateTaskModalOpen}
+        open={createTaskModal.open}
+        onOpenChange={(open) => open ? null : closeCreateTaskModal()}
         onTaskCreated={() => {
           // Refresh dashboard or show success message
           console.log('Task created successfully!');
         }}
+        defaultTab={createTaskModal.defaultTab}
+        defaultIssueType={createTaskModal.defaultIssueType}
+        defaultPriority={createTaskModal.defaultPriority}
       />
     </div>
   )
