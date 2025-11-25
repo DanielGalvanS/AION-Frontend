@@ -6,6 +6,9 @@ import { useAuth } from "@/lib/AuthContext";
 import { useJiraSites } from "@/lib/JiraSitesContext";
 import { JiraSiteSelector } from "@/components/jira/JiraSiteSelector";
 import { TaskStatusDisplay } from "@/components/jira/TaskStatusDisplay";
+import { AssigneeDropdown } from "@/components/jira/AssigneeDropdown";
+import { PriorityDropdown } from "@/components/jira/PriorityDropdown";
+import { QuickComment } from "@/components/jira/QuickComment";
 import {
   mapJiraIssueToFrontend,
   buildKanbanColumnsFromJiraStatuses,
@@ -70,7 +73,9 @@ import {
   Trash,
   Palette,
   GripVertical,
-  Move
+  Move,
+  ExternalLink,
+  Copy
 } from "lucide-react";
 
 export default function MyTasks() {
@@ -1809,6 +1814,25 @@ export default function MyTasks() {
                                 {statusKey}
                               </Badge>
                             </div>
+
+                            {/* Quick Priority - Show for Jira issues */}
+                            {task.isJiraIssue && task.fields?.priority && (
+                              <div className="mb-3">
+                                <PriorityDropdown
+                                  issue={task}
+                                  onPriorityChange={(updatedIssue) => {
+                                    setMyTasks(myTasks.map(t =>
+                                      t.id === updatedIssue.id ? {
+                                        ...t,
+                                        priority: updatedIssue.fields.priority.name.toLowerCase(),
+                                        fields: updatedIssue.fields
+                                      } : t
+                                    ));
+                                  }}
+                                />
+                              </div>
+                            )}
+
                             <div className="flex items-center justify-between mb-3">
                               <div className={`flex items-center gap-3 text-xs ${
                                 statusKey === "Completed" ? "text-gray-400" : "text-gray-500"
@@ -1826,28 +1850,56 @@ export default function MyTasks() {
                                   </div>
                                 )}
                               </div>
-                              {task.assignee && (
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <Avatar className={`h-7 w-7 border-2 border-white shadow-sm cursor-pointer ${
-                                      statusKey === "Completed" ? "opacity-70" : ""
-                                    }`}>
-                                      <AvatarFallback className={`${task.assignee.color} text-white text-xs font-semibold`}>
-                                        {task.assignee.initials}
+                              {/* Quick Assign - Use AssigneeDropdown for Jira issues */}
+                              {task.isJiraIssue && selectedProject ? (
+                                <AssigneeDropdown
+                                  issue={task}
+                                  projectKey={selectedProject.key}
+                                  onAssigneeChange={(updatedIssue) => {
+                                    // Update task in state with new assignee
+                                    setMyTasks(myTasks.map(t =>
+                                      t.id === updatedIssue.id ? {
+                                        ...t,
+                                        assignee: updatedIssue.fields.assignee ? {
+                                          id: updatedIssue.fields.assignee.accountId,
+                                          name: updatedIssue.fields.assignee.displayName,
+                                          email: updatedIssue.fields.assignee.emailAddress,
+                                          initials: updatedIssue.fields.assignee.displayName?.substring(0, 2).toUpperCase(),
+                                          color: "bg-blue-500",
+                                          avatar_url: updatedIssue.fields.assignee.avatarUrls?.['48x48'],
+                                        } : null,
+                                        fields: updatedIssue.fields
+                                      } : t
+                                    ));
+                                  }}
+                                />
+                              ) : (
+                                <>
+                                  {/* For local tasks, show read-only avatar */}
+                                  {task.assignee && (
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <Avatar className={`h-7 w-7 border-2 border-white shadow-sm cursor-pointer ${
+                                          statusKey === "Completed" ? "opacity-70" : ""
+                                        }`}>
+                                          <AvatarFallback className={`${task.assignee.color} text-white text-xs font-semibold`}>
+                                            {task.assignee.initials}
+                                          </AvatarFallback>
+                                        </Avatar>
+                                      </TooltipTrigger>
+                                      <TooltipContent>
+                                        <p>{task.assignee.name}</p>
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  )}
+                                  {!task.assignee && (
+                                    <Avatar className="h-7 w-7 border-2 border-white shadow-sm">
+                                      <AvatarFallback className="bg-gray-400 text-white text-xs font-semibold">
+                                        ?
                                       </AvatarFallback>
                                     </Avatar>
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    <p>{task.assignee.name}</p>
-                                  </TooltipContent>
-                                </Tooltip>
-                              )}
-                              {!task.assignee && (
-                                <Avatar className="h-7 w-7 border-2 border-white shadow-sm">
-                                  <AvatarFallback className="bg-gray-400 text-white text-xs font-semibold">
-                                    ?
-                                  </AvatarFallback>
-                                </Avatar>
+                                  )}
+                                </>
                               )}
                             </div>
                             {/* Dynamic action buttons based on column */}
@@ -1888,6 +1940,20 @@ export default function MyTasks() {
                               >
                                 Reopen Task
                               </Button>
+                            )}
+
+                            {/* Quick Comment - Show for Jira issues */}
+                            {task.isJiraIssue && (
+                              <div className="mt-3 pt-3 border-t border-gray-100">
+                                <QuickComment
+                                  issue={task}
+                                  onCommentAdded={() => {
+                                    // Optionally refetch the issue to get updated comment count
+                                    // For now, just show a success message
+                                    console.log('Comment added successfully');
+                                  }}
+                                />
+                              </div>
                             )}
                           </CardContent>
                         </Card>
@@ -1949,6 +2015,7 @@ export default function MyTasks() {
                       <TableRow className="border-gray-200 hover:bg-transparent">
                         <TableHead className="text-xs font-medium text-gray-600">Task Name</TableHead>
                         <TableHead className="text-xs font-medium text-gray-600 text-center">Assignee</TableHead>
+                        <TableHead className="text-xs font-medium text-gray-600 text-center">Priority</TableHead>
                         <TableHead className="text-xs font-medium text-gray-600 text-center">Status</TableHead>
                         <TableHead className="w-[50px]"></TableHead>
                       </TableRow>
@@ -1982,11 +2049,56 @@ export default function MyTasks() {
                           </TableCell>
                           <TableCell className="text-center">
                             <div className="flex items-center justify-center">
-                              <Avatar className="h-7 w-7">
-                                <AvatarFallback className={`${task.assignee ? task.assignee.color : 'bg-gray-400'} text-white text-xs font-semibold`}>
-                                  {task.assignee ? task.assignee.initials : '?'}
-                                </AvatarFallback>
-                              </Avatar>
+                              {/* Quick Assign - Use AssigneeDropdown for Jira issues */}
+                              {task.isJiraIssue && selectedProject ? (
+                                <AssigneeDropdown
+                                  issue={task}
+                                  projectKey={selectedProject.key}
+                                  onAssigneeChange={(updatedIssue) => {
+                                    setMyTasks(myTasks.map(t =>
+                                      t.id === updatedIssue.id ? {
+                                        ...t,
+                                        assignee: updatedIssue.fields.assignee ? {
+                                          id: updatedIssue.fields.assignee.accountId,
+                                          name: updatedIssue.fields.assignee.displayName,
+                                          email: updatedIssue.fields.assignee.emailAddress,
+                                          initials: updatedIssue.fields.assignee.displayName?.substring(0, 2).toUpperCase(),
+                                          color: "bg-blue-500",
+                                          avatar_url: updatedIssue.fields.assignee.avatarUrls?.['48x48'],
+                                        } : null,
+                                        fields: updatedIssue.fields
+                                      } : t
+                                    ));
+                                  }}
+                                />
+                              ) : (
+                                <Avatar className="h-7 w-7">
+                                  <AvatarFallback className={`${task.assignee ? task.assignee.color : 'bg-gray-400'} text-white text-xs font-semibold`}>
+                                    {task.assignee ? task.assignee.initials : '?'}
+                                  </AvatarFallback>
+                                </Avatar>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <div className="flex items-center justify-center">
+                              {/* Quick Priority - Use PriorityDropdown for Jira issues */}
+                              {task.isJiraIssue && task.fields?.priority ? (
+                                <PriorityDropdown
+                                  issue={task}
+                                  onPriorityChange={(updatedIssue) => {
+                                    setMyTasks(myTasks.map(t =>
+                                      t.id === updatedIssue.id ? {
+                                        ...t,
+                                        priority: updatedIssue.fields.priority.name.toLowerCase(),
+                                        fields: updatedIssue.fields
+                                      } : t
+                                    ));
+                                  }}
+                                />
+                              ) : (
+                                <span className="text-xs text-gray-500 capitalize">{task.priority || '-'}</span>
+                              )}
                             </div>
                           </TableCell>
                           <TableCell className="text-center">
@@ -2011,6 +2123,38 @@ export default function MyTasks() {
                                   <Edit className="w-4 h-4 mr-2" />
                                   Edit task
                                 </DropdownMenuItem>
+
+                                {/* Jira Actions - Only for Jira issues */}
+                                {task.isJiraIssue && task.key && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuLabel className="text-xs font-semibold text-gray-500">
+                                      Jira Actions
+                                    </DropdownMenuLabel>
+                                    <DropdownMenuItem
+                                      onClick={() => {
+                                        // Construct Jira URL
+                                        const baseUrl = selectedSite?.url || 'https://your-domain.atlassian.net';
+                                        const jiraUrl = `${baseUrl}/browse/${task.key}`;
+                                        window.open(jiraUrl, '_blank');
+                                      }}
+                                    >
+                                      <ExternalLink className="w-4 h-4 mr-2" />
+                                      Open in Jira
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() => {
+                                        navigator.clipboard.writeText(task.key);
+                                        // Optional: show a toast notification
+                                        console.log(`Copied: ${task.key}`);
+                                      }}
+                                    >
+                                      <Copy className="w-4 h-4 mr-2" />
+                                      Copy Issue Key
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
+
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem onClick={() => handleDeleteTask(task)} className="text-red-600">
                                   <Trash className="w-4 h-4 mr-2" />

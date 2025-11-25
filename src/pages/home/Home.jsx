@@ -41,7 +41,14 @@ import {
   Settings,
   CheckCircle2,
   GitPullRequest,
-  Code
+  Code,
+  Zap,
+  ExternalLink,
+  User,
+  Target,
+  MessageSquare,
+  Link2,
+  Copy
 } from "lucide-react"
 
 export const Home = () => {
@@ -303,43 +310,93 @@ export const Home = () => {
               <Card className="border-gray-200">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm font-medium flex items-center gap-2">
-                    <BarChart3 className="w-4 h-4" />
+                    <Zap className="w-4 h-4 text-blue-600" />
                     Quick Actions
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-2">
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                    onClick={() => window.location.href = '/my-tasks'}
-                  >
-                    <Plus className="w-4 h-4 mr-2" />
-                    Create New Task
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                    onClick={() => window.location.href = '/logs-activity'}
-                  >
-                    <AlertCircle className="w-4 h-4 mr-2 text-red-500" />
-                    View Critical Logs
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                    onClick={() => window.location.href = '/team'}
-                  >
-                    <Users className="w-4 h-4 mr-2 text-blue-500" />
-                    Manage Team
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                    onClick={() => window.location.href = '/integrations/jira'}
-                  >
-                    <Server className="w-4 h-4 mr-2 text-purple-500" />
-                    Sync Integrations
-                  </Button>
+                <CardContent>
+                  <Tabs defaultValue="quick" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2 mb-3">
+                      <TabsTrigger value="quick" className="text-xs">
+                        <Zap className="w-3 h-3 mr-1" />
+                        Quick
+                      </TabsTrigger>
+                      <TabsTrigger value="jira" className="text-xs">
+                        <ExternalLink className="w-3 h-3 mr-1" />
+                        Jira
+                      </TabsTrigger>
+                    </TabsList>
+
+                    <TabsContent value="quick" className="space-y-2 mt-0">
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
+                        onClick={() => window.location.href = '/my-tasks'}
+                      >
+                        <Plus className="w-4 h-4 mr-2 text-green-600" />
+                        Create New Task
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
+                        onClick={() => window.location.href = '/my-tasks'}
+                      >
+                        <User className="w-4 h-4 mr-2 text-blue-600" />
+                        View My Tasks
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
+                        onClick={() => window.location.href = '/team'}
+                      >
+                        <Users className="w-4 h-4 mr-2 text-purple-600" />
+                        Manage Team
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
+                        onClick={() => window.location.href = '/integrations'}
+                      >
+                        <Server className="w-4 h-4 mr-2 text-orange-600" />
+                        Integrations
+                      </Button>
+                    </TabsContent>
+
+                    <TabsContent value="jira" className="space-y-2 mt-0">
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
+                        onClick={() => window.location.href = '/integrations/jira-sites'}
+                      >
+                        <Server className="w-4 h-4 mr-2 text-blue-600" />
+                        Manage Sites
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
+                        onClick={() => window.location.href = '/my-tasks'}
+                      >
+                        <ExternalLink className="w-4 h-4 mr-2 text-purple-600" />
+                        View Jira Tasks
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
+                        onClick={() => window.location.href = '/integrations/jira'}
+                      >
+                        <RefreshCw className="w-4 h-4 mr-2 text-green-600" />
+                        Sync Projects
+                      </Button>
+                      <div className="mt-3 p-2.5 bg-blue-50 border border-blue-200 rounded-lg">
+                        <div className="flex items-start gap-2">
+                          <AlertCircle className="w-3.5 h-3.5 text-blue-600 mt-0.5 flex-shrink-0" />
+                          <p className="text-xs text-blue-800">
+                            Quick access to Jira integration features
+                          </p>
+                        </div>
+                      </div>
+                    </TabsContent>
+                  </Tabs>
                 </CardContent>
               </Card>
 
