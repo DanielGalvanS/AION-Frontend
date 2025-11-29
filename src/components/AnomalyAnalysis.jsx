@@ -1,11 +1,21 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { AlertTriangle, Star, Clock } from "lucide-react";
-import {api} from "@/lib/apiClient";
+import { api } from "@/lib/apiClient";
+import { useAuth } from "@/lib/AuthContext";
 
-const AnomalyAnalysis = ({ logId }) => {
+const AnomalyAnalysis = ({ logId, externalAnalysis }) => {
+  const auth = useAuth();
   const [loading, setLoading] = useState(false);
   const [analysis, setAnalysis] = useState(null);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (externalAnalysis) {
+      setAnalysis(externalAnalysis);
+      setError("");
+      setLoading(false);
+    }
+  }, [externalAnalysis]);
 
   const handleAnalyze = async () => {
     setLoading(true);
@@ -13,6 +23,7 @@ const AnomalyAnalysis = ({ logId }) => {
     setAnalysis(null);
 
     try {
+      // Ejecutar análisis IA
       const { data } = await api.post("/api/anomalies/analyze-one", { logId });
 
       if (data.error) {
@@ -20,6 +31,16 @@ const AnomalyAnalysis = ({ logId }) => {
       }
 
       setAnalysis(data);
+
+      // Guardar historial en la base de datos
+      await api.post("/api/analysis/history", {
+        logId,
+        userId: auth?.appUser?.id || auth?.user?.id || null,
+        prompt: "Análisis IA automático",
+        result: data,
+      });
+
+      console.log("Historial guardado correctamente");
     } catch (err) {
       console.error("Error en análisis:", err);
       setError("No se pudo analizar la anomalía.");
@@ -66,7 +87,6 @@ const AnomalyAnalysis = ({ logId }) => {
       {/* Resultado IA */}
       {analysis && !loading && (
         <div className="mt-6 space-y-6">
-
           {/* Bloque problema detectado */}
           <div className="p-5 rounded-lg bg-white border border-gray-200">
             <div className="flex items-center gap-2">
@@ -86,7 +106,9 @@ const AnomalyAnalysis = ({ logId }) => {
               <div className="h-2 bg-gray-200 rounded-full w-full overflow-hidden">
                 <div
                   className="h-2 bg-gradient-to-r from-yellow-400 via-orange-500 to-red-600"
-                  style={{ width: `${Math.min(analysis.severidad || 0, 100)}%` }}
+                  style={{
+                    width: `${Math.min(analysis.severidad || 0, 100)}%`,
+                  }}
                 />
               </div>
             </div>
