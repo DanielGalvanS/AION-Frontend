@@ -1090,50 +1090,6 @@ export const Home = () => {
                         </CardContent>
                 </Card>
 
-                <Card className="border-gray-200">
-                  <CardHeader>
-                    <CardTitle>Heatmap de Logs por Categoría</CardTitle>
-                    <CardDescription>
-                      Intensidad de eventos por día y tipo de log
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    {loadingLogs ? (
-                      <Skeleton className="h-64 w-full" />
-                    ) : (
-                      <div className="overflow-auto">
-                    {/* 🔵 LEYENDA DEL HEATMAP */}
-                    <div className="flex items-center gap-4 text-xs text-gray-600 mb-3">
-
-                      <div className="flex items-center gap-1">
-                        <div className="w-3 h-3 rounded bg-red-500"></div>
-                        Alta intensidad
-                      </div>
-
-                      <div className="flex items-center gap-1">
-                        <div className="w-3 h-3 rounded bg-orange-400"></div>
-                        Media-alta
-                      </div>
-
-                      <div className="flex items-center gap-1">
-                        <div className="w-3 h-3 rounded bg-yellow-300"></div>
-                        Media
-                      </div>
-
-                      <div className="flex items-center gap-1">
-                        <div className="w-3 h-3 rounded bg-gray-200"></div>
-                        Sin actividad
-                      </div>
-
-                    </div>
-
-                  <HeatmapGrid data={heatmapData} />
-                </div>
-
-                    )}
-                  </CardContent>
-                </Card>
-
                 <div className="grid gap-6 md:grid-cols-2">
                 {/* 1. Gráfica de distribución por criticidad basada en métricas agregadas */}
                 <Card className="border-gray-200">
