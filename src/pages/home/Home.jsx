@@ -304,6 +304,19 @@ export const Home = () => {
     logs: [],
   })
 
+ const heatColors = (value) => {
+  if (value === 0) return "#e5e7eb";      
+  if (value >= 90) return "#ef4444";      
+  if (value >= 30) return "#f97316";     
+  return "#facc15";                      
+  };
+
+  const cellSize = 16; 
+  const cellGap = 3;
+
+
+  const [hoverInfo, setHoverInfo] = useState(null);
+
   // Helpers reports (mock)
   const handleGenerateWithAI = async (prompt) => {
     setIsGeneratingReport(true)
@@ -621,6 +634,52 @@ export const Home = () => {
     }))
   }, [normalizedLogs])
 
+  const heatmapData = useMemo(() => {
+    if (!normalizedLogs.length) return [];
+
+    const groups = ["critica", "importante", "media", "operativa"];
+
+    const map = {};
+    const buckets = [];
+
+    normalizedLogs.forEach(log => {
+      const ts = log.timestamp;
+
+      // ---- 1) Obtener el bloque de 6 horas ----
+      const hour = ts.getHours();
+      const bucketHour = Math.floor(hour / 6) * 6; // 0, 6, 12, 18
+
+      const bucket = `${ts.toISOString().slice(0, 10)} ${bucketHour.toString().padStart(2, "0")}:00`;
+
+      const group = log.group || "unknown";
+
+      if (!map[bucket]) {
+        map[bucket] = { critica: 0, importante: 0, media: 0, operativa: 0 };
+        buckets.push(bucket);
+      }
+
+      map[bucket][group]++;
+    });
+
+    // ---- 2) Ordenar buckets por fecha y hora ----
+    buckets.sort((a, b) => new Date(a) - new Date(b));
+
+    // ---- 3) Convertir buckets a posiciones (como GitHub heatmap) ----
+    return buckets.flatMap((bucket, idx) => {
+      const weekIndex = Math.floor(idx / 7);
+      const weekday = idx % 7;
+
+      return groups.map(group => ({
+        date: bucket,      // ahora es DATE + TIME (cada 6 horas)
+        group,
+        value: map[bucket][group],
+        weekIndex,
+        weekday,
+      }));
+    });
+  }, [normalizedLogs]);
+
+
   const lastUrgentLogTimestamp = lastCriticalEvents.length
     ? lastCriticalEvents[0].timestamp
     : null
@@ -666,6 +725,88 @@ export const Home = () => {
     return { total, critical, important, medium, operational }
   }, [metricList])
 
+  const HeatmapGrid = ({ data }) => {
+  const dates = [...new Set(data.map((d) => d.date))];
+  const groups = [...new Set(data.map((d) => d.group))]
+  .filter((g) => g !== "unknown");
+
+
+  const cellWidth = 40;
+  const cellHeight = 28;
+
+  return (
+    
+    <svg
+  width={dates.length * (cellSize + cellGap) + 120}
+  height={groups.length * (cellSize + cellGap) + 60}
+>
+
+  {/* Etiquetas X — ya las refinaremos luego */}
+  {/* Etiquetas X sin rotación */}
+{dates.map((date, i) => {
+  // Mostrar solo cada 4 para que no se empalmen
+  if (i % 4 !== 0) return null;
+
+  const d = new Date(date);
+  const label = `${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate()
+  ).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}h`;
+
+  return (
+    <text
+      key={date}
+      x={90 + i * (cellSize + cellGap)}
+      y={12}
+      fontSize="8"
+      fill="#6b7280"
+      textAnchor="middle"
+      style={{ pointerEvents: "none" }}
+    >
+      {label}
+    </text>
+  );
+})}
+
+
+  {/* Etiquetas Y */}
+  {groups.map((group, i) => (
+    <text
+      key={group}
+      x={0}
+      y={35 + i * (cellSize + cellGap)}
+      fontSize="11"
+      fill="#374151"
+      textAnchor="start"
+    >
+      {group.toUpperCase()}
+    </text>
+  ))}
+
+  {/* Celdas */}
+  {data.map((cell, i) => {
+    const x = 90 + dates.indexOf(cell.date) * (cellSize + cellGap);
+    const y = 25 + groups.indexOf(cell.group) * (cellSize + cellGap);
+
+    return (
+      <rect
+        key={i}
+        x={x}
+        y={y}
+        width={cellSize}
+        height={cellSize}
+        rx={3}
+        fill={heatColors(cell.value)}
+        onMouseEnter={() => setHoverInfo({ x, y, ...cell })}
+        onMouseLeave={() => setHoverInfo(null)}
+        style={{ transition: "fill 0.2s ease" }}
+      />
+    );
+  })}
+
+</svg>
+
+  );
+};
   // Datos para el pastel interactivo
   const severityData = useMemo(
     () =>
@@ -1117,6 +1258,48 @@ export const Home = () => {
                       </ResponsiveContainer>
                     </div>
                   )}
+                  </CardContent>
+              </Card>
+              <Card className="border-gray-200">
+                <CardHeader>
+                  <CardTitle>Heatmap de Logs por Categoría</CardTitle>
+                    <CardDescription>
+                      Intensidad de eventos por día y tipo de log
+                    </CardDescription>
+                      </CardHeader>
+                        <CardContent>
+                          {loadingLogs ? (
+                            <Skeleton className="h-64 w-full" />
+                          ) : (
+                            <div className="overflow-auto">
+                          {/* 🔵 LEYENDA DEL HEATMAP */}
+                          <div className="flex items-center gap-4 text-xs text-gray-600 mb-3">
+
+                            <div className="flex items-center gap-1">
+                              <div className="w-3 h-3 rounded bg-red-500"></div>
+                              Alta intensidad
+                            </div>
+
+                            <div className="flex items-center gap-1">
+                              <div className="w-3 h-3 rounded bg-orange-400"></div>
+                              Media-alta
+                            </div>
+
+                            <div className="flex items-center gap-1">
+                              <div className="w-3 h-3 rounded bg-yellow-300"></div>
+                              Media
+                            </div>
+
+                            <div className="flex items-center gap-1">
+                              <div className="w-3 h-3 rounded bg-gray-200"></div>
+                              Sin actividad
+                            </div>
+
+                          </div>
+
+                        <HeatmapGrid data={heatmapData} />
+                      </div>
+                          )}
                 </CardContent>
               </Card>
 
