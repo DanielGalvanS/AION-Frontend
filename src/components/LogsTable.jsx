@@ -100,11 +100,6 @@ export const LogsTable = () => {
   const [sortOrder, setSortOrder] = useState("desc");
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const assignees = [
-    "Fernando Rocha Martínez",
-    "Juan Daniel Vazquez",
-  ];
-
   const getInitials = (name) => {
     if (!name) return "";
     const parts = name.trim().split(/\s+/);
@@ -483,7 +478,6 @@ export const LogsTable = () => {
                 <TableHead className="text-xs font-medium">Description</TableHead>
                 <TableHead className="text-xs font-medium">{renderSortLabel("Date", "timestamp")}</TableHead>
                 <TableHead className="text-xs font-medium">Priority</TableHead>
-                <TableHead className="text-xs font-medium">Assignee</TableHead>
                 <TableHead className="w-[50px]"></TableHead>
               </TableRow>
             </TableHeader>
@@ -541,44 +535,7 @@ export const LogsTable = () => {
                       <Badge variant="outline" className="text-xs">{log.urgencia || "—"}</Badge>
                     )}
                   </TableCell>
-                  <TableCell onClick={(e) => e.stopPropagation()}>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button className="inline-flex items-center gap-2 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-full transition-colors text-sm w-[160px]">
-                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gray-300 text-[10px] font-semibold flex-shrink-0">
-                            {log.encargado ? getInitials(log.encargado) : "UN"}
-                          </span>
-                          <span className="truncate flex-1">{log.encargado || "Unassigned"}</span>
-                          <ChevronDown className="h-3 w-3 text-gray-500 flex-shrink-0" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start" className="w-48">
-                        <DropdownMenuItem
-                          onClick={() => {
-                            setLogs((prev) => prev.map((l) => (l.id === log.id ? { ...l, encargado: null } : l)));
-                          }}
-                        >
-                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gray-300 text-[10px] font-semibold mr-2">
-                            UN
-                          </span>
-                          Unassigned
-                        </DropdownMenuItem>
-                        {assignees.map((name) => (
-                          <DropdownMenuItem
-                            key={name}
-                            onClick={() => {
-                              setLogs((prev) => prev.map((l) => (l.id === log.id ? { ...l, encargado: name } : l)));
-                            }}
-                          >
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-100 text-blue-700 text-[10px] font-semibold mr-2">
-                              {getInitials(name)}
-                            </span>
-                            {name}
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
+                  
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -590,7 +547,6 @@ export const LogsTable = () => {
                         <DropdownMenuItem onClick={() => navigate(`/logs-activity/${log.id}`, { state: { log } })}>
                           View Details
                         </DropdownMenuItem>
-                        <DropdownMenuItem>Assign to me</DropdownMenuItem>
                         <DropdownMenuItem>Mark as resolved</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
