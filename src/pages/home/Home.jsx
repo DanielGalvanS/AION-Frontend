@@ -11,9 +11,6 @@ import {
   YAxis,
   Tooltip,
   CartesianGrid,
-  PieChart,
-  Pie,
-  Cell,
 } from "recharts"
 import { api } from "@/lib/apiClient"
 import { prettyMetricName, getMetricGroup } from "@/lib/metrics"
@@ -51,6 +48,203 @@ import { useWorkflowAnalysis } from "@/hooks/useWorkflowAnalysis"
 // Reports Components
 import { ReportBuilder } from "@/components/reports/ReportBuilder"
 
+import { PieChart, Pie, Sector, Label as RechartsLabel } from "recharts"
+
+// Paleta de colores definida fuera de los componentes para evitar re-renders
+const PALETTE = [
+  "#ef4444", // Critical
+  "#f97316", // Important
+  "#3b82f6", // Medium
+  "#22c55e", // Operational
+  "#a855f7",
+  "#f43f5e",
+  "#84cc16",
+  "#eab308",
+  "#06b6d4",
+  "#6366f1",
+]
+
+export function CriticalityRecords({
+  loadingMetricsAgg,
+  metricsAggError,
+  severityFromMetrics,
+  severityData,
+}) {
+  // Estado local para el segmento activo
+  const [activeSeverity, setActiveSeverity] = useState(
+    severityData[0]?.severity ?? "",
+  )
+
+  const activeIndex = useMemo(
+    () => severityData. findIndex((item) => item.severity === activeSeverity),
+    [activeSeverity, severityData],
+  )
+
+  const total = severityFromMetrics.total
+
+  if (loadingMetricsAgg) {
+    return (
+      <Card className="border-gray-200">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-xs font-medium flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-red-600" />
+            Registros por criticidad
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Reparto de registros entre Críticos, Importantes, Medias y Operativas
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="pt-2 pb-3 px-3">
+          <div className="space-y-1. 5">
+            {[...Array(4)].map((_, i) => (
+              <Skeleton key={i} className="h-4 w-full" />
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (metricsAggError) {
+    return (
+      <Card className="border-gray-200">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-xs font-medium flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-red-600" />
+            Registros por criticidad
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-xs text-red-500">{metricsAggError}</p>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (! total || ! severityData.length) {
+    return (
+      <Card className="border-gray-200">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-xs font-medium flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-red-600" />
+            Registros por criticidad
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-xs text-gray-500">No hay datos para mostrar</p>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  return (
+    <Card className="border-gray-200">
+      <CardHeader className="pb-3 flex flex-row items-start justify-between gap-2">
+        <div>
+          <CardTitle className="text-sm font-medium flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-red-600" />
+            Registros por criticidad
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Reparto de registros entre Críticos, Importantes, Medias y Operativas
+          </CardDescription>
+        </div>
+
+        {/* Pills para seleccionar el segmento activo */}
+        <div className="ml-auto flex gap-1 flex-wrap justify-end">
+          {severityData.map((item) => (
+            <button
+              key={item.severity}
+              type="button"
+              onClick={() => setActiveSeverity(item. severity)}
+              className={[
+                "px-2 py-1 rounded-full text-[10px] border",
+                activeSeverity === item.severity
+                  ? "bg-slate-900 text-white border-slate-900"
+                  : "bg-white text-slate-600 border-slate-200",
+              ].join(" ")}
+            >
+              {item.severity}
+            </button>
+          ))}
+        </div>
+      </CardHeader>
+      <CardContent className="pt-4 pb-6 px-6">
+        <div className="w-full flex items-center justify-center">
+          <PieChart width={380} height={260}>
+            <Tooltip
+              formatter={(value, name) => {
+                const v = Number(value || 0)
+                const pct = total ?  ((v / total) * 100).toFixed(1) : "0.0"
+                return [`${v} (${pct}%)`, name]
+              }}
+            />
+            <Pie
+              data={severityData}
+              dataKey="count"
+              nameKey="severity"
+              innerRadius={70}
+              outerRadius={95}
+              strokeWidth={5}
+              activeIndex={activeIndex}
+              activeShape={(props) => {
+                const outerRadius = props.outerRadius || 0
+                return (
+                  <g>
+                    <Sector {... props} outerRadius={outerRadius + 8} />
+                    <Sector
+                      {...props}
+                      outerRadius={outerRadius + 18}
+                      innerRadius={outerRadius + 10}
+                    />
+                  </g>
+                )
+              }}
+            >
+              <RechartsLabel
+                content={({ viewBox }) => {
+                  if (viewBox && "cx" in viewBox && "cy" in viewBox) {
+                    const active = severityData[activeIndex]
+                    if (! active) return null
+                    const pct = total
+                      ? ((active.count / total) * 100).toFixed(1)
+                      : "0.0"
+
+                    return (
+                      <text
+                        x={viewBox.cx}
+                        y={viewBox.cy}
+                        textAnchor="middle"
+                        dominantBaseline="middle"
+                      >
+                        <tspan
+                          x={viewBox.cx}
+                          y={viewBox.cy}
+                          className="fill-foreground text-2xl font-bold"
+                        >
+                          {active.count.toLocaleString()}
+                        </tspan>
+                        <tspan
+                          x={viewBox.cx}
+                          y={(viewBox.cy || 0) + 18}
+                          className="fill-muted-foreground text-[11px]"
+                        >
+                          {active.severity} • {pct}%
+                        </tspan>
+                      </text>
+                    )
+                  }
+                  return null
+                }}
+              />
+            </Pie>
+          </PieChart>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 export const Home = () => {
   // Jira context
   const { selectedSite } = useJiraSites()
@@ -84,7 +278,7 @@ export const Home = () => {
     isLoading: isLoadingWorkflow,
     loadAnalysis: loadWorkflowAnalysis,
     loadSuggestions: loadWorkflowSuggestions,
-  } = useWorkflowAnalysis(selectedProject?.key)
+  } = useWorkflowAnalysis(selectedProject?. key)
 
   // Reports - con datos mock
   const [isGeneratingReport, setIsGeneratingReport] = useState(false)
@@ -110,18 +304,17 @@ export const Home = () => {
     logs: [],
   })
 
- const heatColors = (value) => {
-  if (value === 0) return "#e5e7eb";      
-  if (value >= 90) return "#ef4444";      
-  if (value >= 30) return "#f97316";     
-  return "#facc15";                      
-  };
+  const heatColors = (value) => {
+    if (value === 0) return "#e5e7eb"
+    if (value >= 90) return "#ef4444"
+    if (value >= 30) return "#f97316"
+    return "#facc15"
+  }
 
-  const cellSize = 16; 
-  const cellGap = 3;
+  const cellSize = 16
+  const cellGap = 3
 
-
-  const [hoverInfo, setHoverInfo] = useState(null);
+  const [hoverInfo, setHoverInfo] = useState(null)
 
   // Helpers reports (mock)
   const handleGenerateWithAI = async (prompt) => {
@@ -131,14 +324,14 @@ export const Home = () => {
     setCurrentReport((prev) => ({
       ...prev,
       title: extractTitleFromPrompt(prompt),
-      sections: [...prev.sections, ...mockSections],
+      sections: [... prev.sections, ...mockSections],
     }))
     setIsGeneratingReport(false)
   }
 
   const handleExportReport = (format) => {
     alert(
-      `Exportando reporte en formato ${format.toUpperCase()}...\n\nEn producción, esto descargaría el archivo.`,
+      `Exportando reporte en formato ${format. toUpperCase()}.. .\n\nEn producción, esto descargaría el archivo. `,
     )
   }
 
@@ -146,7 +339,7 @@ export const Home = () => {
     alert(
       "Vista previa del reporte:\n\n" +
         `Título: ${currentReport.title}\n` +
-        `Secciones: ${currentReport.sections.length}\n` +
+        `Secciones: ${currentReport.sections. length}\n` +
         `Período: ${currentReport.period}`,
     )
   }
@@ -156,7 +349,7 @@ export const Home = () => {
       open: true,
       defaultTab: options.defaultTab || "aion",
       defaultIssueType: options.defaultIssueType || "Task",
-      defaultPriority: options.defaultPriority || "Medium",
+      defaultPriority: options. defaultPriority || "Medium",
     })
   }
 
@@ -177,7 +370,7 @@ export const Home = () => {
       const response = await jiraService.getProjects()
       const projects = response.projects || []
       setJiraProjects(projects)
-      if (projects.length > 0 && !selectedProject) {
+      if (projects.length > 0 && ! selectedProject) {
         setSelectedProject(projects[0])
       }
     } catch (error) {
@@ -200,7 +393,7 @@ export const Home = () => {
   useEffect(() => {
     setQueryParams((prev) => ({
       ...prev,
-      metrics: selectedMetrics.length ? selectedMetrics.join(",") : undefined,
+      metrics: selectedMetrics.length ?  selectedMetrics. join(",") : undefined,
     }))
   }, [selectedMetrics])
 
@@ -214,18 +407,18 @@ export const Home = () => {
       .get("/api/dashboard", {
         params: {
           from: queryParams.from,
-          to: queryParams.to,
+          to: queryParams. to,
           interval: queryParams.interval,
-          ...(queryParams.metrics ? { metrics: queryParams.metrics } : {}),
+          ...(queryParams.metrics ?  { metrics: queryParams.metrics } : {}),
         },
       })
       .then(({ data }) => {
-        if (!active) return
+        if (! active) return
         setDashboard(data)
       })
       .catch((err) => {
         if (!active) return
-        setDashboardError(err?.message || "Error al cargar el dashboard")
+        setDashboardError(err?. message || "Error al cargar el dashboard")
       })
       .finally(() => {
         if (!active) return
@@ -235,7 +428,7 @@ export const Home = () => {
     return () => {
       active = false
     }
-  }, [queryParams.from, queryParams.to, queryParams.interval, queryParams.metrics])
+  }, [queryParams. from, queryParams.to, queryParams.interval, queryParams.metrics])
 
   // Fetch distribución por métrica desde backend
   useEffect(() => {
@@ -264,10 +457,10 @@ export const Home = () => {
           total,
         })
       } catch (err) {
-        if (err?.name === "CanceledError") return
+        if (err?. name === "CanceledError") return
         setMetricDistribution({
           loading: false,
-          error: err?.message || "No se pudo cargar la distribución de métricas",
+          error: err?. message || "No se pudo cargar la distribución de métricas",
           list: [],
           total: 0,
         })
@@ -295,13 +488,13 @@ export const Home = () => {
             from: queryParams.from,
             to: queryParams.to,
           },
-          signal: controller.signal,
+          signal: controller. signal,
         })
 
         const raw = Array.isArray(response.data)
           ? response.data
-          : Array.isArray(response.data?.data)
-          ? response.data.data
+          : Array.isArray(response.data?. data)
+          ? response.data. data
           : []
 
         setLogsSummary({
@@ -310,7 +503,7 @@ export const Home = () => {
           logs: raw,
         })
       } catch (err) {
-        if (err?.name === "CanceledError") return
+        if (err?. name === "CanceledError") return
         setLogsSummary({
           loading: false,
           error: err?.message || "No se pudieron cargar los logs",
@@ -325,7 +518,7 @@ export const Home = () => {
 
   // Preparar datos para Chart
   const lineChartData = useMemo(() => {
-    const series = dashboard?.series ?? []
+    const series = dashboard?.series ??  []
     if (!series.length) return { data: [], metricKeys: [] }
 
     const formatBucket = (bucket) => {
@@ -333,10 +526,10 @@ export const Home = () => {
       if (queryParams.interval === "day") {
         return d.toISOString().slice(0, 10)
       }
-      return d.toISOString().slice(0, 19).replace("T", " ")
+      return d.toISOString().slice(0, 19). replace("T", " ")
     }
 
-    const labels = [...new Set(series.map((s) => formatBucket(s.bucket)))].sort()
+    const labels = [... new Set(series.map((s) => formatBucket(s.bucket)))]. sort()
 
     const byMetric = series.reduce((acc, s) => {
       ;(acc[s.metric_name] ||= []).push(s)
@@ -353,9 +546,9 @@ export const Home = () => {
     const rows = labels.map((label) => {
       const row = { bucketLabel: label }
       for (const metric of Object.keys(byMetric)) {
-        const point = metricToMap[metric].get(label)
-        const val = point ? point[selectedMeasure] : undefined
-        row[metric] = val ?? (selectedMeasure === "count" ? 0 : null)
+        const point = metricToMap[metric]. get(label)
+        const val = point ?  point[selectedMeasure] : undefined
+        row[metric] = val ??  (selectedMeasure === "count" ? 0 : null)
       }
       return row
     })
@@ -366,34 +559,27 @@ export const Home = () => {
   // Lista de métricas para selects y barras
   const allMetricKeys = lineChartData.metricKeys
 
-  const palette = [
-    "#ef4444", 
-    "#f97316", 
-    "#3b82f6", 
-    "#22c55e", 
-    "#a855f7",
-    "#f43f5e",
-    "#84cc16",
-    "#eab308",
-    "#06b6d4",
-    "#6366f1",
-  ]
-
   // Calcular cambios para métricas
-  const totalLogsChange = dashboard?.totals?.totalLogs ? "+12.5%" : "0%"
-  const anomaliesChange = dashboard?.totals?.totalAnomalies ? "-23.4%" : "0%"
+  const totalLogsChange = dashboard?.totals?.totalLogs ?  "+12. 5%" : "0%"
+  const anomaliesChange = dashboard?.totals?. totalAnomalies ? "-23.4%" : "0%"
 
-  // Logs normalizados para últimos críticos 
+  // Logs normalizados para últimos críticos
   const { logs: rawLogs, loading: loadingLogs } = logsSummary
 
   const normalizedLogs = useMemo(() => {
-    if (!rawLogs?.length) return []
+    if (!rawLogs?. length) return []
 
     return rawLogs
       .map((item) => {
-        const ts = item.timestamp || item.created_date || item.created_at || item.date || item.time
+        const ts =
+          item.timestamp || item.created_date || item.created_at || item.date || item.time
         const server =
-          item.server_name || item.server || item.host || item.hostname || item.source || null
+          item.server_name ||
+          item.server ||
+          item.host ||
+          item.hostname ||
+          item.source ||
+          null
         const metric = item.metric_name || item.metric || ""
         const group = getMetricGroup(metric) // "critica" | "importante" | "media" | "operativa" | null
 
@@ -406,7 +592,7 @@ export const Home = () => {
             : group === "media"
             ? "Medium"
             : group === "operativa"
-            ? "Operational"
+            ?  "Operational"
             : "Unknown")
 
         return {
@@ -415,15 +601,15 @@ export const Home = () => {
           group,
           priority,
           server,
-          timestamp: ts ? new Date(ts) : null,
+          timestamp: ts ?  new Date(ts) : null,
         }
       })
-      .filter((l) => l.timestamp && !isNaN(l.timestamp.getTime()))
+      .filter((l) => l.timestamp && ! isNaN(l.timestamp. getTime()))
   }, [rawLogs])
 
   useEffect(() => {
-    console.log("severity widget -> rawLogs:", rawLogs?.length || 0)
-    console.log("severity widget -> normalizedLogs:", normalizedLogs.length)
+    console.log("severity widget -> rawLogs:", rawLogs?. length || 0)
+    console.log("severity widget -> normalizedLogs:", normalizedLogs. length)
   }, [rawLogs, normalizedLogs])
 
   // Últimos logs críticos/importantes
@@ -433,12 +619,12 @@ export const Home = () => {
     const critical = normalizedLogs
       .filter(
         (log) =>
-          ["critica", "importante"].includes(log.group) ||
-          ["Critical", "Important", "Alta"].includes(log.priority),
+          ["critica", "importante"]. includes(log.group) ||
+          ["Critical", "Important", "Alta"]. includes(log.priority),
       )
       .sort((a, b) => b.timestamp - a.timestamp)
 
-    return critical.slice(0, 10).map((log) => ({
+    return critical.slice(0, 10). map((log) => ({
       server_name: log.server,
       priority: log.priority,
       timestamp: log.timestamp,
@@ -448,52 +634,53 @@ export const Home = () => {
   }, [normalizedLogs])
 
   const heatmapData = useMemo(() => {
-    if (!normalizedLogs.length) return [];
+    if (!normalizedLogs.length) return []
 
-    const groups = ["critica", "importante", "media", "operativa"];
+    const groups = ["critica", "importante", "media", "operativa"]
 
-    const map = {};
-    const buckets = [];
+    const map = {}
+    const buckets = []
 
-    normalizedLogs.forEach(log => {
-      const ts = log.timestamp;
+    normalizedLogs.forEach((log) => {
+      const ts = log.timestamp
 
       // ---- 1) Obtener el bloque de 6 horas ----
-      const hour = ts.getHours();
-      const bucketHour = Math.floor(hour / 6) * 6; // 0, 6, 12, 18
+      const hour = ts.getHours()
+      const bucketHour = Math.floor(hour / 6) * 6 // 0, 6, 12, 18
 
-      const bucket = `${ts.toISOString().slice(0, 10)} ${bucketHour.toString().padStart(2, "0")}:00`;
+      const bucket = `${ts.toISOString().slice(0, 10)} ${bucketHour. toString().padStart(2, "0")}:00`
 
-      const group = log.group || "unknown";
+      const group = log.group || "unknown"
 
       if (!map[bucket]) {
-        map[bucket] = { critica: 0, importante: 0, media: 0, operativa: 0 };
-        buckets.push(bucket);
+        map[bucket] = { critica: 0, importante: 0, media: 0, operativa: 0 }
+        buckets.push(bucket)
       }
 
-      map[bucket][group]++;
-    });
+      map[bucket][group]++
+    })
 
     // ---- 2) Ordenar buckets por fecha y hora ----
-    buckets.sort((a, b) => new Date(a) - new Date(b));
+    buckets.sort((a, b) => new Date(a) - new Date(b))
 
     // ---- 3) Convertir buckets a posiciones (como GitHub heatmap) ----
     return buckets.flatMap((bucket, idx) => {
-      const weekIndex = Math.floor(idx / 7);
-      const weekday = idx % 7;
+      const weekIndex = Math.floor(idx / 7)
+      const weekday = idx % 7
 
-      return groups.map(group => ({
-        date: bucket,      // ahora es DATE + TIME (cada 6 horas)
+      return groups.map((group) => ({
+        date: bucket, // ahora es DATE + TIME (cada 6 horas)
         group,
         value: map[bucket][group],
         weekIndex,
         weekday,
-      }));
-    });
-  }, [normalizedLogs]);
+      }))
+    })
+  }, [normalizedLogs])
 
-
-  const lastUrgentLogTimestamp = lastCriticalEvents.length ? lastCriticalEvents[0].timestamp : null
+  const lastUrgentLogTimestamp = lastCriticalEvents.length
+    ? lastCriticalEvents[0].timestamp
+    : null
 
   // Alias para agregación por métrica desde backend
   const {
@@ -505,7 +692,7 @@ export const Home = () => {
 
   // Distribución por criticidad basada en métricas agregadas
   const severityFromMetrics = useMemo(() => {
-    if (!metricList.length) {
+    if (!metricList. length) {
       return {
         total: 0,
         critical: 0,
@@ -537,97 +724,117 @@ export const Home = () => {
   }, [metricList])
 
   const HeatmapGrid = ({ data }) => {
-  const dates = [...new Set(data.map((d) => d.date))];
-  const groups = [...new Set(data.map((d) => d.group))]
-  .filter((g) => g !== "unknown");
+    const dates = [... new Set(data.map((d) => d.date))]
+    const groups = [...new Set(data.map((d) => d.group))]. filter((g) => g !== "unknown")
 
-
-  const cellWidth = 40;
-  const cellHeight = 28;
-
-  return (
-    
-    <svg
-  width={dates.length * (cellSize + cellGap) + 120}
-  height={groups.length * (cellSize + cellGap) + 60}
->
-
-  {/* Etiquetas X — ya las refinaremos luego */}
-  {/* Etiquetas X sin rotación */}
-{dates.map((date, i) => {
-  // Mostrar solo cada 4 para que no se empalmen
-  if (i % 4 !== 0) return null;
-
-  const d = new Date(date);
-  const label = `${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate()
-  ).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}h`;
-
-  return (
-    <text
-      key={date}
-      x={90 + i * (cellSize + cellGap)}
-      y={12}
-      fontSize="8"
-      fill="#6b7280"
-      textAnchor="middle"
-      style={{ pointerEvents: "none" }}
-    >
-      {label}
-    </text>
-  );
-})}
-
-
-  {/* Etiquetas Y */}
-  {groups.map((group, i) => (
-    <text
-      key={group}
-      x={0}
-      y={35 + i * (cellSize + cellGap)}
-      fontSize="11"
-      fill="#374151"
-      textAnchor="start"
-    >
-      {group.toUpperCase()}
-    </text>
-  ))}
-
-  {/* Celdas */}
-  {data.map((cell, i) => {
-    const x = 90 + dates.indexOf(cell.date) * (cellSize + cellGap);
-    const y = 25 + groups.indexOf(cell.group) * (cellSize + cellGap);
+    const cellWidth = 40
+    const cellHeight = 28
 
     return (
-      <rect
-        key={i}
-        x={x}
-        y={y}
-        width={cellSize}
-        height={cellSize}
-        rx={3}
-        fill={heatColors(cell.value)}
-        onMouseEnter={() => setHoverInfo({ x, y, ...cell })}
-        onMouseLeave={() => setHoverInfo(null)}
-        style={{ transition: "fill 0.2s ease" }}
-      />
-    );
-  })}
+      <svg
+        width={dates.length * (cellSize + cellGap) + 120}
+        height={groups.length * (cellSize + cellGap) + 60}
+      >
+        {/* Etiquetas X — ya las refinaremos luego */}
+        {/* Etiquetas X sin rotación */}
+        {dates. map((date, i) => {
+          // Mostrar solo cada 4 para que no se empalmen
+          if (i % 4 !== 0) return null
 
-</svg>
+          const d = new Date(date)
+          const label = `${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+            d.getDate()
+          ).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}h`
 
-  );
-};
+          return (
+            <text
+              key={date}
+              x={90 + i * (cellSize + cellGap)}
+              y={12}
+              fontSize="8"
+              fill="#6b7280"
+              textAnchor="middle"
+              style={{ pointerEvents: "none" }}
+            >
+              {label}
+            </text>
+          )
+        })}
+
+        {/* Etiquetas Y */}
+        {groups.map((group, i) => (
+          <text
+            key={group}
+            x={0}
+            y={35 + i * (cellSize + cellGap)}
+            fontSize="11"
+            fill="#374151"
+            textAnchor="start"
+          >
+            {group. toUpperCase()}
+          </text>
+        ))}
+
+        {/* Celdas */}
+        {data.map((cell, i) => {
+          const x = 90 + dates.indexOf(cell.date) * (cellSize + cellGap)
+          const y = 25 + groups.indexOf(cell. group) * (cellSize + cellGap)
+
+          return (
+            <rect
+              key={i}
+              x={x}
+              y={y}
+              width={cellSize}
+              height={cellSize}
+              rx={3}
+              fill={heatColors(cell.value)}
+              onMouseEnter={() => setHoverInfo({ x, y, ... cell })}
+              onMouseLeave={() => setHoverInfo(null)}
+              style={{ transition: "fill 0.2s ease" }}
+            />
+          )
+        })}
+      </svg>
+    )
+  }
+
+  // Datos para el pastel interactivo
+  const severityData = useMemo(
+    () =>
+      [
+        {
+          severity: "Critical",
+          count: severityFromMetrics.critical,
+          fill: PALETTE[0],
+        },
+        {
+          severity: "Important",
+          count: severityFromMetrics.important,
+          fill: PALETTE[1],
+        },
+        {
+          severity: "Medium",
+          count: severityFromMetrics.medium,
+          fill: PALETTE[2],
+        },
+        {
+          severity: "Operational",
+          count: severityFromMetrics.operational,
+          fill: PALETTE[3],
+        },
+      ].filter((s) => s. count > 0),
+    [severityFromMetrics],
+  )
 
   return (
     <div className="h-screen bg-background flex flex-col">
-      {/* Header - Fixed */}
       <header className="border-b border-border bg-white flex-shrink-0">
         <div className="container mx-auto px-6 py-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <h1 className="text-lg font-semibold">Dashboard</h1>
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 rounded-lg">
+              <div className="flex items-center gap-2 px-3 py-1. 5 bg-gray-50 rounded-lg">
                 <Search className="w-4 h-4 text-gray-400" />
                 <input
                   type="text"
@@ -656,12 +863,12 @@ export const Home = () => {
           <div className="flex items-center gap-4 text-sm mb-6">
             <div className="flex items-center gap-2">
               <Activity className="w-4 h-4 text-blue-500" />
-              <span className="font-medium">{dashboard?.totals?.totalLogs ?? 0}</span>
+              <span className="font-medium">{dashboard?.totals?.totalLogs ??  0}</span>
               <span className="text-gray-500">Total Logs</span>
             </div>
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-red-500" />
-              <span className="font-medium">{dashboard?.totals?.totalAnomalies ?? 0}</span>
+              <span className="font-medium">{dashboard?.totals?.totalAnomalies ??  0}</span>
               <span className="text-gray-500">Anomalías</span>
             </div>
           </div>
@@ -678,7 +885,7 @@ export const Home = () => {
                 value="reports"
                 className="data-[state=active]:border-b-2 data-[state=active]:border-blue-600 rounded-none"
               >
-                <FileText className="w-4 h-4 mr-1.5" />
+                <FileText className="w-4 h-4 mr-1. 5" />
                 Reportes
               </TabsTrigger>
               <TabsTrigger
@@ -730,7 +937,7 @@ export const Home = () => {
                     ) : (
                       <>
                         <div className="text-2xl font-bold">
-                          {dashboard?.totals?.totalAnomalies ?? "-"}
+                          {dashboard?. totals?.totalAnomalies ?? "-"}
                         </div>
                         <div className="flex items-center gap-1 mt-1">
                           <TrendingDown className="h-3 w-3 text-emerald-500" />
@@ -754,10 +961,10 @@ export const Home = () => {
                     ) : (
                       <>
                         <div className="text-2xl font-bold">
-                          {dashboard?.top?.servers?.length ?? 0}
+                          {dashboard?.top?.servers?. length ?? 0}
                         </div>
                         <p className="text-xs text-muted-foreground mt-1">
-                          Monitoreo {dashboard?.top?.servers?.length ?? 0} servidores
+                          Monitoreo {dashboard?.top?.servers?.length ??  0} servidores
                         </p>
                       </>
                     )}
@@ -775,7 +982,7 @@ export const Home = () => {
                     ) : (
                       <>
                         <div className="text-2xl font-bold">
-                          {dashboard?.top?.clients?.length ?? 0}
+                          {dashboard?.top?. clients?.length ?? 0}
                         </div>
                         <p className="text-xs text-muted-foreground mt-1">
                           Clientes conectados
@@ -844,7 +1051,7 @@ export const Home = () => {
                 </Card>
 
                 {/* My Issues Widget */}
-                <MyIssuesWidget projectKey={selectedProject?.key} maxItems={5} />
+                <MyIssuesWidget projectKey={selectedProject?. key} maxItems={5} />
               </div>
 
               {/* Recent Activity (mock) */}
@@ -878,7 +1085,7 @@ export const Home = () => {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-gray-900">Task completed</p>
-                        <p className="text-xs text-gray-500 mt-0.5">
+                        <p className="text-xs text-gray-500 mt-0. 5">
                           María García completed "Update API documentation"
                         </p>
                         <p className="text-xs text-gray-400 mt-1">15 minutes ago</p>
@@ -904,7 +1111,7 @@ export const Home = () => {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-gray-900">New team member</p>
-                        <p className="text-xs text-gray-500 mt-0.5">
+                        <p className="text-xs text-gray-500 mt-0. 5">
                           Carlos Pérez joined the DevOps team
                         </p>
                         <p className="text-xs text-gray-400 mt-1">3 hours ago</p>
@@ -926,7 +1133,7 @@ export const Home = () => {
                     </div>
                     <div className="flex items-center gap-2">
                       <select
-                        className="text-sm border border-gray-200 rounded-md px-3 py-1.5 outline-none focus:border-blue-500"
+                        className="text-sm border border-gray-200 rounded-md px-3 py-1. 5 outline-none focus:border-blue-500"
                         value={queryParams.interval}
                         onChange={(e) =>
                           setQueryParams((prev) => ({ ...prev, interval: e.target.value }))
@@ -948,7 +1155,7 @@ export const Home = () => {
                       <select
                         className="text-sm border border-gray-200 rounded-md px-3 py-1.5 outline-none focus:border-blue-500"
                         value={chartMode}
-                        onChange={(e) => setChartMode(e.target.value)}
+                        onChange={(e) => setChartMode(e. target.value)}
                       >
                         <option value="stacked">Todas</option>
                         <option value="single">Individual</option>
@@ -978,8 +1185,8 @@ export const Home = () => {
                   ) : (
                     <div style={{ width: "100%", height: 320 }}>
                       <ResponsiveContainer width="100%" height="100%">
-                        {chartMode === "single" && focusedMetric ? (
-                          <BarChart data={lineChartData.data}>
+                        {chartMode === "single" && focusedMetric ?  (
+                          <BarChart data={lineChartData. data}>
                             <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                             <XAxis
                               dataKey="bucketLabel"
@@ -1003,8 +1210,8 @@ export const Home = () => {
                               dataKey={focusedMetric}
                               name={prettyMetricName(focusedMetric)}
                               fill={
-                                palette[
-                                  allMetricKeys.indexOf(focusedMetric) % palette.length
+                                PALETTE[
+                                  allMetricKeys.indexOf(focusedMetric) % PALETTE.length
                                 ]
                               }
                             />
@@ -1026,7 +1233,7 @@ export const Home = () => {
                                 backgroundColor: "white",
                                 border: "1px solid #e5e7eb",
                                 borderRadius: "8px",
-                                boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+                                boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0. 1)",
                               }}
                             />
                             {allMetricKeys.map((key, idx) => (
@@ -1035,7 +1242,7 @@ export const Home = () => {
                                 dataKey={key}
                                 name={prettyMetricName(key)}
                                 stackId="metrics"
-                                fill={palette[idx % palette.length]}
+                                fill={PALETTE[idx % PALETTE.length]}
                               />
                             ))}
                           </BarChart>
@@ -1049,205 +1256,53 @@ export const Home = () => {
               <Card className="border-gray-200">
                 <CardHeader>
                   <CardTitle>Heatmap de Logs por Categoría</CardTitle>
-                    <CardDescription>
-                      Intensidad de eventos por día y tipo de log
-                    </CardDescription>
-                      </CardHeader>
-                        <CardContent>
-                          {loadingLogs ? (
-                            <Skeleton className="h-64 w-full" />
-                          ) : (
-                            <div className="overflow-auto">
-                          {/* 🔵 LEYENDA DEL HEATMAP */}
-                          <div className="flex items-center gap-4 text-xs text-gray-600 mb-3">
-
-                            <div className="flex items-center gap-1">
-                              <div className="w-3 h-3 rounded bg-red-500"></div>
-                              Alta intensidad
-                            </div>
-
-                            <div className="flex items-center gap-1">
-                              <div className="w-3 h-3 rounded bg-orange-400"></div>
-                              Media-alta
-                            </div>
-
-                            <div className="flex items-center gap-1">
-                              <div className="w-3 h-3 rounded bg-yellow-300"></div>
-                              Media
-                            </div>
-
-                            <div className="flex items-center gap-1">
-                              <div className="w-3 h-3 rounded bg-gray-200"></div>
-                              Sin actividad
-                            </div>
-
-                          </div>
-
-                        <HeatmapGrid data={heatmapData} />
-                      </div>
-
-                          )}
-                        </CardContent>
-                </Card>
-
-                <div className="grid gap-6 md:grid-cols-2">
-                {/* 1. Gráfica de distribución por criticidad basada en métricas agregadas */}
-                <Card className="border-gray-200">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-xs font-medium flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 text-red-600" />
-                      Registros por criticidad
-                    </CardTitle>
-                    <CardDescription className="text-xs">
-                      Reparto de registros entre Críticos, Importantes, Medias y Operativas
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="pt-2 pb-3 px-3">
-                    {loadingMetricsAgg ? (
-                      <div className="space-y-1.5">
-                        {[...Array(4)].map((_, i) => (
-                          <Skeleton key={i} className="h-4 w-full" />
-                        ))}
-                      </div>
-                    ) : metricsAggError ? (
-                      <p className="text-xs text-red-500">{metricsAggError}</p>
-                    ) : !severityFromMetrics.total ? (
-                      <p className="text-xs text-gray-500">No hay datos para mostrar</p>
-                    ) : (
-                      <div className="flex flex-col gap-2.5">
-                        {/* Gráfica de pastel por criticidad */}
-                        <div className="w-full h-48">
-                          <ResponsiveContainer width="100%" height="100%">
-                            <PieChart>
-                              <Tooltip
-                                formatter={(value, name) => {
-                                  const total = severityFromMetrics.total
-                                  const pct = total
-                                    ? ((value / total) * 100).toFixed(1)
-                                    : "0.0"
-                                  return [`${value} (${pct}%)`, name]
-                                }}
-                              />
-                              <Pie
-                                data={[
-                                  {
-                                    name: "Critical",
-                                    value: severityFromMetrics.critical,
-                                  },
-                                  {
-                                    name: "Important",
-                                    value: severityFromMetrics.important,
-                                  },
-                                  {
-                                    name: "Medium",
-                                    value: severityFromMetrics.medium,
-                                  },
-                                  {
-                                    name: "Operational",
-                                    value: severityFromMetrics.operational,
-                                  },
-                                ].filter((s) => s.value > 0)}
-                                dataKey="value"
-                                nameKey="name"
-                                cx="50%"
-                                cy="50%"
-                                innerRadius={40}
-                                outerRadius={70}
-                                label={false}
-                              >
-                                {[
-                                  {
-                                    name: "Critical",
-                                    value: severityFromMetrics.critical,
-                                    color: palette[0],
-                                  },
-                                  {
-                                    name: "Important",
-                                    value: severityFromMetrics.important,
-                                    color: palette[1],
-                                  },
-                                  {
-                                    name: "Medium",
-                                    value: severityFromMetrics.medium,
-                                    color: palette[2],
-                                  },
-                                  {
-                                    name: "Operational",
-                                    value: severityFromMetrics.operational,
-                                    color: palette[3],
-                                  },
-                                ]
-                                  .filter((s) => s.value > 0)
-                                  .map((entry) => (
-                                    <Cell
-                                      key={entry.name}
-                                      fill={entry.color}
-                                    />
-                                  ))}
-                              </Pie>
-                            </PieChart>
-                          </ResponsiveContainer>
+                  <CardDescription>
+                    Intensidad de eventos por día y tipo de log
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {loadingLogs ? (
+                    <Skeleton className="h-64 w-full" />
+                  ) : (
+                    <div className="overflow-auto">
+                      {/* 🔵 LEYENDA DEL HEATMAP */}
+                      <div className="flex items-center gap-4 text-xs text-gray-600 mb-3">
+                        <div className="flex items-center gap-1">
+                          <div className="w-3 h-3 rounded bg-red-500"></div>
+                          Alta intensidad
                         </div>
 
-                        {/* Leyenda por criticidad */}
-                        <div className="w-full max-h-40 overflow-y-auto pt-1 border-t border-gray-100">
-                          <ul className="space-y-1 text-[11px]">
-                            {[
-                              {
-                                label: "Critical",
-                                value: severityFromMetrics.critical,
-                                color: palette[0],
-                              },
-                              {
-                                label: "Important",
-                                value: severityFromMetrics.important,
-                                color: palette[1],
-                              },
-                              {
-                                label: "Medium",
-                                value: severityFromMetrics.medium,
-                                color: palette[2],
-                              },
-                              {
-                                label: "Operational",
-                                value: severityFromMetrics.operational,
-                                color: palette[3],
-                              },
-                            ]
-                              .filter((s) => s.value > 0)
-                              .map((entry) => {
-                                const pct = severityFromMetrics.total
-                                  ? ((entry.value / severityFromMetrics.total) * 100).toFixed(1)
-                                  : "0.0"
+                        <div className="flex items-center gap-1">
+                          <div className="w-3 h-3 rounded bg-orange-400"></div>
+                          Media-alta
+                        </div>
 
-                                return (
-                                  <li
-                                    key={entry.label}
-                                    className="flex items-center justify-between gap-2"
-                                  >
-                                    <div className="flex items-center gap-1.5 min-w-0">
-                                      <span
-                                        className="inline-block w-2.5 h-2.5 rounded-sm flex-shrink-0"
-                                        style={{ backgroundColor: entry.color }}
-                                      />
-                                      <span className="truncate text-gray-700">
-                                        {entry.label}
-                                      </span>
-                                    </div>
-                                    <span className="flex-shrink-0 text-gray-500">
-                                      {entry.value} ({pct}%)
-                                    </span>
-                                  </li>
-                                )
-                              })}
-                          </ul>
+                        <div className="flex items-center gap-1">
+                          <div className="w-3 h-3 rounded bg-yellow-300"></div>
+                          Media
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          <div className="w-3 h-3 rounded bg-gray-200"></div>
+                          Sin actividad
                         </div>
                       </div>
-                    )}
-                  </CardContent>
-                </Card>
 
-                {/* 2. Últimos registros críticos */}
+                      <HeatmapGrid data={heatmapData} />
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <div className="grid gap-6 md:grid-cols-2">
+                {/*Gráfica de distribución por criticidad */}
+                <CriticalityRecords
+                  loadingMetricsAgg={loadingMetricsAgg}
+                  metricsAggError={metricsAggError}
+                  severityFromMetrics={severityFromMetrics}
+                  severityData={severityData}
+                />
+                {/*Últimos registros críticos */}
                 <Card className="border-gray-200">
                   <CardHeader className="pb-3">
                     <CardTitle className="text-sm font-medium flex items-center gap-2">
@@ -1265,7 +1320,7 @@ export const Home = () => {
                           <Skeleton key={i} className="h-6 w-full" />
                         ))}
                       </div>
-                    ) : lastCriticalEvents.length ? (
+                    ) : lastCriticalEvents.length ?  (
                       <div className="space-y-2 text-xs">
                         {lastCriticalEvents.map((event, idx) => (
                           <div
@@ -1284,7 +1339,7 @@ export const Home = () => {
                               >
                                 {event.metric_name
                                   ? prettyMetricName
-                                    ? prettyMetricName(event.metric_name)
+                                    ?  prettyMetricName(event. metric_name)
                                     : event.metric_name
                                   : "Unknown metric"}
                               </span>
@@ -1350,7 +1405,7 @@ export const Home = () => {
                   {jiraProjects.length > 0 && (
                     <select
                       className="text-sm border border-gray-200 rounded-md px-3 py-1.5 outline-none focus:border-indigo-500"
-                      value={selectedProject?.key || ""}
+                      value={selectedProject?. key || ""}
                       onChange={(e) => {
                         const project = jiraProjects.find((p) => p.key === e.target.value)
                         setSelectedProject(project)
@@ -1374,7 +1429,7 @@ export const Home = () => {
                   >
                     <RefreshCw
                       className={`w-4 h-4 mr-2 ${
-                        isLoadingWorkflow ? "animate-spin" : ""
+                        isLoadingWorkflow ?  "animate-spin" : ""
                       }`}
                     />
                     Actualizar
