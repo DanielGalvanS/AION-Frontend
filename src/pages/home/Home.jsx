@@ -5,27 +5,26 @@ import { useJiraSites } from "@/lib/JiraSitesContext"
 import { jiraService } from "@/services/jiraService"
 import {
   ResponsiveContainer,
-  LineChart,
-  Line,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   Tooltip,
   CartesianGrid,
 } from "recharts"
 import { api } from "@/lib/apiClient"
-import { prettyMetricName, METRIC_GROUPS, METRIC_GROUP_LABELS, getMetricsForGroup } from "@/lib/metrics"
+import {
+  prettyMetricName,
+  METRIC_GROUPS,
+  METRIC_GROUP_LABELS,
+  getMetricsForGroup,
+  getMetricGroup,
+} from "@/lib/metrics"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Search,
@@ -55,7 +54,8 @@ import {
   Copy,
   Bug,
   BookOpen,
-  Sparkles
+  Sparkles,
+  Clock,
 } from "lucide-react"
 
 // Workflow Analysis Components
@@ -74,10 +74,12 @@ export const Home = () => {
   const [dashboard, setDashboard] = useState(null)
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(false)
   const [dashboardError, setDashboardError] = useState(null)
-  const [selectedMeasure, setSelectedMeasure] = useState('count')
+  const [selectedMeasure, setSelectedMeasure] = useState("count")
   const [selectedMetrics, setSelectedMetrics] = useState([])
-  const [selectedGroup, setSelectedGroup] = useState('')
-  const [activeTab, setActiveTab] = useState('overview')
+  const [selectedGroup, setSelectedGroup] = useState("")
+  const [activeTab, setActiveTab] = useState("overview")
+  const [chartMode, setChartMode] = useState("stacked") // 'stacked' | 'single'
+  const [focusedMetric, setFocusedMetric] = useState("")
 
   // Estado para Jira projects
   const [jiraProjects, setJiraProjects] = useState([])
@@ -86,9 +88,9 @@ export const Home = () => {
   // Estado para Quick Actions
   const [createTaskModal, setCreateTaskModal] = useState({
     open: false,
-    defaultTab: 'aion',
-    defaultIssueType: 'Task',
-    defaultPriority: 'Medium'
+    defaultTab: "aion",
+    defaultIssueType: "Task",
+    defaultPriority: "Medium",
   })
 
   // Workflow Analysis
@@ -97,61 +99,64 @@ export const Home = () => {
     suggestions: workflowSuggestions,
     isLoading: isLoadingWorkflow,
     loadAnalysis: loadWorkflowAnalysis,
-    loadSuggestions: loadWorkflowSuggestions
+    loadSuggestions: loadWorkflowSuggestions,
   } = useWorkflowAnalysis(selectedProject?.key)
 
   // Reports - con datos mock
   const [isGeneratingReport, setIsGeneratingReport] = useState(false)
   const [currentReport, setCurrentReport] = useState({
-    title: 'Reporte de Sprint',
-    description: 'Análisis del rendimiento del equipo en el último sprint',
-    period: 'last_sprint',
-    sections: []
+    title: "Reporte de Sprint",
+    description: "Análisis del rendimiento del equipo en el último sprint",
+    period: "last_sprint",
+    sections: [],
   })
 
-  // Mock: Generar reporte con IA
+  // Logs para Top Errors / Critical Events / Last Urgent Log
+  const [logsSummary, setLogsSummary] = useState({
+    loading: false,
+    error: null,
+    logs: [],
+  })
+
+  // Mock helpers for reports (unchanged – asumes que existen generateMockSections / extractTitleFromPrompt)
   const handleGenerateWithAI = async (prompt) => {
     setIsGeneratingReport(true)
-
-    // Simular delay de IA
-    await new Promise(resolve => setTimeout(resolve, 2000))
-
-    // Generar secciones basadas en el prompt
+    await new Promise((resolve) => setTimeout(resolve, 2000))
     const mockSections = generateMockSections(prompt)
-
-    setCurrentReport(prev => ({
+    setCurrentReport((prev) => ({
       ...prev,
       title: extractTitleFromPrompt(prompt),
-      sections: [...prev.sections, ...mockSections]
+      sections: [...prev.sections, ...mockSections],
     }))
-
     setIsGeneratingReport(false)
   }
 
-  // Mock: Exportar reporte
   const handleExportReport = (format) => {
-    alert(`Exportando reporte en formato ${format.toUpperCase()}...\n\nEn producción, esto descargaría el archivo.`)
+    alert(
+      `Exportando reporte en formato ${format.toUpperCase()}...\n\nEn producción, esto descargaría el archivo.`,
+    )
   }
 
-  // Mock: Vista previa
   const handlePreviewReport = () => {
-    alert('Vista previa del reporte:\n\n' +
-      `Título: ${currentReport.title}\n` +
-      `Secciones: ${currentReport.sections.length}\n` +
-      `Período: ${currentReport.period}`)
+    alert(
+      "Vista previa del reporte:\n\n" +
+        `Título: ${currentReport.title}\n` +
+        `Secciones: ${currentReport.sections.length}\n` +
+        `Período: ${currentReport.period}`,
+    )
   }
 
   const openCreateTaskModal = (options = {}) => {
     setCreateTaskModal({
       open: true,
-      defaultTab: options.defaultTab || 'aion',
-      defaultIssueType: options.defaultIssueType || 'Task',
-      defaultPriority: options.defaultPriority || 'Medium'
+      defaultTab: options.defaultTab || "aion",
+      defaultIssueType: options.defaultIssueType || "Task",
+      defaultPriority: options.defaultPriority || "Medium",
     })
   }
 
   const closeCreateTaskModal = () => {
-    setCreateTaskModal(prev => ({ ...prev, open: false }))
+    setCreateTaskModal((prev) => ({ ...prev, open: false }))
   }
 
   // Cargar proyectos de Jira cuando hay sitio seleccionado
@@ -159,6 +164,7 @@ export const Home = () => {
     if (selectedSite) {
       loadJiraProjects()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedSite])
 
   async function loadJiraProjects() {
@@ -170,24 +176,27 @@ export const Home = () => {
         setSelectedProject(projects[0])
       }
     } catch (error) {
-      console.error('Error loading Jira projects:', error)
+      console.error("Error loading Jira projects:", error)
     }
   }
 
   // Rango por defecto
   const defaultTo = useMemo(() => new Date().toISOString(), [])
-  const defaultFrom = useMemo(() => '2023-01-01', [])
+  const defaultFrom = useMemo(() => "2023-01-01", [])
 
   const [queryParams, setQueryParams] = useState({
     from: defaultFrom,
     to: defaultTo,
-    interval: 'day',
+    interval: "day",
     metrics: undefined,
   })
 
   // Sincronizar query param metrics
   useEffect(() => {
-    setQueryParams(prev => ({ ...prev, metrics: selectedMetrics.length ? selectedMetrics.join(',') : undefined }))
+    setQueryParams((prev) => ({
+      ...prev,
+      metrics: selectedMetrics.length ? selectedMetrics.join(",") : undefined,
+    }))
   }, [selectedMetrics])
 
   // Fetch dashboard
@@ -196,70 +205,225 @@ export const Home = () => {
     setIsLoadingDashboard(true)
     setDashboardError(null)
 
-    api.get('/api/dashboard', {
-      params: {
-        from: queryParams.from,
-        to: queryParams.to,
-        interval: queryParams.interval,
-        ...(queryParams.metrics ? { metrics: queryParams.metrics } : {}),
-      }
-    })
+    api
+      .get("/api/dashboard", {
+        params: {
+          from: queryParams.from,
+          to: queryParams.to,
+          interval: queryParams.interval,
+          ...(queryParams.metrics ? { metrics: queryParams.metrics } : {}),
+        },
+      })
       .then(({ data }) => {
         if (!active) return
         setDashboard(data)
       })
       .catch((err) => {
         if (!active) return
-        setDashboardError(err?.message || 'Error al cargar el dashboard')
+        setDashboardError(err?.message || "Error al cargar el dashboard")
       })
       .finally(() => {
         if (!active) return
         setIsLoadingDashboard(false)
       })
 
-    return () => { active = false }
+    return () => {
+      active = false
+    }
   }, [queryParams.from, queryParams.to, queryParams.interval, queryParams.metrics])
 
-  // Preparar datos para LineChart
+  useEffect(() => {
+    const controller = new AbortController()
+
+    const fetchLogs = async () => {
+      try {
+        setLogsSummary((prev) => ({ ...prev, loading: true, error: null }))
+
+        const response = await api.get("/api/logs", {
+          params: {
+            page: 1,
+            limit: 500,
+            sort: "timestamp",
+            order: "desc",
+            from: queryParams.from,
+            to: queryParams.to,
+          },
+          signal: controller.signal,
+        })
+
+        const raw = Array.isArray(response.data)
+          ? response.data
+          : Array.isArray(response.data?.data)
+          ? response.data.data
+          : []
+
+        setLogsSummary({
+          loading: false,
+          error: null,
+          logs: raw,
+        })
+      } catch (err) {
+        if (err?.name === "CanceledError") return
+        setLogsSummary({
+          loading: false,
+          error: err?.message || "No se pudieron cargar los logs",
+          logs: [],
+        })
+      }
+    }
+
+    fetchLogs()
+    return () => controller.abort()
+  }, [queryParams.from, queryParams.to])
+
+  // Preparar datos para Chart
   const lineChartData = useMemo(() => {
     const series = dashboard?.series ?? []
     if (!series.length) return { data: [], metricKeys: [] }
 
-    const labels = [...new Set(series.map(s => new Date(s.bucket).toISOString().slice(0, 19).replace('T', ' ')))].sort()
+    const formatBucket = (bucket) => {
+      const d = new Date(bucket)
+      if (queryParams.interval === "day") {
+        // Solo fecha: YYYY-MM-DD
+        return d.toISOString().slice(0, 10)
+      }
+      // Fecha + hora: YYYY-MM-DD HH:mm:ss
+      return d.toISOString().slice(0, 19).replace("T", " ")
+    }
+
+    const labels = [...new Set(series.map((s) => formatBucket(s.bucket)))].sort()
 
     const byMetric = series.reduce((acc, s) => {
-      ; (acc[s.metric_name] ||= []).push(s)
+      ;(acc[s.metric_name] ||= []).push(s)
       return acc
     }, {})
 
     const metricToMap = Object.fromEntries(
       Object.entries(byMetric).map(([metric, items]) => [
         metric,
-        new Map(items.map(i => [new Date(i.bucket).toISOString().slice(0, 19).replace('T', ' '), i]))
-      ])
+        new Map(items.map((i) => [formatBucket(i.bucket), i])),
+      ]),
     )
 
-    const rows = labels.map(label => {
+    const rows = labels.map((label) => {
       const row = { bucketLabel: label }
       for (const metric of Object.keys(byMetric)) {
         const point = metricToMap[metric].get(label)
         const val = point ? point[selectedMeasure] : undefined
-        row[metric] = (val ?? (selectedMeasure === 'count' ? 0 : null))
+        row[metric] = val ?? (selectedMeasure === "count" ? 0 : null)
       }
       return row
     })
 
     return { data: rows, metricKeys: Object.keys(byMetric) }
-  }, [dashboard, selectedMeasure])
+  }, [dashboard, selectedMeasure, queryParams.interval])
+
+  // Lista de métricas para los selects y las barras
+  const allMetricKeys = lineChartData.metricKeys
 
   const palette = [
-    '#635BFF', '#22c55e', '#f59e0b', '#ef4444', '#06b6d4',
-    '#a855f7', '#f43f5e', '#84cc16', '#eab308', '#3b82f6'
+    "#635BFF",
+    "#22c55e",
+    "#f59e0b",
+    "#ef4444",
+    "#06b6d4",
+    "#a855f7",
+    "#f43f5e",
+    "#84cc16",
+    "#eab308",
+    "#3b82f6",
   ]
 
   // Calcular cambios para métricas
   const totalLogsChange = dashboard?.totals?.totalLogs ? "+12.5%" : "0%"
   const anomaliesChange = dashboard?.totals?.totalAnomalies ? "-23.4%" : "0%"
+
+  // ---- Derivar datos para las nuevas cards a partir de /api/logs ----
+  const { logs: rawLogs, loading: loadingLogs } = logsSummary
+
+  const normalizedLogs = useMemo(() => {
+    if (!rawLogs?.length) return []
+
+    return rawLogs
+      .map((item) => {
+        const ts = item.timestamp || item.created_date || item.created_at || item.date || item.time
+        const server =
+          item.server_name || item.server || item.host || item.hostname || item.source || null
+        const metric = item.metric_name || item.metric || ""
+        const group = getMetricGroup(metric) // "critica" | "importante" | "media" | "operativa" | null
+
+        const priority =
+          item.priority ||
+          (group === "critica"
+            ? "Critical"
+            : group === "importante"
+            ? "Important"
+            : group === "media"
+            ? "Medium"
+            : group === "operativa"
+            ? "Operational"
+            : "Unknown")
+
+        return {
+          description: item.description || item.event_type || "",
+          metric,
+          group,
+          priority,
+          server,
+          timestamp: ts ? new Date(ts) : null,
+        }
+      })
+      .filter((l) => l.timestamp && !isNaN(l.timestamp.getTime()))
+  }, [rawLogs])
+
+  // 1) Agrupamos por descripción
+  const topErrorsData = useMemo(() => {
+    if (!normalizedLogs.length) return { list: [], total: 0 }
+
+    const counts = new Map()
+    let total = 0
+
+    for (const log of normalizedLogs) {
+      const key = log.description || "(no description)"
+      const prev = counts.get(key) || 0
+      counts.set(key, prev + 1)
+      total += 1
+    }
+
+    const list = Array.from(counts.entries())
+      .map(([message, count]) => ({
+        error_message: message,
+        count,
+        percentage: total ? (count / total) * 100 : 0,
+      }))
+      .sort((a, b) => b.count - a.count)
+
+    return { list, total }
+  }, [normalizedLogs])
+
+  // 2) Ultimos logs críticos/importantes
+  const lastCriticalEvents = useMemo(() => {
+    if (!normalizedLogs.length) return []
+
+    const critical = normalizedLogs
+      .filter(
+        (log) =>
+          ["critica", "importante"].includes(log.group) ||
+          ["Critical", "Important", "Alta"].includes(log.priority),
+      )
+      .sort((a, b) => b.timestamp - a.timestamp)
+
+    return critical.slice(0, 10).map((log) => ({
+      server_name: log.server,
+      priority: log.priority,
+      timestamp: log.timestamp,
+      description: log.description,
+      metric_name: log.metric,
+    }))
+  }, [normalizedLogs])
+
+  // 3) El más reciente dentro de los críticos
+  const lastUrgentLogTimestamp = lastCriticalEvents.length ? lastCriticalEvents[0].timestamp : null
 
   return (
     <div className="h-screen bg-background flex flex-col">
@@ -292,185 +456,206 @@ export const Home = () => {
       </header>
 
       {/* Content - Scrollable */}
-      <div className="flex-1 overflow-y-auto" style={{ scrollbarGutter: 'stable' }}>
+      <div className="flex-1 overflow-y-auto" style={{ scrollbarGutter: "stable" }}>
         <div className="container mx-auto px-6 py-6">
-        {/* Stats Pills */}
-        <div className="flex items-center gap-4 text-sm mb-6">
-          <div className="flex items-center gap-2">
-            <Activity className="w-4 h-4 text-blue-500" />
-            <span className="font-medium">{dashboard?.totals?.totalLogs ?? 0}</span>
-            <span className="text-gray-500">Total Logs</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-red-500" />
-            <span className="font-medium">{dashboard?.totals?.totalAnomalies ?? 0}</span>
-            <span className="text-gray-500">Anomalías</span>
-          </div>
-        </div>
-
-        <Tabs defaultValue="overview" className="space-y-6">
-          <TabsList className="bg-transparent border-b border-border w-full justify-start rounded-none p-0">
-            <TabsTrigger
-              value="overview"
-              className="data-[state=active]:border-b-2 data-[state=active]:border-blue-600 rounded-none"
-            >
-              Resumen
-            </TabsTrigger>
-            <TabsTrigger
-              value="reports"
-              className="data-[state=active]:border-b-2 data-[state=active]:border-blue-600 rounded-none"
-            >
-              <FileText className="w-4 h-4 mr-1.5" />
-              Reportes
-            </TabsTrigger>
-            <TabsTrigger
-              value="analysis"
-              className="data-[state=active]:border-b-2 data-[state=active]:border-blue-600 rounded-none"
-            >
-              <Sparkles className="w-4 h-4 mr-1.5" />
-              Workflow Analysis
-            </TabsTrigger>
-          </TabsList>
-
-          {/* Overview Tab */}
-          <TabsContent value="overview" className="space-y-6">
-            {/* KPI Cards */}
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              <Card className="border-gray-200 hover:shadow-md transition-shadow">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Total Logs</CardTitle>
-                  <Activity className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  {isLoadingDashboard ? (
-                    <Skeleton className="h-8 w-20" />
-                  ) : (
-                    <>
-                      <div className="text-2xl font-bold">{dashboard?.totals?.totalLogs ?? '-'}</div>
-                      <div className="flex items-center gap-1 mt-1">
-                        <TrendingUp className="h-3 w-3 text-emerald-500" />
-                        <p className="text-xs text-muted-foreground">
-                          <span className="text-emerald-600">{totalLogsChange}</span> del periodo pasado
-                        </p>
-                      </div>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-
-              <Card className="border-gray-200 hover:shadow-md transition-shadow">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Anomalías</CardTitle>
-                  <AlertCircle className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  {isLoadingDashboard ? (
-                    <Skeleton className="h-8 w-20" />
-                  ) : (
-                    <>
-                      <div className="text-2xl font-bold">{dashboard?.totals?.totalAnomalies ?? '-'}</div>
-                      <div className="flex items-center gap-1 mt-1">
-                        <TrendingDown className="h-3 w-3 text-emerald-500" />
-                        <p className="text-xs text-muted-foreground">
-                          <span className="text-emerald-600">{anomaliesChange}</span> vs Ayer
-                        </p>
-                      </div>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-
-              <Card className="border-gray-200 hover:shadow-md transition-shadow">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Servidores Activos</CardTitle>
-                  <Server className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  {isLoadingDashboard ? (
-                    <Skeleton className="h-8 w-20" />
-                  ) : (
-                    <>
-                      <div className="text-2xl font-bold">{dashboard?.top?.servers?.length ?? 0}</div>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Monitoreo {dashboard?.top?.servers?.length ?? 0} servidores
-                      </p>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-
-              <Card className="border-gray-200 hover:shadow-md transition-shadow">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Active Clients</CardTitle>
-                  <Users className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  {isLoadingDashboard ? (
-                    <Skeleton className="h-8 w-20" />
-                  ) : (
-                    <>
-                      <div className="text-2xl font-bold">{dashboard?.top?.clients?.length ?? 0}</div>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Clientes conectados
-                      </p>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
+          {/* Stats Pills */}
+          <div className="flex items-center gap-4 text-sm mb-6">
+            <div className="flex items-center gap-2">
+              <Activity className="w-4 h-4 text-blue-500" />
+              <span className="font-medium">{dashboard?.totals?.totalLogs ?? 0}</span>
+              <span className="text-gray-500">Total Logs</span>
             </div>
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-red-500" />
+              <span className="font-medium">{dashboard?.totals?.totalAnomalies ?? 0}</span>
+              <span className="text-gray-500">Anomalías</span>
+            </div>
+          </div>
 
-            {/* Quick Actions & My Issues */}
-            <div className="grid gap-6 md:grid-cols-2">
-              {/* Quick Actions Widget - Simplified */}
+          <Tabs defaultValue="overview" className="space-y-6">
+            <TabsList className="bg-transparent border-b border-border w-full justify-start rounded-none p-0">
+              <TabsTrigger
+                value="overview"
+                className="data-[state=active]:border-b-2 data-[state=active]:border-blue-600 rounded-none"
+              >
+                Resumen
+              </TabsTrigger>
+              <TabsTrigger
+                value="reports"
+                className="data-[state=active]:border-b-2 data-[state=active]:border-blue-600 rounded-none"
+              >
+                <FileText className="w-4 h-4 mr-1.5" />
+                Reportes
+              </TabsTrigger>
+              <TabsTrigger
+                value="analysis"
+                className="data-[state=active]:border-b-2 data-[state=active]:border-blue-600 rounded-none"
+              >
+                <Sparkles className="w-4 h-4 mr-1.5" />
+                Workflow Analysis
+              </TabsTrigger>
+            </TabsList>
+
+            {/* Overview Tab */}
+            <TabsContent value="overview" className="space-y-6">
+              {/* KPI Cards */}
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <Card className="border-gray-200 hover:shadow-md transition-shadow">
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Total Logs</CardTitle>
+                    <Activity className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    {isLoadingDashboard ? (
+                      <Skeleton className="h-8 w-20" />
+                    ) : (
+                      <>
+                        <div className="text-2xl font-bold">
+                          {dashboard?.totals?.totalLogs ?? "-"}
+                        </div>
+                        <div className="flex items
+-center gap-1 mt-1">
+                          <TrendingUp className="h-3 w-3 text-emerald-500" />
+                          <p className="text-xs text-muted-foreground">
+                            <span className="text-emerald-600">{totalLogsChange}</span> del
+                            periodo pasado
+                          </p>
+                        </div>
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card className="border-gray-200 hover:shadow-md transition-shadow">
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Anomalías</CardTitle>
+                    <AlertCircle className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    {isLoadingDashboard ? (
+                      <Skeleton className="h-8 w-20" />
+                    ) : (
+                      <>
+                        <div className="text-2xl font-bold">
+                          {dashboard?.totals?.totalAnomalies ?? "-"}
+                        </div>
+                        <div className="flex items-center gap-1 mt-1">
+                          <TrendingDown className="h-3 w-3 text-emerald-500" />
+                          <p className="text-xs text-muted-foreground">
+                            <span className="text-emerald-600">{anomaliesChange}</span> vs Ayer
+                          </p>
+                        </div>
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card className="border-gray-200 hover:shadow-md transition-shadow">
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Servidores Activos</CardTitle>
+                    <Server className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    {isLoadingDashboard ? (
+                      <Skeleton className="h-8 w-20" />
+                    ) : (
+                      <>
+                        <div className="text-2xl font-bold">
+                          {dashboard?.top?.servers?.length ?? 0}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Monitoreo {dashboard?.top?.servers?.length ?? 0} servidores
+                        </p>
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card className="border-gray-200 hover:shadow-md transition-shadow">
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Active Clients</CardTitle>
+                    <Users className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    {isLoadingDashboard ? (
+                      <Skeleton className="h-8 w-20" />
+                    ) : (
+                      <>
+                        <div className="text-2xl font-bold">
+                          {dashboard?.top?.clients?.length ?? 0}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Clientes conectados
+                        </p>
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Quick Actions & My Issues */}
+              <div className="grid gap-6 md:grid-cols-2">
+                {/* Quick Actions Widget - Simplified */}
+                <Card className="border-gray-200">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm font-medium flex items-center gap-2">
+                      <Zap className="w-4 h-4 text-blue-600" />
+                      Acciones rapidas
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    <Button
+                      variant="outline"
+                      className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
+                      onClick={() => openCreateTaskModal()}
+                    >
+                      <Plus className="w-4 h-4 mr-2 text-green-600" />
+                      Crear Tarea
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
+                      onClick={() =>
+                        openCreateTaskModal({
+                          defaultTab: "jira",
+                          defaultIssueType: "Bug",
+                          defaultPriority: "High",
+                        })
+                      }
+                    >
+                      <Bug className="w-4 h-4 mr-2 text-red-600" />
+                      Reportar Bug
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
+                      onClick={() =>
+                        openCreateTaskModal({
+                          defaultTab: "jira",
+                          defaultIssueType: "Story",
+                        })
+                      }
+                    >
+                      <BookOpen className="w-4 h-4 mr-2 text-purple-600" />
+                      Crear historia
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
+                      onClick={() => (window.location.href = "/my-tasks")}
+                    >
+                      <User className="w-4 h-4 mr-2 text-blue-600" />
+                      Ver todas las tareas
+                    </Button>
+                  </CardContent>
+                </Card>
+
+                {/* My Issues Widget */}
+                <MyIssuesWidget projectKey={selectedProject?.key} maxItems={5} />
+              </div>
+
+              {/* Recent Activity (mock) */}
               <Card className="border-gray-200">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-sm font-medium flex items-center gap-2">
-                    <Zap className="w-4 h-4 text-blue-600" />
-                    Quick Actions
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                    onClick={() => openCreateTaskModal()}
-                  >
-                    <Plus className="w-4 h-4 mr-2 text-green-600" />
-                    Create Task
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                    onClick={() => openCreateTaskModal({ defaultTab: 'jira', defaultIssueType: 'Bug', defaultPriority: 'High' })}
-                  >
-                    <Bug className="w-4 h-4 mr-2 text-red-600" />
-                    Report Bug
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                    onClick={() => openCreateTaskModal({ defaultTab: 'jira', defaultIssueType: 'Story' })}
-                  >
-                    <BookOpen className="w-4 h-4 mr-2 text-purple-600" />
-                    Create Story
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start text-sm h-9 border-gray-200 hover:bg-gray-50"
-                    onClick={() => window.location.href = '/my-tasks'}
-                  >
-                    <User className="w-4 h-4 mr-2 text-blue-600" />
-                    View All Tasks
-                  </Button>
-                </CardContent>
-              </Card>
-
-              {/* My Issues Widget */}
-              <MyIssuesWidget projectKey={selectedProject?.key} maxItems={5} />
-            </div>
-
-            {/* Recent Activity */}
-            <Card className="border-gray-200">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm font-medium flex items-center gap-2">
                     <Activity className="w-4 h-4" />
@@ -485,8 +670,12 @@ export const Home = () => {
                         <AlertCircle className="w-4 h-4 text-red-600" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-900">Critical log detected</p>
-                        <p className="text-xs text-gray-500 mt-0.5">api-server-03 • Memory usage exceeded 90%</p>
+                        <p className="text-sm font-medium text-gray-900">
+                          Critical log detected
+                        </p>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          api-server-03 • Memory usage exceeded 90%
+                        </p>
                         <p className="text-xs text-gray-400 mt-1">2 minutes ago</p>
                       </div>
                     </div>
@@ -498,7 +687,9 @@ export const Home = () => {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-gray-900">Task completed</p>
-                        <p className="text-xs text-gray-500 mt-0.5">María García completed "Update API documentation"</p>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          María García completed "Update API documentation"
+                        </p>
                         <p className="text-xs text-gray-400 mt-1">15 minutes ago</p>
                       </div>
                     </div>
@@ -510,7 +701,9 @@ export const Home = () => {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-gray-900">Server deployed</p>
-                        <p className="text-xs text-gray-500 mt-0.5">db-server-02 • Successfully deployed to production</p>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          db-server-02 • Successfully deployed to production
+                        </p>
                         <p className="text-xs text-gray-400 mt-1">1 hour ago</p>
                       </div>
                     </div>
@@ -522,7 +715,9 @@ export const Home = () => {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-gray-900">New team member</p>
-                        <p className="text-xs text-gray-500 mt-0.5">Carlos Pérez joined the DevOps team</p>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          Carlos Pérez joined the DevOps team
+                        </p>
                         <p className="text-xs text-gray-400 mt-1">3 hours ago</p>
                       </div>
                     </div>
@@ -530,247 +725,378 @@ export const Home = () => {
                 </CardContent>
               </Card>
 
-            {/* Time Series Chart */}
-            <Card className="border-gray-200">
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle>Metrics Over Time</CardTitle>
-                    <CardDescription>Track your metrics performance</CardDescription>
+              {/* Time Series Chart */}
+              <Card className="border-gray-200">
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle>Registros</CardTitle>
+                      <CardDescription>
+                        Resumen por bucket temporal y foco por métrica individual
+                      </CardDescription>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {/* Interval selector */}
+                      <select
+                        className="text-sm border border-gray-200 rounded-md px-3 py-1.5 outline-none focus:border-blue-500"
+                        value={queryParams.interval}
+                        onChange={(e) =>
+                          setQueryParams((prev) => ({ ...prev, interval: e.target.value }))
+                        }
+                      >
+                        <option value="day">Por Dia</option>
+                        <option value="hour">Por Hora</option>
+                      </select>
+
+                      {/* Measure selector */}
+                      <select
+                        className="text-sm border border-gray-200 rounded-md px-3 py-1.5 outline-none focus:border-blue-500"
+                        value={selectedMeasure}
+                        onChange={(e) => setSelectedMeasure(e.target.value)}
+                      >
+                        <option value="count">Total</option>
+                        <option value="avg_value">Promedio</option>
+                      </select>
+
+                      {/* Mode selector: stacked vs single metric */}
+                      <select
+                        className="text-sm border border-gray-200 rounded-md px-3 py-1.5 outline-none focus:border-blue-500"
+                        value={chartMode}
+                        onChange={(e) => setChartMode(e.target.value)}
+                      >
+                        <option value="stacked">Todas</option>
+                        <option value="single">Individual</option>
+                      </select>
+
+                      {/*In single mode, let user choose which metric to focus on */}
+                      {chartMode === "single" && (
+                        <select
+                          className="text-sm border border-gray-200 rounded-md px-3 py-1.5 outline-none focus:border-blue-500 max-w-xs"
+                          value={focusedMetric || ""}
+                          onChange={(e) => setFocusedMetric(e.target.value)}
+                        >
+                          <option value="">Todas las metricas</option>
+                          {allMetricKeys.map((key) => (
+                            <option key={key} value={key}>
+                              {prettyMetricName(key)}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <select
-                      className="text-sm border border-gray-200 rounded-md px-3 py-1.5 outline-none focus:border-blue-500"
-                      value={queryParams.interval}
-                      onChange={(e) => setQueryParams(prev => ({ ...prev, interval: e.target.value }))}
-                    >
-                      <option value="day">Daily</option>
-                      <option value="hour">Hourly</option>
-                    </select>
-                    <select
-                      className="text-sm border border-gray-200 rounded-md px-3 py-1.5 outline-none focus:border-blue-500"
-                      value={selectedMeasure}
-                      onChange={(e) => setSelectedMeasure(e.target.value)}
-                    >
-                      <option value="count">Count</option>
-                      <option value="avg_value">Average</option>
-                    </select>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                {isLoadingDashboard ? (
-                  <Skeleton className="h-64 w-full" />
-                ) : (
-                  <div style={{ width: '100%', height: 300 }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={lineChartData.data}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                        <XAxis
-                          dataKey="bucketLabel"
-                          stroke="#9ca3af"
-                          tick={{ fill: '#6b7280', fontSize: 12 }}
-                        />
-                        <YAxis stroke="#9ca3af" tick={{ fill: '#6b7280', fontSize: 12 }} />
-                        <Tooltip
-                          contentStyle={{
-                            backgroundColor: 'white',
-                            border: '1px solid #e5e7eb',
-                            borderRadius: '8px',
-                            boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
-                          }}
-                        />
-                        {lineChartData.metricKeys.map((key, idx) => (
-                          <Line
-                            key={key}
-                            name={prettyMetricName(key)}
-                            type="monotone"
-                            dataKey={key}
-                            stroke={palette[idx % palette.length]}
-                            dot={false}
-                            strokeWidth={2}
-                          />
+                </CardHeader>
+
+                <CardContent>
+                  {isLoadingDashboard ? (
+                    <Skeleton className="h-64 w-full" />
+                  ) : (
+                    <div style={{ width: "100%", height: 320 }}>
+                      <ResponsiveContainer width="100%" height="100%">
+                        {chartMode === "single" && focusedMetric ? (
+                          // Single-metric BAR view
+                          <BarChart data={lineChartData.data}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                            <XAxis
+                              dataKey="bucketLabel"
+                              stroke="#9ca3af"
+                              tick={{ fill: "#6b7280", fontSize: 12 }}
+                            />
+                            <YAxis
+                              stroke="#9ca3af"
+                              tick={{ fill: "#6b7280", fontSize: 12 }}
+                            />
+                            <Tooltip
+                              contentStyle={{
+                                backgroundColor: "white",
+                                border: "1px solid #e5e7eb",
+                                borderRadius: "8px",
+                                boxShadow:
+                                  "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+                              }}
+                            />
+                            <Bar
+                              key={focusedMetric}
+                              dataKey={focusedMetric}
+                              name={prettyMetricName(focusedMetric)}
+                              fill={
+                                palette[
+                                  allMetricKeys.indexOf(focusedMetric) % palette.length
+                                ]
+                              }
+                            />
+                          </BarChart>
+                        ) : (
+                          // Default: Stacked bar chart aggregating all metrics
+                          <BarChart data={lineChartData.data} stackOffset="none">
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                            <XAxis
+                              dataKey="bucketLabel"
+                              stroke="#9ca3af"
+                              tick={{ fill: "#6b7280", fontSize: 12 }}
+                            />
+                            <YAxis
+                              stroke="#9ca3af"
+                              tick={{ fill: "#6b7280", fontSize: 12 }}
+                            />
+                            <Tooltip
+                              contentStyle={{
+                                backgroundColor: "white",
+                                border: "1px solid #e5e7eb",
+                                borderRadius: "8px",
+                                boxShadow:
+                                  "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+                              }}
+                            />
+                            {allMetricKeys.map((key, idx) => (
+                              <Bar
+                                key={key}
+                                dataKey={key}
+                                name={prettyMetricName(key)}
+                                stackId="metrics"
+                                fill={palette[idx % palette.length]}
+                              />
+                            ))}
+                          </BarChart>
+                        )}
+                      </ResponsiveContainer>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <div className="grid gap-6 md:grid-cols-3">
+                {/* 1. Top Errors */}
+                <Card className="border-gray-200">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm font-medium flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-red-600" />
+                      Top Errors
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Most common errors, with count and percentage
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {loadingLogs ? (
+                      <div className="space-y-2">
+                        {[...Array(5)].map((_, i) => (
+                          <Skeleton key={i} className="h-6 w-full" />
                         ))}
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                      </div>
+                    ) : topErrorsData.list.length ? (
+                      <div className="space-y-2 text-sm">
+                        {topErrorsData.list.slice(0, 5).map((e, idx) => (
+                          <div
+                            key={idx}
+                            className="flex items-center justify-between gap-2"
+                          >
+                            <div className="flex-1 min-w-0">
+                              <p className="truncate text-gray-800">
+                                {e.error_message}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 flex-shrink-0">
+                              <Badge variant="outline" className="text-xs">
+                                {e.count}
+                              </Badge>
+                              <span className="text-xs text-gray-500">
+                                {e.percentage.toFixed(1)}%
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-sm text-gray-500">No error data</p>
+                    )}
+                  </CardContent>
+                </Card>
 
-            {/* Top Lists */}
-            <div className="grid gap-6 md:grid-cols-3">
-              {/* Top Servers */}
-              <Card className="border-gray-200">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-sm font-medium">Top Servers</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {isLoadingDashboard ? (
-                    <div className="space-y-2">
-                      {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-6 w-full" />)}
-                    </div>
-                  ) : dashboard?.top?.servers?.length ? (
-                    <div className="space-y-2">
-                      {dashboard.top.servers.slice(0, 5).map((s, idx) => (
-                        <div key={idx} className="flex items-center justify-between text-sm">
-                          <span className="text-gray-700">{s.server_name}</span>
-                          <Badge variant="outline" className="text-xs">{s.count}</Badge>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-gray-500">No data</p>
-                  )}
-                </CardContent>
-              </Card>
+                {/* 2. Last Critical Events */}
+                <Card className="border-gray-200">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm font-medium flex items-center gap-2">
+                      <Bell className="w-4 h-4 text-amber-600" />
+                      Ultimos registros criticos
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Los ultimos registros criticos por tiempo
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {loadingLogs ? (
+                      <div className="space-y-2">
+                        {[...Array(5)].map((_, i) => (
+                          <Skeleton key={i} className="h-6 w-full" />
+                        ))}
+                      </div>
+                    ) : lastCriticalEvents.length ? (
+                      <div className="space-y-2 text-xs">
+                        {lastCriticalEvents.map((event, idx) => (
+                          <div
+                            key={idx}
+                            className="flex flex-col border-b border-gray-100 pb-2 last:border-0 last:pb-0"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="font-medium text-gray-800">
+                                {event.metric_name
+                                  ? prettyMetricName
+                                    ? prettyMetricName(event.metric_name)
+                                    : event.metric_name
+                                  : "Unknown metric"}
+                              </span>
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] uppercase"
+                              >
+                                {event.priority || "N/A"}
+                              </Badge>
+                            </div>
+                            <span className="text-[11px] text-gray-500">
+                              {event.timestamp
+                                ? event.timestamp.toLocaleString()
+                                : "Unknown time"}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-sm text-gray-500">No critical events</p>
+                    )}
+                  </CardContent>
+                </Card>
 
-              {/* Top Clients */}
-              <Card className="border-gray-200">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-sm font-medium">Top Clients</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {isLoadingDashboard ? (
-                    <div className="space-y-2">
-                      {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-6 w-full" />)}
-                    </div>
-                  ) : dashboard?.top?.clients?.length ? (
-                    <div className="space-y-2">
-                      {dashboard.top.clients.slice(0, 5).map((c, idx) => (
-                        <div key={idx} className="flex items-center justify-between text-sm">
-                          <span className="text-gray-700">{c.client_name}</span>
-                          <Badge variant="outline" className="text-xs">{c.count}</Badge>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-gray-500">No data</p>
-                  )}
-                </CardContent>
-              </Card>
-
-              {/* Status Distribution */}
-              <Card className="border-gray-200">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-sm font-medium">Status Distribution</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {isLoadingDashboard ? (
-                    <div className="space-y-2">
-                      {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-6 w-full" />)}
-                    </div>
-                  ) : dashboard?.totals?.statuses?.length ? (
-                    <div className="space-y-2">
-                      {dashboard.totals.statuses.map((s, idx) => (
-                        <div key={idx} className="flex items-center justify-between text-sm">
-                          <span className="text-gray-700">{String(s.status)}</span>
-                          <Badge variant="outline" className="text-xs">{s.count}</Badge>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-gray-500">No data</p>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-          </TabsContent>
-
-          {/* Reports Tab */}
-          <TabsContent value="reports" className="space-y-4">
-            <ReportBuilder
-              report={currentReport}
-              onUpdate={setCurrentReport}
-              onGenerateWithAI={handleGenerateWithAI}
-              onPreview={handlePreviewReport}
-              onExport={handleExportReport}
-              isGenerating={isGeneratingReport}
-            />
-          </TabsContent>
-
-          {/* Analysis Tab - Workflow Analysis */}
-          <TabsContent value="analysis" className="space-y-6">
-            {/* Header con selector de proyecto */}
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-semibold flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-indigo-500" />
-                  Workflow Analysis
-                </h2>
-                <p className="text-sm text-gray-500 mt-1">
-                  Análisis del flujo de trabajo y detección de cuellos de botella con IA
-                </p>
+                {/* 3. Last Urgent Log Time */}
+                <Card className="border-gray-200">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm font-medium flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-indigo-600" />
+                      Cuando ocurrio el ultimo registro urgente?
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {loadingLogs ? (
+                      <Skeleton className="h-6 w-40" />
+                    ) : lastUrgentLogTimestamp ? (
+                      <div className="space-y-1">
+                        <p className="text-lg font-semibold text-gray-900">
+                          {lastUrgentLogTimestamp.toLocaleTimeString()}
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          {lastUrgentLogTimestamp.toLocaleDateString()} (
+                          {lastUrgentLogTimestamp.toLocaleString()})
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-gray-500">
+                        No hay registros urgentes en el periodo de tiempo seleccionado.
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
               </div>
-              <div className="flex items-center gap-3">
-                {jiraProjects.length > 0 && (
-                  <select
-                    className="text-sm border border-gray-200 rounded-md px-3 py-1.5 outline-none focus:border-indigo-500"
-                    value={selectedProject?.key || ''}
-                    onChange={(e) => {
-                      const project = jiraProjects.find(p => p.key === e.target.value)
-                      setSelectedProject(project)
+            </TabsContent>
+
+            {/* Reports Tab */}
+            <TabsContent value="reports" className="space-y-4">
+              <ReportBuilder
+                report={currentReport}
+                onUpdate={setCurrentReport}
+                onGenerateWithAI={handleGenerateWithAI}
+                onPreview={handlePreviewReport}
+                onExport={handleExportReport}
+                isGenerating={isGeneratingReport}
+              />
+            </TabsContent>
+
+            {/* Analysis Tab - Workflow Analysis */}
+            <TabsContent value="analysis" className="space-y-6">
+              {/* Header con selector de proyecto */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-lg font-semibold flex items-center gap-2">
+                    <Sparkles className="w-5 h-5 text-indigo-500" />
+                    Workflow Analysis
+                  </h2>
+                  <p className="text-sm text-gray-500 mt-1">
+                    Análisis del flujo de trabajo y detección de cuellos de botella con IA
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  {jiraProjects.length > 0 && (
+                    <select
+                      className="text-sm border border-gray-200 rounded-md px-3 py-1.5 outline-none focus:border-indigo-500"
+                      value={selectedProject?.key || ""}
+                      onChange={(e) => {
+                        const project = jiraProjects.find((p) => p.key === e.target.value)
+                        setSelectedProject(project)
+                      }}
+                    >
+                      {jiraProjects.map((p) => (
+                        <option key={p.key} value={p.key}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      loadWorkflowAnalysis()
+                      loadWorkflowSuggestions()
                     }}
+                    disabled={isLoadingWorkflow}
                   >
-                    {jiraProjects.map(p => (
-                      <option key={p.key} value={p.key}>{p.name}</option>
-                    ))}
-                  </select>
-                )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    loadWorkflowAnalysis()
-                    loadWorkflowSuggestions()
-                  }}
-                  disabled={isLoadingWorkflow}
-                >
-                  <RefreshCw className={`w-4 h-4 mr-2 ${isLoadingWorkflow ? 'animate-spin' : ''}`} />
-                  Actualizar
-                </Button>
+                    <RefreshCw
+                      className={`w-4 h-4 mr-2 ${
+                        isLoadingWorkflow ? "animate-spin" : ""
+                      }`}
+                    />
+                    Actualizar
+                  </Button>
+                </div>
               </div>
-            </div>
 
-            {/* Workflow Graph */}
-            {isLoadingWorkflow ? (
-              <Card className="border-gray-200">
-                <CardContent className="py-12">
-                  <div className="flex flex-col items-center justify-center">
-                    <RefreshCw className="w-8 h-8 text-indigo-500 animate-spin mb-4" />
-                    <p className="text-sm text-gray-500">Analizando workflow...</p>
-                  </div>
-                </CardContent>
-              </Card>
-            ) : (
-              <WorkflowGraph
-                graph={workflowGraph}
-                onNodeClick={(node) => {
-                  console.log('Node clicked:', node)
+              {/* Workflow Graph */}
+              {isLoadingWorkflow ? (
+                <Card className="border-gray-200">
+                  <CardContent className="py-12">
+                    <div className="flex flex-col items-center justify-center">
+                      <RefreshCw className="w-8 h-8 text-indigo-500 animate-spin mb-4" />
+                      <p className="text-sm text-gray-500">Analizando workflow...</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : (
+                <WorkflowGraph
+                  graph={workflowGraph}
+                  onNodeClick={(node) => {
+                    console.log("Node clicked:", node)
+                  }}
+                />
+              )}
+
+              {/* Suggestions Panel */}
+              <SuggestionsPanel
+                suggestions={workflowSuggestions}
+                isLoading={isLoadingWorkflow}
+                onApplySuggestion={(suggestion) => {
+                  console.log("Apply suggestion:", suggestion)
                 }}
               />
-            )}
-
-            {/* Suggestions Panel */}
-            <SuggestionsPanel
-              suggestions={workflowSuggestions}
-              isLoading={isLoadingWorkflow}
-              onApplySuggestion={(suggestion) => {
-                console.log('Apply suggestion:', suggestion)
-              }}
-            />
-          </TabsContent>
-        </Tabs>
+            </TabsContent>
+          </Tabs>
         </div>
       </div>
 
       {/* Quick Actions Modals */}
       <CreateTaskModal
         open={createTaskModal.open}
-        onOpenChange={(open) => open ? null : closeCreateTaskModal()}
+        onOpenChange={(open) => (open ? null : closeCreateTaskModal())}
         onTaskCreated={() => {
-          // Refresh dashboard or show success message
-          console.log('Task created successfully!');
+          console.log("Task created successfully!")
         }}
         defaultTab={createTaskModal.defaultTab}
         defaultIssueType={createTaskModal.defaultIssueType}
