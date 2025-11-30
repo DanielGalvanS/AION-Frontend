@@ -59,7 +59,7 @@ import {
 } from "lucide-react"
 
 // Workflow Analysis Components
-import { WorkflowGraph } from "@/components/workflow-analysis/WorkflowGraph"
+import { WorkflowFlowGraph } from "@/components/workflow-analysis/WorkflowFlowGraph"
 import { SuggestionsPanel } from "@/components/workflow-analysis/SuggestionsPanel"
 import { useWorkflowAnalysis } from "@/hooks/useWorkflowAnalysis"
 
@@ -91,14 +91,41 @@ export const Home = () => {
     defaultPriority: 'Medium'
   })
 
-  // Workflow Analysis
+  // Workflow Analysis - con datos reales de Jira
   const {
-    graph: workflowGraph,
-    suggestions: workflowSuggestions,
-    isLoading: isLoadingWorkflow,
-    loadAnalysis: loadWorkflowAnalysis,
-    loadSuggestions: loadWorkflowSuggestions
+    workflow,
+    nodes,
+    edges,
+    metrics,
+    suggestions,
+    loading: isLoadingWorkflow,
+    error: workflowError,
+    refetch: refetchWorkflow
   } = useWorkflowAnalysis(selectedProject?.key)
+
+  // Convertir datos del backend al formato que WorkflowFlowGraph espera
+  const workflowSprints = useMemo(() => {
+    if (!workflow) return []
+
+    return [{
+      id: 'current',
+      name: 'Análisis Actual',
+      startDate: new Date().toISOString().split('T')[0],
+      endDate: new Date().toISOString().split('T')[0],
+      isCurrent: true,
+      workflow: {
+        nodes: nodes,
+        edges: edges,
+        metrics: metrics || {}
+      }
+    }]
+  }, [workflow, nodes, edges, metrics])
+
+  const [currentSprintId, setCurrentSprintId] = useState('current')
+
+  const handleSprintChange = (sprintId) => {
+    setCurrentSprintId(sprintId)
+  }
 
   // Reports - con datos mock
   const [isGeneratingReport, setIsGeneratingReport] = useState(false)
@@ -720,10 +747,7 @@ export const Home = () => {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => {
-                    loadWorkflowAnalysis()
-                    loadWorkflowSuggestions()
-                  }}
+                  onClick={() => refetchWorkflow()}
                   disabled={isLoadingWorkflow}
                 >
                   <RefreshCw className={`w-4 h-4 mr-2 ${isLoadingWorkflow ? 'animate-spin' : ''}`} />
@@ -743,8 +767,10 @@ export const Home = () => {
                 </CardContent>
               </Card>
             ) : (
-              <WorkflowGraph
-                graph={workflowGraph}
+              <WorkflowFlowGraph
+                sprints={workflowSprints}
+                currentSprintId={currentSprintId}
+                onSprintChange={handleSprintChange}
                 onNodeClick={(node) => {
                   console.log('Node clicked:', node)
                 }}
@@ -753,7 +779,7 @@ export const Home = () => {
 
             {/* Suggestions Panel */}
             <SuggestionsPanel
-              suggestions={workflowSuggestions}
+              suggestions={suggestions}
               isLoading={isLoadingWorkflow}
               onApplySuggestion={(suggestion) => {
                 console.log('Apply suggestion:', suggestion)

@@ -84,16 +84,45 @@ export default function Integrations() {
   const checkJiraConnection = async () => {
     try {
       setJiraStatus(prev => ({ ...prev, loading: true }));
-      const response = await jiraService.testConnection();
 
-      setJiraStatus({
-        connected: true,
-        loading: false,
-        user: response.user,
-        cloudId: response.cloudId
-      });
+      // Obtener lista de sitios (no valida tokens)
+      const sitesResponse = await api.get('/api/integrations/jira/sites');
+
+      if (sitesResponse.data.sites.length === 0) {
+        // No hay sitios
+        setJiraStatus({
+          connected: false,
+          loading: false,
+          user: null,
+          cloudId: null
+        });
+        return;
+      }
+
+      // Hay sitios, intentar test de conexión
+      try {
+        const testResponse = await jiraService.testConnection();
+
+        setJiraStatus({
+          connected: true,
+          loading: false,
+          user: testResponse.user,
+          cloudId: testResponse.cloudId
+        });
+      } catch (testError) {
+        // Test falló, pero hay sitios (probablemente inválidos)
+        console.warn('Sitios encontrados pero con tokens inválidos:', testError);
+        setJiraStatus({
+          connected: false,
+          loading: false,
+          user: null,
+          cloudId: null,
+          error: 'Sitios encontrados pero con tokens inválidos'
+        });
+      }
+
     } catch (err) {
-      console.error('Jira not connected:', err);
+      console.error('Error checking Jira:', err);
       setJiraStatus({
         connected: false,
         loading: false,

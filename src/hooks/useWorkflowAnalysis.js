@@ -1,157 +1,75 @@
-import { useState, useCallback, useEffect } from 'react'
-import { workflowService } from '@/services/api/workflowService'
+import { useState, useEffect, useCallback } from 'react'
+import { workflowService } from '@/services/workflowService'
 
 /**
- * Hook para análisis de workflows de Jira
+ * Hook para obtener y gestionar el análisis de workflow de Jira
+ * Conecta con el nuevo endpoint del backend /api/jira/workflow/analysis
  *
- * @param {string} projectKey - Key del proyecto Jira
- * @param {Object} options - Opciones de filtro
+ * @param {string} projectKey - Key del proyecto de Jira
+ * @param {string} sprintId - ID del sprint (opcional)
+ * @returns {Object} { data, loading, error, refetch }
  *
  * @example
- * const {
- *   graph,
- *   bottlenecks,
- *   suggestions,
- *   loadAnalysis,
- *   askQuestion
- * } = useWorkflowAnalysis('ABC', { dateFrom: '2024-01-01' })
+ * const { data, loading, error, refetch } = useWorkflowAnalysis('AION', '123')
+ *
+ * // data.workflow.nodes - Nodos del grafo
+ * // data.workflow.edges - Conexiones
+ * // data.workflow.metrics - Métricas calculadas
+ * // data.suggestions - Sugerencias de IA (vacío por ahora)
  */
-export function useWorkflowAnalysis(projectKey, options = {}) {
-  const [graph, setGraph] = useState(null)
-  const [bottlenecks, setBottlenecks] = useState([])
-  const [timeMetrics, setTimeMetrics] = useState(null)
-  const [cycleVariability, setCycleVariability] = useState(null)
-  const [suggestions, setSuggestions] = useState([])
-  const [isLoading, setIsLoading] = useState(false)
+export function useWorkflowAnalysis(projectKey, sprintId = null) {
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
-  /**
-   * Carga el análisis completo del workflow
-   */
-  const loadAnalysis = useCallback(async (opts = options) => {
-    if (!projectKey) return
-
-    setIsLoading(true)
-    setError(null)
-
-    try {
-      // Cargar en paralelo para mejor performance
-      const [graphData, bottleneckData, metricsData, variabilityData] = await Promise.all([
-        workflowService.getWorkflowGraph(projectKey),
-        workflowService.detectBottlenecks(projectKey, opts),
-        workflowService.getTimeMetrics(projectKey, opts),
-        workflowService.getCycleTimeVariability(projectKey, opts)
-      ])
-
-      setGraph(graphData)
-      setBottlenecks(bottleneckData.bottlenecks || [])
-      setTimeMetrics(metricsData)
-      setCycleVariability(variabilityData)
-    } catch (err) {
-      setError(err.message || 'Error al cargar análisis')
-    } finally {
-      setIsLoading(false)
-    }
-  }, [projectKey, options])
-
-  /**
-   * Obtiene sugerencias de optimización de la IA
-   */
-  const loadSuggestions = useCallback(async () => {
-    if (!projectKey) return
-
-    try {
-      const data = await workflowService.getAISuggestions(projectKey)
-      setSuggestions(data.suggestions || [])
-      return data.suggestions
-    } catch (err) {
-      console.error('Error loading suggestions:', err)
-      return []
-    }
-  }, [projectKey])
-
-  /**
-   * Pregunta a la IA sobre el workflow
-   */
-  const askQuestion = useCallback(async (question) => {
+  const fetchWorkflowAnalysis = useCallback(async () => {
     if (!projectKey) {
-      throw new Error('No project selected')
+      setLoading(false)
+      return
     }
 
-    setIsLoading(true)
     try {
-      const answer = await workflowService.askAboutWorkflow(projectKey, question)
-      return answer
+      setLoading(true)
+      setError(null)
+
+      const result = await workflowService.getWorkflowAnalysis(
+        projectKey,
+        sprintId
+      )
+
+      setData(result)
     } catch (err) {
-      setError(err.message)
-      throw err
+      console.error('Error fetching workflow analysis:', err)
+      setError(err.message || 'Error al cargar análisis de workflow')
     } finally {
-      setIsLoading(false)
+      setLoading(false)
     }
-  }, [projectKey])
+  }, [projectKey, sprintId])
 
-  /**
-   * Compara con otro período
-   */
-  const comparePeriods = useCallback(async (period1, period2) => {
-    if (!projectKey) return null
-
-    setIsLoading(true)
-    try {
-      const comparison = await workflowService.compareWorkflows(projectKey, period1, period2)
-      return comparison
-    } catch (err) {
-      setError(err.message)
-      throw err
-    } finally {
-      setIsLoading(false)
-    }
-  }, [projectKey])
-
-  /**
-   * Recarga solo el grafo
-   */
-  const refreshGraph = useCallback(async () => {
-    if (!projectKey) return
-    try {
-      const data = await workflowService.getWorkflowGraph(projectKey)
-      setGraph(data)
-    } catch (err) {
-      console.error('Error refreshing graph:', err)
-    }
-  }, [projectKey])
-
-  // Auto-load cuando cambia el proyecto
   useEffect(() => {
-    if (projectKey) {
-      loadAnalysis()
-    }
-  }, [projectKey])
+    fetchWorkflowAnalysis()
+  }, [fetchWorkflowAnalysis])
 
   return {
-    // Estado
-    graph,
-    bottlenecks,
-    timeMetrics,
-    cycleVariability,
-    suggestions,
-    isLoading,
+    // Datos principales
+    data,
+    loading,
     error,
+    refetch: fetchWorkflowAnalysis,
 
-    // Acciones
-    loadAnalysis,
-    loadSuggestions,
-    askQuestion,
-    comparePeriods,
-    refreshGraph,
+    // Acceso directo a partes comunes
+    workflow: data?.workflow || null,
+    nodes: data?.workflow?.nodes || [],
+    edges: data?.workflow?.edges || [],
+    metrics: data?.workflow?.metrics || null,
+    suggestions: data?.suggestions || [],
+    sprint: data?.sprint || null,
 
-    // Helpers
-    hasData: !!graph,
-    hasBottlenecks: bottlenecks.length > 0,
-    hasSuggestions: suggestions.length > 0,
-
-    // Métricas calculadas
-    avgCycleTime: timeMetrics?.avgCycleTime,
-    totalIssuesAnalyzed: timeMetrics?.totalIssues
+    // Helpers útiles
+    hasData: !!data,
+    hasBottlenecks: data?.workflow?.nodes?.some(n => n.isBottleneck) || false,
+    hasSuggestions: (data?.suggestions?.length || 0) > 0,
+    totalIssues: data?.meta?.totalIssues || 0,
+    analyzedAt: data?.meta?.analyzedAt || null
   }
 }
