@@ -1,81 +1,198 @@
 import { api, baseURL } from '@/lib/apiClient'
+import { supabase } from '@/lib/supabaseClient'
 
-// Endpoint del chat AI (mismo que usaba el chat viejo)
-const CHAT_ENDPOINT = baseURL !== "/api" ? `${baseURL}/api/ai/chat` : "/api/ai/chat"
+const CHAT_API_BASE = baseURL !== '/api' ? `${baseURL}/api/chat` : '/api/chat'
+
+async function buildAuthHeaders(extra = {}) {
+  const { data } = await supabase.auth.getSession()
+  const token = data.session?.access_token
+
+  return {
+    ...extra,
+    ...(token ? { Authorization: `Bearer ${token}` } : {})
+  }
+}
+
+async function streamChatRequest({ conversationId, message, signal }, { onChunk, onComplete, onError } = {}) {
+  if (!conversationId) {
+    const error = new Error('conversationId es requerido')
+    onError?.(error)
+    throw error
+  }
+
+  if (!message) {
+    const error = new Error('message es requerido')
+    onError?.(error)
+    throw error
+  }
+
+  const headers = await buildAuthHeaders({ 'Content-Type': 'application/json' })
+
+  const response = await fetch(`${CHAT_API_BASE}/message`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ conversation_id: conversationId, message }),
+    signal
+  })
+
+  if (!response.ok) {
+    const errorBody = await response.text().catch(() => response.statusText)
+    const error = new Error(`API error (${response.status}): ${errorBody}`)
+    onError?.(error)
+    throw error
+  }
+
+  if (!response.body) {
+    const error = new Error('El servidor no envió un stream SSE válido')
+    onError?.(error)
+    throw error
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  const processEvent = (event) => {
+    if (!event.startsWith('data:')) {
+      return
+    }
+
+    const payload = event.slice(5).trim()
+    if (!payload) return
+
+    if (payload === '[DONE]') {
+      onComplete?.()
+      throw Symbol.for('SSE_COMPLETE')
+    }
+
+    let parsed
+    try {
+      parsed = JSON.parse(payload)
+    } catch (err) {
+      console.warn('No se pudo parsear chunk SSE', err, payload)
+      return
+    }
+
+    if (parsed.type === 'error') {
+      const error = new Error(parsed.text || 'Error en el asistente')
+      onError?.(error)
+      throw error
+    }
+
+    onChunk?.(parsed)
+  }
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+
+      buffer += decoder.decode(value, { stream: true })
+
+      let boundary
+      while ((boundary = buffer.indexOf('\n\n')) !== -1) {
+        const rawEvent = buffer.slice(0, boundary).trim()
+        buffer = buffer.slice(boundary + 2)
+
+        if (rawEvent) {
+          processEvent(rawEvent)
+        }
+      }
+    }
+
+    if (buffer.trim()) {
+      processEvent(buffer.trim())
+    }
+
+    onComplete?.()
+  } catch (error) {
+    if (error === Symbol.for('SSE_COMPLETE') || error?.name === 'AbortError') {
+      return
+    }
+    onError?.(error)
+    throw error
+  } finally {
+    if (reader.releaseLock) {
+      reader.releaseLock()
+    }
+  }
+}
 
 /**
- * Chat Service - Comunicación con el chatbot de IA
- * Usa el endpoint existente /api/ai/chat del backend
- * Los chats NO son persistentes por ahora
+ * Chat Service - Comunicación con el chatbot de IA vía API propia con SSE
  */
 export const chatService = {
   /**
-   * Envía un mensaje al chatbot y recibe una respuesta
-   * @param {Object} params
-   * @param {string} params.message - Mensaje del usuario
-   * @param {Object} params.context - Contexto adicional (proyecto actual, etc.)
-   * @returns {Promise<AIResponse>}
+   * Obtiene o crea una conversación
    */
-  sendMessage: async ({ message, context = {} }) => {
-    try {
-      const response = await fetch(CHAT_ENDPOINT, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ message })
-      })
+  upsertConversation: async ({ conversationId } = {}) => {
+    const payload = conversationId ? { conversation_id: conversationId } : {}
+    const { data } = await api.post('/api/chat/conversations', payload)
+    return data.conversation
+  },
 
-      if (!response.ok) {
-        const errorBody = await response.text()
-        throw new Error(`API error (${response.status}): ${errorBody}`)
+  /**
+   * Recupera los mensajes históricos de una conversación
+   */
+  getConversationMessages: async (conversationId) => {
+    if (!conversationId) return []
+    const { data } = await api.get(`/api/chat/conversations/${conversationId}/messages`)
+    return data.messages || []
+  },
+
+  /**
+   * Marca una conversación como inactiva
+   */
+  deleteConversation: async (conversationId) => {
+    if (!conversationId) return
+    await api.delete(`/api/chat/conversations/${conversationId}`)
+  },
+
+  /**
+   * Envía un mensaje y espera a tener la respuesta completa (internamente usa streaming)
+   */
+  sendMessage: async ({ conversationId, message, context: _context = {}, signal } = {}) => {
+    let content = ''
+    const events = []
+
+    await streamChatRequest(
+      { conversationId, message, signal },
+      {
+        onChunk: (chunk) => {
+          if (chunk?.type === 'event') {
+            events.push({
+              text: chunk.text,
+              tool: chunk.tool,
+              timestamp: new Date().toISOString()
+            })
+            return
+          }
+
+          if (chunk?.type !== 'assistant') return
+          const text = chunk.text ?? chunk.message
+          if (typeof text === 'string') {
+            content += text
+          }
+        }
       }
+    )
 
-      const data = await response.json()
-
-      // Adaptar la respuesta al formato estructurado
-      return {
-        type: 'text',
-        content: data.reply,
-        timestamp: new Date().toISOString()
-      }
-    } catch (error) {
-      console.error('Error in sendMessage:', error)
-      throw error
+    return {
+      type: 'text',
+      content,
+      metadata: events.length ? { events } : undefined,
+      timestamp: new Date().toISOString()
     }
   },
 
   /**
-   * Envía mensaje con streaming de respuesta
+   * Envía un mensaje y procesa la respuesta en streaming
    */
-  sendMessageStream: async ({ message, context = {} }, { onChunk, onComplete, onError }) => {
-    try {
-      const response = await fetch('/api/chat/stream', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify({ message, context })
-      })
-
-      if (!response.ok) throw new Error('Stream request failed')
-
-      const reader = response.body.getReader()
-      const decoder = new TextDecoder()
-
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-
-        const chunk = decoder.decode(value, { stream: true })
-        onChunk?.({ type: 'text', content: chunk })
-      }
-
-      onComplete?.()
-    } catch (error) {
-      onError?.(error)
-    }
+  sendMessageStream: async ({ conversationId, message, context: _context = {}, signal } = {}, callbacks = {}) => {
+    await streamChatRequest(
+      { conversationId, message, signal },
+      callbacks
+    )
   },
 
   /**
