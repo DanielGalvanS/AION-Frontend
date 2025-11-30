@@ -36,12 +36,14 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
   const {
     messages,
     isLoading,
+    isBootstrapping,
     error,
     suggestions,
     sendMessage,
     executeAction,
     clearMessages
-  } = useChatbot({ context })
+  } = useChatbot({ context, useStreaming: true })
+  const hasStreamingAssistant = messages.some(msg => msg.role === 'assistant' && msg.isStreaming)
 
   // Auto-scroll cuando hay nuevos mensajes
   useEffect(() => {
@@ -72,7 +74,7 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!input.trim() || isLoading) return
+    if (!input.trim() || isLoading || isBootstrapping) return
 
     const text = input.trim()
     setInput('')
@@ -106,6 +108,8 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
     'Muéstrame métricas del sprint',
     'Analiza el workflow'
   ]
+
+  const isBusy = isLoading || isBootstrapping
 
   return (
     <div className={`fixed ${positionClasses[position]} z-50`}>
@@ -176,7 +180,12 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
 
           {/* Messages Area */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gradient-to-b from-gray-50 to-white">
-            {messages.length === 0 ? (
+            {isBootstrapping ? (
+              <div className="flex items-center justify-center gap-3 py-8 text-sm text-gray-500">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Preparando tu conversación...
+              </div>
+            ) : messages.length === 0 ? (
               <div className="text-center py-6 animate-fadeIn">
                 <div className="relative inline-block mb-4">
                   <Sparkles className="w-14 h-14 text-purple-300" />
@@ -222,7 +231,7 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
             )}
 
             {/* Typing indicator - limpio y minimalista */}
-            {isLoading && (
+            {isLoading && !hasStreamingAssistant && (
               <div className="flex gap-3 animate-fadeIn">
                 <div className="flex-shrink-0">
                   <div className="w-8 h-8 rounded-full bg-gradient-to-br from-slate-500 via-indigo-500 to-indigo-600 flex items-center justify-center shadow-md">
@@ -283,7 +292,7 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   placeholder="Escribe tu mensaje..."
-                  disabled={isLoading}
+                  disabled={isBusy}
                   className="
                     pr-4 rounded-xl border-gray-200
                     focus:border-indigo-400 focus:ring-indigo-400/20
@@ -294,7 +303,7 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
               </div>
               <Button
                 type="submit"
-                disabled={isLoading || !input.trim()}
+                disabled={isBusy || !input.trim()}
                 className="
                   bg-indigo-600 hover:bg-indigo-700
                   rounded-xl px-4

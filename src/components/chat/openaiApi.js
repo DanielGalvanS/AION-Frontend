@@ -1,27 +1,37 @@
-import { baseURL } from "@/lib/apiClient";
+import { chatService } from '@/services/api/chatService'
 
-// Construir el endpoint completo del chat
-const CHAT_ENDPOINT = baseURL !== "/api" ? `${baseURL}/api/ai/chat` : "http://localhost:8080/api/ai/chat";
+let floatingConversationId = null
+
+const ensureConversation = async () => {
+  if (floatingConversationId) {
+    return floatingConversationId
+  }
+
+  const conversation = await chatService.upsertConversation()
+  floatingConversationId = conversation.id
+  return floatingConversationId
+}
 
 export async function sendChatMessage(messages) {
   try {
-    const response = await fetch(CHAT_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        message: messages[messages.length - 1].content
-      })
-    });
-    if (!response.ok) {
-      const errorBody = await response.text();
-      throw new Error(`Backend API error (${response.status}): ${errorBody}`);
+    if (!messages || messages.length === 0) {
+      throw new Error('No hay mensajes para enviar')
     }
-    const data = await response.json();
-    return data.reply;
+
+    const lastMessage = messages[messages.length - 1]
+    const conversationId = await ensureConversation()
+    const response = await chatService.sendMessage({
+      conversationId,
+      message: lastMessage.content
+    })
+
+    return response.content
   } catch (error) {
-    console.error("Error in sendChatMessage:", error);
-    throw error;
+    console.error('Error in sendChatMessage:', error)
+    throw error
   }
+}
+
+export function resetFloatingChatConversation() {
+  floatingConversationId = null
 }

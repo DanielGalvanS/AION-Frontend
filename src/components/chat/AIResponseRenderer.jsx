@@ -1,7 +1,6 @@
 import React from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import {
   Table,
   TableBody,
@@ -10,6 +9,8 @@ import {
   TableHeader,
   TableRow
 } from '@/components/ui/table'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import {
   BarChart,
   Bar,
@@ -51,7 +52,7 @@ const COLORS = ['#6366f1', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ef4444'
 export function AIResponseRenderer({ response, onAction }) {
   if (!response) return null
 
-  const { type, content, data, actions, metadata } = response
+  const { type, content, data, actions } = response
 
   switch (type) {
     case 'text':
@@ -87,11 +88,40 @@ export function AIResponseRenderer({ response, onAction }) {
 // ============ Componentes de tipo de respuesta ============
 
 function TextResponse({ content }) {
+  if (!content) return null
+
   return (
-    <div className="prose prose-sm max-w-none text-gray-700">
-      {content.split('\n').map((line, i) => (
-        <p key={i} className="mb-2 last:mb-0">{line}</p>
-      ))}
+    <div className="prose prose-sm max-w-none text-gray-700 prose-headings:text-gray-800 prose-strong:text-gray-900">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          p: (props) => (
+            <p className="mb-2 last:mb-0 leading-relaxed" {...props} />
+          ),
+          ol: (props) => (
+            <ol className="list-decimal pl-5 mb-2 space-y-1 text-gray-700" {...props} />
+          ),
+          ul: (props) => (
+            <ul className="list-disc pl-5 mb-2 space-y-1 text-gray-700" {...props} />
+          ),
+          li: (props) => (
+            <li className="leading-relaxed" {...props} />
+          ),
+          code: ({ className, children, ...props }) => (
+            <code
+              className={`px-1.5 py-0.5 rounded-md bg-slate-100 text-[12px] ${className || ''}`}
+              {...props}
+            >
+              {children}
+            </code>
+          ),
+          strong: (props) => (
+            <strong className="text-gray-900" {...props} />
+          )
+        }}
+      >
+        {content}
+      </ReactMarkdown>
     </div>
   )
 }
@@ -261,9 +291,8 @@ function KPIResponse({ kpis }) {
           <div className="text-xs text-gray-500">{kpi.label}</div>
           <div className="text-lg font-bold mt-1">{kpi.value}</div>
           {kpi.change && (
-            <div className={`flex items-center text-xs mt-1 ${
-              kpi.change > 0 ? 'text-green-600' : 'text-red-600'
-            }`}>
+            <div className={`flex items-center text-xs mt-1 ${kpi.change > 0 ? 'text-green-600' : 'text-red-600'
+              }`}>
               {kpi.change > 0 ? (
                 <TrendingUp className="w-3 h-3 mr-1" />
               ) : (
