@@ -113,11 +113,6 @@ export const LogsTable = () => {
 
   const { createNotification } = useNotifications();
 
-  const assignees = [
-    "Fernando Rocha Martínez",
-    "Juan Daniel Vazquez",
-  ];
-
   const getInitials = (name) => {
     if (!name) return "";
     const parts = name.trim().split(/\s+/);
@@ -599,15 +594,10 @@ export const LogsTable = () => {
           <Table>
             <TableHeader>
               <TableRow className="border-gray-200 hover:bg-transparent">
-                <TableHead className="text-xs font-medium">
-                  {renderSortLabel("Métrica", "metric_name")}
-                </TableHead>
-                <TableHead className="text-xs font-medium">Descripción</TableHead>
-                <TableHead className="text-xs font-medium">
-                  {renderSortLabel("Fecha", "timestamp")}
-                </TableHead>
-                <TableHead className="text-xs font-medium">Prioridad</TableHead>
-                <TableHead className="text-xs font-medium">Responsable</TableHead>
+                <TableHead className="text-xs font-medium">{renderSortLabel("Metric", "metric_name")}</TableHead>
+                <TableHead className="text-xs font-medium">Description</TableHead>
+                <TableHead className="text-xs font-medium">{renderSortLabel("Date", "timestamp")}</TableHead>
+                <TableHead className="text-xs font-medium">Priority</TableHead>
                 <TableHead className="w-[50px]"></TableHead>
               </TableRow>
             </TableHeader>
