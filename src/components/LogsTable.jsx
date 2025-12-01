@@ -670,35 +670,6 @@ export const LogsTable = () => {
                           <ChevronDown className="h-3 w-3 text-gray-500 flex-shrink-0" />
                         </button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start" className="w-48">
-                        <DropdownMenuItem
-                          onClick={() => {
-                            setLogs((prev) =>
-                              prev.map((l) => (l.id === log.id ? { ...l, encargado: null } : l))
-                            );
-                          }}
-                        >
-                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gray-300 text-[10px] font-semibold mr-2">
-                            UN
-                          </span>
-                          Sin asignar
-                        </DropdownMenuItem>
-                        {assignees.map((name) => (
-                          <DropdownMenuItem
-                            key={name}
-                            onClick={() => {
-                              setLogs((prev) =>
-                                prev.map((l) => (l.id === log.id ? { ...l, encargado: name } : l))
-                              );
-                            }}
-                          >
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-100 text-blue-700 text-[10px] font-semibold mr-2">
-                              {getInitials(name)}
-                            </span>
-                            {name}
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
                   <TableCell>
@@ -716,7 +687,6 @@ export const LogsTable = () => {
                         >
                           Ver detalles
                         </DropdownMenuItem>
-                        <DropdownMenuItem>Asignarme</DropdownMenuItem>
                         <DropdownMenuItem>Marcar como resuelto</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
