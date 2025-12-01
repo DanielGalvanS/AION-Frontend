@@ -833,12 +833,17 @@ export const Home = () => {
         <div className="container mx-auto px-6 py-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
+<<<<<<< HEAD
+              <h1 className="text-lg font-semibold">Panel</h1>
+              <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 rounded-lg">
+=======
               <h1 className="text-lg font-semibold">Dashboard</h1>
               <div className="flex items-center gap-2 px-3 py-1. 5 bg-gray-50 rounded-lg">
+>>>>>>> b0fc921b3854c63f35a3d267a311e8bfe5d7fcc3
                 <Search className="w-4 h-4 text-gray-400" />
                 <input
                   type="text"
-                  placeholder="Search metrics..."
+                  placeholder="Buscar métricas..."
                   className="bg-transparent border-none outline-none text-sm w-64"
                 />
               </div>
@@ -846,10 +851,7 @@ export const Home = () => {
             <div className="flex items-center gap-2">
               <Button variant="outline" size="sm">
                 <Download className="w-4 h-4 mr-2" />
-                Export
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
-                <RefreshCw className="w-4 h-4" />
+                Exportar
               </Button>
             </div>
           </div>
