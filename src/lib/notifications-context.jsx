@@ -7,20 +7,23 @@ const NotificationsContext = createContext();
 
 export function NotificationsProvider({ children }) {
   const { user: appUser, loading: authLoading } = useAuth();
+
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   /**
-   * Fetch notifications from backend
+   * 🚀 Obtener notificaciones del backend
+   * Solo cuando ya existe appUser
    */
   const fetchNotifications = useCallback(async (params = {}) => {
+    if (!appUser) return; // Evitar peticiones sin usuario
+
     try {
       setLoading(true);
       setError(null);
 
-      // Get notifications without archived by default
       const response = await notificationsService.getAll({
         archived: false,
         ...params
@@ -29,137 +32,154 @@ export function NotificationsProvider({ children }) {
       setNotifications(response.notifications || []);
       setUnreadCount(response.unread_count || 0);
     } catch (err) {
-      console.error('Error fetching notifications:', err);
-      setError(err.message || 'Error al cargar notificaciones');
+      console.error("Error fetching notifications:", err);
+      setError(err.message || "Error al cargar notificaciones");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [appUser]);
 
-  /**
-   * Mark notification as read
-   */
-  const markAsRead = async (notificationId) => {
+  // Crear notificación
+  const createNotification = async ({
+    title,
+    description,
+    type = NOTIFICATION_TYPE.SYSTEM,
+    related_entity_type = null,
+    related_entity_id = null,
+  }) => {
+    if (!appUser) {
+      console.warn("⛔ Ignorado createNotification: appUser aún no está listo.");
+      return null;
+    }
+
     try {
-      await notificationsService.markAsRead(notificationId);
+      const newNotification = await notificationsService.create({
+        title,
+        description,
+        type,
+        related_entity_type,
+        related_entity_id,
+      });
 
-      // Update local state
-      setNotifications(prev =>
-        prev.map(notif =>
-          notif.id === notificationId
-            ? { ...notif, read: true }
-            : notif
-        )
-      );
+      setNotifications(prev => [newNotification, ...prev]);
+      setUnreadCount(prev => prev + 1);
 
-      // Update unread count
-      setUnreadCount(prev => Math.max(0, prev - 1));
+      return newNotification;
     } catch (err) {
-      console.error('Error marking as read:', err);
+      console.error("Error creating notification:", err);
       throw err;
     }
   };
 
   /**
-   * Mark all notifications as read
+   * Marcar como leída
+   */
+  const markAsRead = async (notificationId) => {
+    if (!appUser) return;
+
+    try {
+      await notificationsService.markAsRead(notificationId);
+
+      setNotifications(prev =>
+        prev.map(n =>
+          n.id === notificationId ? { ...n, read: true } : n
+        )
+      );
+
+      setUnreadCount(prev => Math.max(0, prev - 1));
+    } catch (err) {
+      console.error("Error marking as read:", err);
+      throw err;
+    }
+  };
+
+  /**
+   * Marcar todas como leídas
    */
   const markAllAsRead = async () => {
+    if (!appUser) return;
+
     try {
       await notificationsService.markAllAsRead();
 
-      // Update local state
       setNotifications(prev =>
-        prev.map(notif => ({ ...notif, read: true }))
+        prev.map(n => ({ ...n, read: true }))
       );
 
       setUnreadCount(0);
     } catch (err) {
-      console.error('Error marking all as read:', err);
+      console.error("Error marking all as read:", err);
       throw err;
     }
   };
 
   /**
-   * Archive notification
+   * Archivar
    */
   const archiveNotification = async (notificationId) => {
+    if (!appUser) return;
+
     try {
       await notificationsService.archive(notificationId);
 
-      // Remove from local state (since we fetch without archived)
+      const notif = notifications.find(n => n.id === notificationId);
+
       setNotifications(prev =>
-        prev.filter(notif => notif.id !== notificationId)
+        prev.filter(n => n.id !== notificationId)
       );
 
-      // Update unread count if it was unread
-      const notification = notifications.find(n => n.id === notificationId);
-      if (notification && !notification.read) {
+      if (notif && !notif.read) {
         setUnreadCount(prev => Math.max(0, prev - 1));
       }
     } catch (err) {
-      console.error('Error archiving notification:', err);
+      console.error("Error archiving notification:", err);
       throw err;
     }
   };
 
   /**
-   * Delete notification
+   * Borrar
    */
   const deleteNotification = async (notificationId) => {
+    if (!appUser) return;
+
     try {
       await notificationsService.delete(notificationId);
 
-      // Remove from local state
+      const notif = notifications.find(n => n.id === notificationId);
+
       setNotifications(prev =>
-        prev.filter(notif => notif.id !== notificationId)
+        prev.filter(n => n.id !== notificationId)
       );
 
-      // Update unread count if it was unread
-      const notification = notifications.find(n => n.id === notificationId);
-      if (notification && !notification.read) {
+      if (notif && !notif.read) {
         setUnreadCount(prev => Math.max(0, prev - 1));
       }
     } catch (err) {
-      console.error('Error deleting notification:', err);
+      console.error("Error deleting notification:", err);
       throw err;
     }
   };
 
   /**
-   * Get notification icon and color based on type
+   * Estilos según el tipo
    */
   const getNotificationStyle = (type) => {
     const styles = {
-      [NOTIFICATION_TYPE.TASK_ASSIGNED]: {
-        color: 'text-blue-500',
-        bg: 'bg-blue-100',
-      },
-      [NOTIFICATION_TYPE.TASK_UPDATED]: {
-        color: 'text-purple-500',
-        bg: 'bg-purple-100',
-      },
-      [NOTIFICATION_TYPE.TASK_COMPLETED]: {
-        color: 'text-green-500',
-        bg: 'bg-green-100',
-      },
-      [NOTIFICATION_TYPE.TASK_DELETED]: {
-        color: 'text-red-500',
-        bg: 'bg-red-100',
-      },
-      [NOTIFICATION_TYPE.MENTION]: {
-        color: 'text-orange-500',
-        bg: 'bg-orange-100',
-      },
-      [NOTIFICATION_TYPE.SYSTEM]: {
-        color: 'text-gray-500',
-        bg: 'bg-gray-100',
-      },
+      [NOTIFICATION_TYPE.TASK_ASSIGNED]: { color: "text-blue-500", bg: "bg-blue-100" },
+      [NOTIFICATION_TYPE.TASK_UPDATED]: { color: "text-purple-500", bg: "bg-purple-100" },
+      [NOTIFICATION_TYPE.TASK_COMPLETED]: { color: "text-green-500", bg: "bg-green-100" },
+      [NOTIFICATION_TYPE.TASK_DELETED]: { color: "text-red-500", bg: "bg-red-100" },
+      [NOTIFICATION_TYPE.MENTION]: { color: "text-orange-500", bg: "bg-orange-100" },
+      [NOTIFICATION_TYPE.SYSTEM]: { color: "text-gray-500", bg: "bg-gray-100" },
     };
 
     return styles[type] || styles[NOTIFICATION_TYPE.SYSTEM];
   };
 
-  // Load notifications on mount - SOLO cuando el usuario esté listo
+  /**
+   * 📌 Cargar notificaciones SOLO cuando appUser ya existe
+   */
   useEffect(() => {
     if (!authLoading && appUser) {
       fetchNotifications();
@@ -171,7 +191,7 @@ export function NotificationsProvider({ children }) {
     unreadCount,
     loading,
     error,
-    fetchNotifications,
+    createNotification,
     markAsRead,
     markAllAsRead,
     archiveNotification,
@@ -188,8 +208,6 @@ export function NotificationsProvider({ children }) {
 
 export function useNotifications() {
   const context = useContext(NotificationsContext);
-  if (!context) {
-    throw new Error("useNotifications must be used within NotificationsProvider");
-  }
+  if (!context) throw new Error("useNotifications must be used within NotificationsProvider");
   return context;
 }
