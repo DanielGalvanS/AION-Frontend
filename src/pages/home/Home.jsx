@@ -489,7 +489,7 @@ export const Home = () => {
       })
       .catch((err) => {
         if (!active) return
-        setDashboardError(err?.message || "Error al cargar el dashboard")
+        setDashboardError(err?.message || "Error al cargar el panel")
       })
       .finally(() => {
         if (!active) return
@@ -993,12 +993,12 @@ useEffect(() => {
   }, [anomalyStats])
 
   return (
-    <div className="h-screen bg-background flex flex-col">
+    <div className="min-h-screen bg-background">
       <header className="border-b border-border bg-white flex-shrink-0">
         <div className="container mx-auto px-6 py-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <h1 className="text-lg font-semibold">Dashboard</h1>
+              <h1 className="text-lg font-semibold">Panel</h1>
             </div>
           </div>
         </div>
@@ -1038,7 +1038,7 @@ useEffect(() => {
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2">
                 <Card className="border-gray-200 hover:shadow-md transition-shadow">
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Total Logs</CardTitle>
+                    <CardTitle className="text-sm font-medium">Logs totales</CardTitle>
                     <Activity className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
@@ -1120,7 +1120,7 @@ useEffect(() => {
               </div>
 
               {/* Quick Actions & My Issues */}
-              <div className="grid gap-2 md:grid-cols-2">
+              <div className="grid gap-4 md:grid-cols-2">
                 {/* Quick Actions Widget */}
                 <Card className="border-gray-200">
                   <CardHeader className="pb-3">

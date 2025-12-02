@@ -54,7 +54,7 @@ export default function Teams() {
                 <Search className="w-4 h-4 text-gray-400" />
                 <input
                   type="text"
-                  placeholder="Search teams, users, servers..."
+                  placeholder="Buscar equipos, usuarios, servidores..."
                   className="bg-transparent border-none outline-none text-sm w-64"
                 />
               </div>

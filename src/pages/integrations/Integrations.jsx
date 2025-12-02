@@ -231,10 +231,6 @@ export default function Integrations() {
               <Link2 className="w-5 h-5" />
               <h1 className="text-lg font-semibold">Integraciones</h1>
             </div>
-            <Button size="sm" className="bg-blue-600 hover:bg-blue-700">
-              <Plus className="w-4 h-4 mr-2" />
-              Add Integration
-            </Button>
           </div>
         </div>
       </header>
@@ -328,12 +324,12 @@ export default function Integrations() {
                       {isConnected ? (
                         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-200 bg-emerald-50/50">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span className="text-xs font-medium text-emerald-700">Active</span>
+                          <span className="text-xs font-medium text-emerald-700">Activo</span>
                         </div>
                       ) : (
                         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-gray-200 bg-gray-50">
                           <div className="w-3.5 h-3.5 border-2 border-gray-400 rounded-full" />
-                          <span className="text-xs font-medium text-gray-600">Inactive</span>
+                          <span className="text-xs font-medium text-gray-600">Inactivo</span>
                         </div>
                       )}
                     </div>
