@@ -63,6 +63,7 @@ import {
 import { WorkflowFlowGraph } from "@/components/workflow-analysis/WorkflowFlowGraph"
 import { SuggestionsPanel } from "@/components/workflow-analysis/SuggestionsPanel"
 import { useWorkflowAnalysis } from "@/hooks/useWorkflowAnalysis"
+import { JiraSiteSelector } from "@/components/jira/JiraSiteSelector"
 
 // Reports Components
 import { ReportBuilder } from "@/components/reports/ReportBuilder"
@@ -302,6 +303,7 @@ export const Home = () => {
   })
 
   // Workflow Analysis - con datos reales de Jira (from HEAD/S4/JiraAI)
+  // Pasar siteId explícitamente para evitar race conditions al cambiar de sitio
   const {
     workflow,
     nodes,
@@ -311,7 +313,7 @@ export const Home = () => {
     loading: isLoadingWorkflow,
     error: workflowError,
     refetch: refetchWorkflow
-  } = useWorkflowAnalysis(selectedProject?.key)
+  } = useWorkflowAnalysis(selectedProject?.key, null, { siteId: selectedSite?.id })
 
   // Convertir datos del backend al formato que WorkflowFlowGraph espera
   const workflowSprints = useMemo(() => {
@@ -429,19 +431,24 @@ export const Home = () => {
     series: [],
     total: 0,
   })
-  // Cargar proyectos de Jira cuando hay sitio seleccionado
+
+
   useEffect(() => {
     if (selectedSite) {
+      console.log('🔄 [Home] Site changed to:', selectedSite.name)
+      // Resetear proyecto seleccionado al cambiar de sitio
+      setSelectedProject(null)
       loadJiraProjects()
     }
-  }, [selectedSite])
+  }, [selectedSite?.id]) // Usar .id para detectar cambio real de sitio
 
   async function loadJiraProjects() {
     try {
       const response = await jiraService.getProjects()
       const projects = response.projects || []
       setJiraProjects(projects)
-      if (projects.length > 0 && !selectedProject) {
+      // Auto-seleccionar el primer proyecto
+      if (projects.length > 0) {
         setSelectedProject(projects[0])
       }
     } catch (error) {
@@ -1462,6 +1469,10 @@ useEffect(() => {
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
+                  {/* Site Selector */}
+                  <JiraSiteSelector />
+
+                  {/* Project Selector */}
                   {jiraProjects.length > 0 && (
                     <select
                       className="text-sm border border-gray-200 rounded-md px-3 py-1.5 outline-none focus:border-indigo-500"
@@ -1689,7 +1700,7 @@ function generateMockSections(prompt) {
     content: '**Puntos positivos:**\n' +
       '• La velocidad del sprint aumentó un 12%\n' +
       '• El tiempo de resolución de bugs mejoró significativamente\n\n' +
-      '**Áreas de mejora:**\n' +
+      '**Ýreas de mejora:**\n' +
       '• El proceso de Code Review sigue siendo un cuello de botella\n' +
       '• Se recomienda implementar pair programming para tareas complejas\n\n' +
       '**Próximos pasos:**\n' +

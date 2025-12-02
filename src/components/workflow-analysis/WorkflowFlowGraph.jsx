@@ -70,78 +70,146 @@ export function WorkflowFlowGraph({
     setShowComparison(!showComparison)
   }
 
-  // Organizar nodos por categoría y calcular posiciones
-  const { nodePositions, lanes } = useMemo(() => {
+  // Constantes de layout
+  const horizontalPadding = 60
+  const laneHeight = 80
+  const svgWidth = 800 // Ancho base del viewBox
+
+  // Organizar nodos por categoría y calcular posiciones distribuidas
+  const { nodePositions, nodeIdLookup, lanes, categoryInfo } = useMemo(() => {
     const positions = new Map()
+    const idLookup = new Map() // Para buscar por ID o nombre normalizado
     const laneMap = { todo: 0, in_progress: 1, done: 2 }
 
     // Agrupar por categoría
-    const grouped = { todo: [], in_progress: [], done: [] }
+    const grouped = {}
     nodes.forEach(node => {
       const cat = node.category || 'in_progress'
-      if (grouped[cat]) grouped[cat].push(node)
+      if (!grouped[cat]) grouped[cat] = []
+      grouped[cat].push(node)
     })
 
-    // Calcular posiciones X basadas en orden
-    let xPos = 0
-    const nodeOrder = [...grouped.todo, ...grouped.in_progress, ...grouped.done]
+    // Crear info de categorías con conteo
+    const catInfo = Object.entries(grouped).map(([cat, items]) => ({
+      category: cat,
+      count: items.length,
+      lane: laneMap[cat] ?? 1
+    })).sort((a, b) => a.lane - b.lane)
+
+    // Calcular posiciones X distribuidas uniformemente
+    const orderedCats = ['todo', 'in_progress', 'done']
+    const nodeOrder = orderedCats.flatMap(cat => grouped[cat] || [])
+
+    const availableWidth = svgWidth - (horizontalPadding * 2)
+    const nodeCount = nodeOrder.length
+    const spacing = nodeCount > 1 ? availableWidth / (nodeCount - 1) : 0
 
     nodeOrder.forEach((node, idx) => {
-      positions.set(node.id, {
-        x: 60 + idx * 120,
+      const posData = {
+        x: nodeCount === 1 ? svgWidth / 2 : horizontalPadding + idx * spacing,
         y: laneMap[node.category || 'in_progress'],
         node
-      })
+      }
+      positions.set(node.id, posData)
+
+      // Crear lookups adicionales para encontrar nodos por diferentes variantes del ID
+      idLookup.set(node.id, node.id)
+      if (node.name) {
+        // Normalizar nombre a ID format
+        const normalizedName = node.name.toLowerCase().replace(/\s+/g, '_')
+        idLookup.set(normalizedName, node.id)
+        idLookup.set(node.name.toLowerCase(), node.id)
+        idLookup.set(node.name, node.id)
+      }
     })
 
     return {
       nodePositions: positions,
-      lanes: [0, 1, 2] // Solo índices de lanes, sin labels
+      nodeIdLookup: idLookup,
+      lanes: catInfo.map(c => c.lane),
+      categoryInfo: catInfo
     }
   }, [nodes])
 
-  // Generar paths SVG para las conexiones
+  // Función helper para encontrar nodo por ID (con fallbacks)
+  const findNodePosition = (edgeId) => {
+    // Intentar directamente
+    if (nodePositions.has(edgeId)) {
+      return nodePositions.get(edgeId)
+    }
+    // Buscar en el lookup
+    const mappedId = nodeIdLookup.get(edgeId)
+    if (mappedId && nodePositions.has(mappedId)) {
+      return nodePositions.get(mappedId)
+    }
+    // Intentar normalizado
+    const normalized = edgeId?.toLowerCase?.().replace(/\s+/g, '_')
+    if (normalized && nodePositions.has(normalized)) {
+      return nodePositions.get(normalized)
+    }
+    const mappedNorm = nodeIdLookup.get(normalized)
+    if (mappedNorm && nodePositions.has(mappedNorm)) {
+      return nodePositions.get(mappedNorm)
+    }
+    return null
+  }
+
+  // Generar paths SVG para las conexiones - curvas suaves y limpias
   const connections = useMemo(() => {
+    const nodeRadius = 16
+
+    // Debug: mostrar todos los nodos y edges disponibles
+    console.log('[WorkflowGraph] Nodos disponibles:', Array.from(nodePositions.keys()))
+    console.log('[WorkflowGraph] Lookup keys:', Array.from(nodeIdLookup.keys()))
+    console.log('[WorkflowGraph] Edges a procesar:', edges.map(e => `${e.source} → ${e.target}`))
+
     return edges.map((edge, idx) => {
-      const source = nodePositions.get(edge.source)
-      const target = nodePositions.get(edge.target)
+      const source = findNodePosition(edge.source)
+      const target = findNodePosition(edge.target)
 
-      if (!source || !target) return null
+      if (!source || !target) {
+        // Debug: log edges que no se pueden conectar
+        console.warn(`[WorkflowGraph] Edge sin nodo: source="${edge.source}" (found: ${!!source}), target="${edge.target}" (found: ${!!target})`)
+        console.warn(`[WorkflowGraph] Edge completo:`, edge)
+        return null
+      }
 
-      const isReturn = source.x > target.x // Es un "regreso"
-      const sourceY = 40 + source.y * 60
-      const targetY = 40 + target.y * 60
-
-      // Crear curva bezier suave
-      const midX = (source.x + target.x) / 2
+      const isReturn = source.x > target.x
+      const sourceY = 40 + source.y * laneHeight
+      const targetY = 40 + target.y * laneHeight
 
       let path
       if (isReturn) {
-        // Curva hacia arriba para regresos
-        const curveY = Math.min(sourceY, targetY) - 30
-        path = `M ${source.x} ${sourceY}
-                Q ${source.x} ${curveY}, ${midX} ${curveY}
-                Q ${target.x} ${curveY}, ${target.x} ${targetY}`
-      } else if (sourceY !== targetY) {
-        // Curva suave entre diferentes lanes
-        path = `M ${source.x} ${sourceY}
-                C ${source.x + 40} ${sourceY}, ${target.x - 40} ${targetY}, ${target.x} ${targetY}`
+        // Curva hacia arriba para regresos - conecta desde arriba de los nodos
+        const curveHeight = 40
+        const curveY = Math.min(sourceY, targetY) - curveHeight
+        path = `M ${source.x} ${sourceY - nodeRadius}
+                C ${source.x} ${curveY}, ${target.x} ${curveY}, ${target.x} ${targetY - nodeRadius}`
+      } else if (Math.abs(sourceY - targetY) > 5) {
+        // Curva S entre diferentes lanes - conecta desde los lados
+        const startX = source.x + nodeRadius
+        const endX = target.x - nodeRadius
+        const controlOffset = Math.abs(endX - startX) * 0.5
+        path = `M ${startX} ${sourceY}
+                C ${startX + controlOffset} ${sourceY}, ${endX - controlOffset} ${targetY}, ${endX} ${targetY}`
       } else {
-        // Línea recta en el mismo lane
-        path = `M ${source.x} ${sourceY} L ${target.x} ${targetY}`
+        // Línea recta en el mismo lane - conecta desde los lados
+        const startX = source.x + nodeRadius
+        const endX = target.x - nodeRadius
+        path = `M ${startX} ${sourceY} L ${endX} ${targetY}`
       }
 
       return {
         id: `edge-${idx}`,
         path,
         isReturn,
-        count: edge.transitionCount
+        count: edge.transitionCount || 1
       }
     }).filter(Boolean)
-  }, [edges, nodePositions])
+  }, [edges, nodePositions, nodeIdLookup, laneHeight])
 
-  // Calcular ancho del SVG
-  const svgWidth = Math.max(600, nodes.length * 120 + 160)
+  // Calcular altura del SVG
+  const svgHeight = Math.max(220, categoryInfo.length * laneHeight + 80)
 
   // Mapear datos del sprint anterior para comparación
   const previousNodeMap = useMemo(() => {
@@ -267,10 +335,10 @@ export function WorkflowFlowGraph({
               </Badge>
               <Badge variant="outline" className="text-xs gap-1 bg-white">
                 <Clock className="w-3 h-3 text-blue-500" />
-                {metrics.avgCycleTime}d
+                {formatTime(metrics.avgCycleTime)}
                 {showComparison && previousMetrics.avgCycleTime != null && (
                   <span className={`ml-1 ${metrics.avgCycleTime < previousMetrics.avgCycleTime ? 'text-green-600' : metrics.avgCycleTime > previousMetrics.avgCycleTime ? 'text-red-500' : 'text-gray-500'}`}>
-                    ({metrics.avgCycleTime < previousMetrics.avgCycleTime ? '' : '+'}{(metrics.avgCycleTime - previousMetrics.avgCycleTime).toFixed(1)})
+                    ({metrics.avgCycleTime < previousMetrics.avgCycleTime ? '' : '+'}{formatTime(Math.abs(metrics.avgCycleTime - previousMetrics.avgCycleTime))})
                   </span>
                 )}
               </Badge>
@@ -299,120 +367,88 @@ export function WorkflowFlowGraph({
         )}
       </CardHeader>
 
-      <CardContent className="p-0">
+      <CardContent className="p-4">
         <div className="overflow-x-auto">
-          <div className="min-w-fit p-6">
-            {/* SVG del grafo */}
-            <div className="relative">
-            <svg
-              ref={svgRef}
-              width={svgWidth}
-              height="220"
-              className="overflow-visible"
-              onMouseLeave={() => setHoveredNode(null)}
-            >
-              {/* Definiciones para gradientes y markers */}
+          <div className="min-w-fit">
+            {/* Contenedor del grafo con líneas CSS */}
+            <div className="relative w-full" style={{ minHeight: svgHeight }}>
+
+              {/* Líneas horizontales CSS - ocupan todo el ancho */}
+              {categoryInfo.map((cat) => {
+                const yPos = 40 + cat.lane * laneHeight
+                return (
+                  <div
+                    key={cat.category}
+                    className="absolute left-0 right-0 h-0.5 bg-slate-200"
+                    style={{ top: yPos }}
+                  />
+                )
+              })}
+
+              {/* SVG para nodos y conexiones */}
+              <svg
+                ref={svgRef}
+                width="100%"
+                height={svgHeight}
+                viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+                preserveAspectRatio="xMidYMid meet"
+                className="absolute inset-0 overflow-visible"
+                onMouseLeave={() => setHoveredNode(null)}
+              >
+
+              {/* Definir gradientes para las conexiones */}
               <defs>
-                {/* Gradiente para líneas principales */}
-                <linearGradient id="lineGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#94a3b8" />
-                  <stop offset="50%" stopColor="#6366f1" />
-                  <stop offset="100%" stopColor="#22c55e" />
+                <linearGradient id="gradient-normal" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#c7d2fe" />
+                  <stop offset="100%" stopColor="#a5b4fc" />
                 </linearGradient>
-
-                {/* Gradiente para línea de retorno */}
-                <linearGradient id="returnGradient" x1="100%" y1="0%" x2="0%" y2="0%">
-                  <stop offset="0%" stopColor="#f97316" />
-                  <stop offset="100%" stopColor="#ef4444" />
+                <linearGradient id="gradient-return" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#fed7aa" />
+                  <stop offset="100%" stopColor="#fdba74" />
                 </linearGradient>
-
-                {/* Marker para flechas */}
-                <marker
-                  id="arrowhead"
-                  markerWidth="10"
-                  markerHeight="7"
-                  refX="9"
-                  refY="3.5"
-                  orient="auto"
-                >
-                  <polygon
-                    points="0 0, 10 3.5, 0 7"
-                    fill="#6366f1"
-                  />
-                </marker>
-
-                <marker
-                  id="arrowhead-return"
-                  markerWidth="10"
-                  markerHeight="7"
-                  refX="9"
-                  refY="3.5"
-                  orient="auto"
-                >
-                  <polygon
-                    points="0 0, 10 3.5, 0 7"
-                    fill="#f97316"
-                  />
-                </marker>
-
-                {/* Filtro de glow */}
-                <filter id="glow">
-                  <feGaussianBlur stdDeviation="2" result="coloredBlur"/>
-                  <feMerge>
-                    <feMergeNode in="coloredBlur"/>
-                    <feMergeNode in="SourceGraphic"/>
-                  </feMerge>
-                </filter>
               </defs>
 
-              {/* Líneas de lane (fondo) */}
-              {lanes.map((lane, idx) => (
-                <g key={idx}>
-                  {/* Línea horizontal del lane */}
-                  <line
-                    x1="20"
-                    y1={40 + idx * 60}
-                    x2={svgWidth - 20}
-                    y2={40 + idx * 60}
-                    stroke="#e2e8f0"
-                    strokeWidth="2"
-                    strokeDasharray="4 4"
-                  />
-                </g>
-              ))}
-
-              {/* Conexiones/Edges */}
+              {/* Conexiones/Edges - limpias y suaves */}
               {connections.map((conn) => (
                 <g key={conn.id}>
-                  {/* Línea de conexión */}
+                  {/* Borde blanco para separación visual */}
                   <path
                     d={conn.path}
                     fill="none"
-                    stroke={conn.isReturn ? 'url(#returnGradient)' : '#6366f1'}
-                    strokeWidth={Math.min(Math.max(conn.count / 15, 1.5), 3)}
+                    stroke="white"
+                    strokeWidth={4}
                     strokeLinecap="round"
-                    markerEnd={conn.isReturn ? 'url(#arrowhead-return)' : 'url(#arrowhead)'}
-                    className="transition-all duration-300"
-                    style={{
-                      opacity: 0.7
-                    }}
+                    strokeLinejoin="round"
                   />
-                  {/* Animación de flujo */}
+                  {/* Línea principal con gradiente */}
                   <path
                     d={conn.path}
                     fill="none"
-                    stroke={conn.isReturn ? '#fbbf24' : '#818cf8'}
-                    strokeWidth="2"
+                    stroke={conn.isReturn ? 'url(#gradient-return)' : 'url(#gradient-normal)'}
+                    strokeWidth={2}
                     strokeLinecap="round"
-                    strokeDasharray="8 16"
-                    className="animate-flow"
+                    strokeLinejoin="round"
                   />
+                  {/* Bolita animada */}
+                  <circle
+                    r="3"
+                    fill={conn.isReturn ? '#f97316' : '#6366f1'}
+                  >
+                    <animateMotion
+                      dur="3s"
+                      repeatCount="indefinite"
+                      path={conn.path}
+                      keyPoints="0;1"
+                      keyTimes="0;1"
+                      calcMode="linear"
+                    />
+                  </circle>
                 </g>
               ))}
 
               {/* Nodos */}
               {Array.from(nodePositions.values()).map(({ x, y, node }) => {
-                const yPos = 40 + y * 60
+                const yPos = 40 + y * laneHeight
                 const isBottleneck = node.isBottleneck
                 const comparison = showComparison ? getComparison(node) : null
 
@@ -556,7 +592,11 @@ export function WorkflowFlowGraph({
                 <span>Cuello de botella</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <div className="w-6 h-0.5 bg-gradient-to-r from-orange-400 to-red-400 rounded" />
+                <div className="w-6 h-0.5 bg-slate-300 rounded" />
+                <span>Transición</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <div className="w-6 h-0.5 bg-orange-400 rounded" />
                 <span>Retorno</span>
               </div>
               {showComparison && (
@@ -575,17 +615,6 @@ export function WorkflowFlowGraph({
           </div>
         </div>
       </CardContent>
-
-      {/* Estilos de animación */}
-      <style>{`
-        @keyframes flow {
-          from { stroke-dashoffset: 24; }
-          to { stroke-dashoffset: 0; }
-        }
-        .animate-flow {
-          animation: flow 1s linear infinite;
-        }
-      `}</style>
 
       {/* Tooltip - Position fixed para que se muestre sobre todo */}
       {hoveredNode && (
@@ -626,12 +655,6 @@ export function WorkflowFlowGraph({
                 </span>
                 <span className="font-medium text-slate-700">{hoveredNode.currentIssueCount ?? hoveredNode.issueCount}</span>
               </div>
-              {hoveredNode.currentIssueCount !== undefined && hoveredNode.issueCount !== hoveredNode.currentIssueCount && (
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-slate-400 text-xs">Total histórico</span>
-                  <span className="text-slate-500 text-xs">{hoveredNode.issueCount}</span>
-                </div>
-              )}
               {hoveredNode.targetTime && (
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-slate-500">Target</span>

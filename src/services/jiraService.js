@@ -53,9 +53,13 @@ export const jiraService = {
   // ==================== ISSUES ====================
 
   /**
-   * Busca issues con filtros
+   * Busca issues con filtros - Replica exactamente la vista de Jira
    * @param {Object} params - Filtros de búsqueda
    * @param {string} params.projectKey - Key del proyecto
+   * @param {string} params.sprintId - ID del sprint o:
+   *   - "backlog": issues sin sprint (réplica del backlog de Jira) - DEFAULT
+   *   - "all": todos los issues sin filtro de sprint
+   *   - número: issues de un sprint específico
    * @param {string} params.status - Estado del issue
    * @param {string} params.priority - Prioridad
    * @param {string} params.assignee - Asignado (currentUser(), unassigned, o accountId)

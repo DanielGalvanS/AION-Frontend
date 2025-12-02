@@ -24,8 +24,9 @@ const adaptMessageFromApi = (message) => {
  * @param {Object} options
  * @param {Object} options.context - Contexto inicial
  * @param {boolean} options.useStreaming - Habilita streaming en las respuestas
+ * @param {Function} options.onAction - Callback cuando se ejecuta una accion MCP (tool call)
  */
-export function useChatbot({ context: initialContext = {}, useStreaming = false } = {}) {
+export function useChatbot({ context: initialContext = {}, useStreaming = false, onAction } = {}) {
   const [messages, setMessages] = useState([])
   const [isLoading, setIsLoading] = useState(false)
   const [isBootstrapping, setIsBootstrapping] = useState(true)
@@ -199,6 +200,11 @@ export function useChatbot({ context: initialContext = {}, useStreaming = false 
                     }
                   }
                 })
+
+                // Notificar al WorkflowContext si hay callback
+                if (onAction && chunk.tool) {
+                  onAction({ tool: chunk.tool, text: chunk.text })
+                }
                 return
               }
 
