@@ -18,6 +18,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { HistoryIcon } from "@/assets/icons/Icons.jsx";
+import { Skeleton } from "@/components/ui/skeleton";
+import { api } from "@/lib/apiClient";
 
 const levelStyles = {
   critica: "bg-red-100 text-red-700 border-red-200",
@@ -30,21 +32,144 @@ const LogDetail = () => {
   const navigate = useNavigate();
   const { id } = useParams();
   const location = useLocation();
-  const log = location.state?.log;
+  const logFromState = location.state?.log;
 
+  const [log, setLog] = React.useState(logFromState || null);
+  const [loading, setLoading] = React. useState(! logFromState);
+  const [error, setError] = React. useState(null);
   const [showHistory, setShowHistory] = React.useState(false);
   const [selectedAnalysis, setSelectedAnalysis] = React.useState(null);
 
-  if (!log) {
+  React.useEffect(() => {
+    if (logFromState) {
+      setLog(logFromState);
+      setLoading(false);
+      return;
+    }
+
+    if (!id) {
+      setError("ID de log no proporcionado");
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    const fetchLog = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+
+        const response = await api.get(`/api/logs/${id}`, {
+          signal: controller.signal,
+        });
+
+        const data = response.data;
+
+        const metric = data.metric_name || data.metric || "";
+        const group = getMetricGroup(metric);
+        
+        const mappedLog = {
+          id: data. id,
+          registro: data.description || data.event_type || "",
+          metric_name: metric,
+          fecha: (() => {
+            const dateValue = data.timestamp || data. created_date || data.created_at || data.date;
+            if (!dateValue) return "—";
+            const date = new Date(dateValue);
+            if (isNaN(date.getTime())) return "—";
+            return date.toLocaleString("es-MX", {
+              year: "numeric",
+              month: "2-digit", 
+              day: "2-digit",
+              hour: "2-digit",
+              minute: "2-digit",
+            });
+          })(),
+          value: data.value,
+          event_type: data.event_type,
+          server_name: data.server_name,
+          client_name: data.client_name,
+          description: data.description,
+          urgencia: group === "critica"
+            ? "Crítica"
+            : group === "importante"
+            ? "Importante"
+            : group === "media"
+            ? "Media"
+            : group === "operativa"
+            ? "Operativa"
+            : "Unknown",
+          _group: group,
+          encargado: data.encargado || null,
+        };
+
+        setLog(mappedLog);
+      } catch (err) {
+        if (err?. name === "CanceledError") return;
+        console.error("Error fetching log:", err);
+        setError(err?. message || "No se pudo cargar el log");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchLog();
+
+    return () => controller.abort();
+  }, [id, logFromState]);
+
+  // Estado de carga
+  if (loading) {
     return (
       <div className="min-h-screen bg-background">
         <header className="border-b border-border bg-white sticky top-0 z-10">
           <div className="container mx-auto px-6 py-3">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Activity className="w-5 h-5" />
-                <h1 className="text-lg font-semibold">Log no encontrado</h1>
+              <div className="flex items-center gap-4">
+                <Button variant="outline" size="sm" onClick={() => navigate(-1)}>
+                  <ArrowLeft className="w-4 h-4 mr-2" />
+                  Regresar
+                </Button>
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                    <Activity className="w-5 h-5 text-blue-600" />
+                  </div>
+                  <Skeleton className="h-6 w-24" />
+                </div>
               </div>
+            </div>
+          </div>
+        </header>
+        <div className="container mx-auto px-6 py-6 space-y-6">
+          <Card className="border-gray-200">
+            <CardContent className="pt-6">
+              <div className="flex flex-wrap items-center gap-6">
+                <Skeleton className="h-8 w-24" />
+                <Skeleton className="h-5 w-32" />
+                <Skeleton className="h-5 w-28" />
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="border-gray-200">
+            <CardHeader>
+              <Skeleton className="h-6 w-40" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-40 w-full" />
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !log) {
+    return (
+      <div className="min-h-screen bg-background">
+        <header className="border-b border-border bg-white sticky top-0 z-10">
+          <div className="container mx-auto px-6 py-3">
+            <div className="flex items-center justify-between">
               <Button variant="outline" onClick={() => navigate(-1)}>
                 <ArrowLeft className="w-4 h-4 mr-2" />
                 Regresar
@@ -53,7 +178,7 @@ const LogDetail = () => {
           </div>
         </header>
         <div className="container mx-auto px-6 py-6">
-          <p className="text-gray-600">No se encontró información del log.</p>
+          <p className="text-gray-600">{error}</p>
         </div>
       </div>
     );
@@ -159,7 +284,6 @@ Descripción: ${log.description || "Sin información disponible"}
         </Card>
 
         {/* IA Analyzer */}
-        {/* Si viene un análisis desde el historial, lo mostramos */}
         <AnomalyAnalysis 
           logId={log.id} 
           externalAnalysis={selectedAnalysis} 
