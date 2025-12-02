@@ -835,15 +835,6 @@ export const Home = () => {
             <div className="flex items-center gap-4">
               <h1 className="text-lg font-semibold">Dashboard</h1>
             </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm">
-                <Download className="w-4 h-4 mr-2" />
-                Export
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
-                <RefreshCw className="w-4 h-4" />
-              </Button>
-            </div>
           </div>
         </div>
       </header>
