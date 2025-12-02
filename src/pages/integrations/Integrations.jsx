@@ -142,6 +142,11 @@ export default function Integrations() {
     }
   };
 
+  const handleSlackConnect = () => {
+    // Abrir enlace de invitación a Slack en nueva pestaña
+    window.open('https://join.slack.com/t/devos-org/shared_invite/zt-3ihpn24mv-fMDwM0DS_TcRQcZsnz_DPQ', '_blank');
+  };
+
   // Available Integrations - Dynamic Jira status
   const integrations = [
     {
@@ -168,7 +173,8 @@ export default function Integrations() {
       lastSync: null,
       issueCount: 0,
       href: null,
-      configured: false
+      configured: false,
+      slackInviteUrl: "https://join.slack.com/t/devos-org/shared_invite/zt-3ihpn24mv-fMDwM0DS_TcRQcZsnz_DPQ"
     },
     {
       id: "email",
@@ -236,6 +242,7 @@ export default function Integrations() {
               const isConnected = integration.status === "connected";
               const isLoading = integration.loading;
               const isJira = integration.id === "jira";
+              const isSlack = integration.id === "slack";
 
               // Skeleton completo para Jira mientras carga
               if (isLoading && isJira) {
@@ -357,11 +364,13 @@ export default function Integrations() {
                               e.stopPropagation();
                               if (isJira) {
                                 handleJiraOAuth();
+                              } else if (isSlack) {
+                                handleSlackConnect();
                               }
                             }}
-                            disabled={!isJira}
+                            disabled={!isJira && !isSlack}
                           >
-                            {isJira ? 'Conectar' : 'Proximamente'}
+                            {(isJira || isSlack) ? 'Conectar' : 'Proximamente'}
                           </Button>
                           <Button
                             variant="ghost"
