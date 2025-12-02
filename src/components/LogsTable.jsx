@@ -44,6 +44,7 @@ import { ALLOWED_METRICS, getMetricGroup, prettyMetricName } from "@/lib/metrics
 import { useNotifications } from "@/lib/notifications-context";
 import { notificationsService } from "@/services/notificationsService";
 import { tasksService } from "@/services/tasksService";
+import { jiraService } from "@/services/jiraService";
 import { createTaskFromCriticalLog, checkIfTaskExistsForLog } from "@/lib/LogToTaskHelper";
 
 
@@ -120,6 +121,11 @@ export const LogsTable = () => {
   const [visibleCriticalLogs, setVisibleCriticalLogs] = useState([]);
   const [lastCriticalShown, setLastCriticalShown] = useState(null);
 
+  // ⭐ NUEVO: Estado para Jira
+  const [isJiraConnected, setIsJiraConnected] = useState(false);
+  const [jiraProjects, setJiraProjects] = useState([]);
+  const [selectedProjectKey, setSelectedProjectKey] = useState(null);
+
   const { createNotification } = useNotifications();
 
   // Flag para controlar si ya se inicializó desde la URL
@@ -150,6 +156,36 @@ export const LogsTable = () => {
   };
 
   const totalPages = Math.max(1, Math.ceil((totalCount || 0) / pageSize));
+
+  // ⭐ NUEVO: Verificar conexión de Jira al montar
+  useEffect(() => {
+    const checkJiraConnection = async () => {
+      try {
+        console.log('🔍 Verificando conexión de Jira...');
+        await jiraService.testConnection();
+        setIsJiraConnected(true);
+        console.log('✅ Jira conectado');
+        
+        // Obtener proyectos
+        console.log('📦 Obteniendo proyectos de Jira...');
+        const response = await jiraService.getProjects();
+        const projects = response.projects || [];
+        console.log('📋 Proyectos obtenidos:', projects);
+        setJiraProjects(projects);
+        
+        // Auto-seleccionar el primer proyecto si existe
+        if (projects.length > 0) {
+          setSelectedProjectKey(projects[0].key);
+          console.log('🎯 Proyecto auto-seleccionado:', projects[0].key);
+        }
+      } catch (error) {
+        console.log('❌ Jira no conectado:', error.message);
+        setIsJiraConnected(false);
+      }
+    };
+    
+    checkJiraConnection();
+  }, []);
 
   // Restaurar el estado del timer desde localStorage al montar
   useEffect(() => {
@@ -377,15 +413,22 @@ export const LogsTable = () => {
           if (immediateCritical) {
             console.log(">>> Mostrando log crítico inmediato:", immediateCritical.id);
             
-            // ⭐ CREAR TAREA AUTOMÁTICAMENTE
+            // ⭐ CREAR TAREA AUTOMÁTICAMENTE CON JIRA CONTEXT
             try {
-              const taskExists = await checkIfTaskExistsForLog(immediateCritical.id, tasksService);
+              const jiraContext = {
+                connected: isJiraConnected,
+                projectKey: selectedProjectKey || (jiraProjects.length > 0 ? jiraProjects[0].key : null)
+              };
+              console.log('🔧 Contexto de Jira:', jiraContext);
+              
+              const taskExists = await checkIfTaskExistsForLog(immediateCritical.id, tasksService, jiraContext);
               
               if (!taskExists) {
                 const createdTask = await createTaskFromCriticalLog(
                   immediateCritical,
                   tasksService,
-                  appUser
+                  appUser,
+                  jiraContext
                 );
                 console.log('🤖 Tarea auto-generada creada:', createdTask.id, 'desde log:', immediateCritical.id);
               } else {
@@ -431,15 +474,22 @@ export const LogsTable = () => {
           if (immediateCritical) {
             console.log(">>> Mostrando log crítico inicial:", immediateCritical.id);
             
-            // ⭐ CREAR TAREA AUTOMÁTICAMENTE
+            // ⭐ CREAR TAREA AUTOMÁTICAMENTE CON JIRA CONTEXT
             try {
-              const taskExists = await checkIfTaskExistsForLog(immediateCritical.id, tasksService);
+              const jiraContext = {
+                connected: isJiraConnected,
+                projectKey: selectedProjectKey || (jiraProjects.length > 0 ? jiraProjects[0].key : null)
+              };
+              console.log('🔧 Contexto de Jira:', jiraContext);
+              
+              const taskExists = await checkIfTaskExistsForLog(immediateCritical.id, tasksService, jiraContext);
               
               if (!taskExists) {
                 const createdTask = await createTaskFromCriticalLog(
                   immediateCritical,
                   tasksService,
-                  appUser
+                  appUser,
+                  jiraContext
                 );
                 console.log('🤖 Tarea auto-generada creada:', createdTask.id, 'desde log:', immediateCritical.id);
               } else {
@@ -512,7 +562,10 @@ export const LogsTable = () => {
     selectedRange?.end,
     sortField,
     sortOrder,
-    manualRefresh
+    manualRefresh,
+    isJiraConnected,
+    jiraProjects,
+    selectedProjectKey
   ]);
 
   // Combinar logs críticos visibles + logs normales para mostrar en la tabla
@@ -554,16 +607,22 @@ export const LogsTable = () => {
 
         console.log(">>> Enviando notificación crítica (timer)…", nextLog);
 
-        // ⭐ CREAR TAREA AUTOMÁTICAMENTE DESDE TIMER
+        // ⭐ CREAR TAREA AUTOMÁTICAMENTE DESDE TIMER CON JIRA CONTEXT
         (async () => {
           try {
-            const taskExists = await checkIfTaskExistsForLog(nextLog.id, tasksService);
+            const jiraContext = {
+              connected: isJiraConnected,
+              projectKey: selectedProjectKey || (jiraProjects.length > 0 ? jiraProjects[0].key : null)
+            };
+            
+            const taskExists = await checkIfTaskExistsForLog(nextLog.id, tasksService, jiraContext);
             
             if (!taskExists) {
               const createdTask = await createTaskFromCriticalLog(
                 nextLog,
                 tasksService,
-                appUser
+                appUser,
+                jiraContext
               );
               console.log('🤖 Tarea auto-generada creada desde timer:', createdTask.id, 'desde log:', nextLog.id);
             } else {
@@ -599,7 +658,7 @@ export const LogsTable = () => {
         timerRef.current = null;
       }
     };
-  }, [pendingCriticalLogs.length, appUser]);
+  }, [pendingCriticalLogs.length, appUser, isJiraConnected, jiraProjects, selectedProjectKey]);
 
   const handleSort = (field) => {
     setCurrentPage(1);
