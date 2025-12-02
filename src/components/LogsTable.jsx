@@ -43,7 +43,8 @@ import {
 import { ALLOWED_METRICS, getMetricGroup, prettyMetricName } from "@/lib/metrics";
 import { useNotifications } from "@/lib/notifications-context";
 import { notificationsService } from "@/services/notificationsService";
-import { NOTIFICATION_TYPE } from "@/constants/tasks";
+import { tasksService } from "@/services/tasksService";
+import { createTaskFromCriticalLog, checkIfTaskExistsForLog } from "@/lib/LogToTaskHelper";
 
 
 const monthMapEs = {
@@ -374,7 +375,27 @@ export const LogsTable = () => {
           const remainingCritical = immediateCritical ? criticalLogs.slice(1) : [];
 
           if (immediateCritical) {
+            console.log(">>> Mostrando log crítico inmediato:", immediateCritical.id);
             
+            // ⭐ CREAR TAREA AUTOMÁTICAMENTE
+            try {
+              const taskExists = await checkIfTaskExistsForLog(immediateCritical.id, tasksService);
+              
+              if (!taskExists) {
+                const createdTask = await createTaskFromCriticalLog(
+                  immediateCritical,
+                  tasksService,
+                  appUser
+                );
+                console.log('🤖 Tarea auto-generada creada:', createdTask.id, 'desde log:', immediateCritical.id);
+              } else {
+                console.log('⏭️ Ya existe tarea para log:', immediateCritical.id);
+              }
+            } catch (err) {
+              console.error('❌ Error creando tarea automática:', err);
+            }
+            
+            // Crear notificación
             if (appUser) {
               try {
                 await notificationsService.create({
@@ -386,7 +407,7 @@ export const LogsTable = () => {
                 });
                 console.log("✅ Notificación creada exitosamente");
               } catch (err) {
-                console.error("Error enviando notificación crítica:", err);
+                console.error("🔥 Error enviando notificación crítica:", err);
               }
             }
           }
@@ -409,6 +430,25 @@ export const LogsTable = () => {
           const remainingCritical = immediateCritical ? criticalLogs.slice(1) : [];
 
           if (immediateCritical) {
+            console.log(">>> Mostrando log crítico inicial:", immediateCritical.id);
+            
+            // ⭐ CREAR TAREA AUTOMÁTICAMENTE
+            try {
+              const taskExists = await checkIfTaskExistsForLog(immediateCritical.id, tasksService);
+              
+              if (!taskExists) {
+                const createdTask = await createTaskFromCriticalLog(
+                  immediateCritical,
+                  tasksService,
+                  appUser
+                );
+                console.log('🤖 Tarea auto-generada creada:', createdTask.id, 'desde log:', immediateCritical.id);
+              } else {
+                console.log('⏭️ Ya existe tarea para log:', immediateCritical.id);
+              }
+            } catch (err) {
+              console.error('❌ Error creando tarea automática:', err);
+            }
             
             if (appUser) {
               try {
@@ -421,7 +461,7 @@ export const LogsTable = () => {
                 });
                 console.log("✅ Notificación creada exitosamente");
               } catch (err) {
-                console.error("Error enviando notificación crítica:", err);
+                console.error("🔥 Error enviando notificación crítica:", err);
               }
             }
           }
@@ -495,7 +535,7 @@ export const LogsTable = () => {
 
     console.log(`⏰ Timer iniciado. Logs críticos pendientes: ${pendingCriticalLogs.length}`);
 
-    timerRef.current = setInterval(() => {
+    timerRef.current = setInterval(async () => {
       console.log("⏰ Timer ejecutándose - 24 horas transcurridas");
       
       setPendingCriticalLogs((prevPending) => {
@@ -513,6 +553,29 @@ export const LogsTable = () => {
           return [...prev, nextLog];
         });
 
+        console.log(">>> Enviando notificación crítica (timer)…", nextLog);
+
+        // ⭐ CREAR TAREA AUTOMÁTICAMENTE DESDE TIMER
+        (async () => {
+          try {
+            const taskExists = await checkIfTaskExistsForLog(nextLog.id, tasksService);
+            
+            if (!taskExists) {
+              const createdTask = await createTaskFromCriticalLog(
+                nextLog,
+                tasksService,
+                appUser
+              );
+              console.log('🤖 Tarea auto-generada creada desde timer:', createdTask.id, 'desde log:', nextLog.id);
+            } else {
+              console.log('⏭️ Ya existe tarea para log (timer):', nextLog.id);
+            }
+          } catch (err) {
+            console.error('❌ Error creando tarea automática desde timer:', err);
+          }
+        })();
+
+        // Crear notificación
         if (appUser) {
           notificationsService.create({
             title: "Nueva anomalía detectada",
@@ -521,7 +584,7 @@ export const LogsTable = () => {
             related_entity_type: "log",
             related_entity_id: nextLog.id,
           }).catch(err => {
-            console.error(" Error enviando notificación desde timer:", err);
+            console.error("🔥 Error enviando notificación desde timer:", err);
           });
         }
 
