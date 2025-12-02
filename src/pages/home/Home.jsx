@@ -834,14 +834,6 @@ export const Home = () => {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <h1 className="text-lg font-semibold">Dashboard</h1>
-              <div className="flex items-center gap-2 px-3 py-1. 5 bg-gray-50 rounded-lg">
-                <Search className="w-4 h-4 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Search metrics..."
-                  className="bg-transparent border-none outline-none text-sm w-64"
-                />
-              </div>
             </div>
             <div className="flex items-center gap-2">
               <Button variant="outline" size="sm">
@@ -900,7 +892,7 @@ export const Home = () => {
             {/* Overview Tab */}
             <TabsContent value="overview" className="space-y-6">
               {/* KPI Cards */}
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2">
                 <Card className="border-gray-200 hover:shadow-md transition-shadow">
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Total Logs</CardTitle>
@@ -949,52 +941,10 @@ export const Home = () => {
                     )}
                   </CardContent>
                 </Card>
-
-                <Card className="border-gray-200 hover:shadow-md transition-shadow">
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Servidores Activos</CardTitle>
-                    <Server className="h-4 w-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    {isLoadingDashboard ? (
-                      <Skeleton className="h-8 w-20" />
-                    ) : (
-                      <>
-                        <div className="text-2xl font-bold">
-                          {dashboard?.top?.servers?. length ?? 0}
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Monitoreo {dashboard?.top?.servers?.length ??  0} servidores
-                        </p>
-                      </>
-                    )}
-                  </CardContent>
-                </Card>
-
-                <Card className="border-gray-200 hover:shadow-md transition-shadow">
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Active Clients</CardTitle>
-                    <Users className="h-4 w-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    {isLoadingDashboard ? (
-                      <Skeleton className="h-8 w-20" />
-                    ) : (
-                      <>
-                        <div className="text-2xl font-bold">
-                          {dashboard?.top?. clients?.length ?? 0}
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Clientes conectados
-                        </p>
-                      </>
-                    )}
-                  </CardContent>
-                </Card>
               </div>
 
               {/* Quick Actions & My Issues */}
-              <div className="grid gap-6 md:grid-cols-2">
+              <div className="grid gap-2 md:grid-cols-2">
                 {/* Quick Actions Widget */}
                 <Card className="border-gray-200">
                   <CardHeader className="pb-3">
@@ -1322,7 +1272,7 @@ export const Home = () => {
                       </div>
                     ) : lastCriticalEvents.length ?  (
                       <div className="space-y-2 text-xs">
-                        {lastCriticalEvents.map((event, idx) => (
+                        {lastCriticalEvents.slice(0, 6).map((event, idx) => (
                           <div
                             key={idx}
                             className={[
