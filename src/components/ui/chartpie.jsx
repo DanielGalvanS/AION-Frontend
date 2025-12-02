@@ -10,6 +10,15 @@ export function SeverityPieSimple({ severityData, total }) {
     severityData[0]?.severity ?? "",
   )
 
+  useEffect(() => {
+    if (
+      severityData.length > 0 &&
+      ! severityData.some((item) => item.severity === activeSeverity)
+    ) {
+      setActiveSeverity(severityData[0].severity)
+    }
+  }, [severityData, activeSeverity])
+
   const activeIndex = useMemo(
     () => severityData.findIndex((item) => item.severity === activeSeverity),
     [activeSeverity, severityData],

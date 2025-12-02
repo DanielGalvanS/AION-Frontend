@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import { useNavigate } from 'react-router-dom'
 import { CreateTaskModal } from "@/components/quick-actions/CreateTaskModal"
 import { MyIssuesWidget } from "@/components/quick-actions/MyIssuesWidget"
 import { useJiraSites } from "@/lib/JiraSitesContext"
@@ -88,13 +89,22 @@ export function CriticalityRecords({
   severityFromMetrics,
   severityData,
 }) {
-  // Estado local para el segmento activo
+
   const [activeSeverity, setActiveSeverity] = useState(
     severityData[0]?.severity ?? "",
   )
 
+  useEffect(() => {
+    if (
+      severityData.length > 0 &&
+      ! severityData.some((item) => item.severity === activeSeverity)
+    ) {
+      setActiveSeverity(severityData[0].severity)
+    }
+  }, [severityData, activeSeverity])
+
   const activeIndex = useMemo(
-    () => severityData.findIndex((item) => item.severity === activeSeverity),
+    () => severityData. findIndex((item) => item. severity === activeSeverity),
     [activeSeverity, severityData],
   )
 
@@ -170,17 +180,17 @@ export function CriticalityRecords({
 
         {/* Pills para seleccionar el segmento activo */}
         <div className="ml-auto flex gap-1 flex-wrap justify-end">
-          {severityData.map((item) => (
+          {severityData. map((item) => (
             <button
               key={item.severity}
               type="button"
               onClick={() => setActiveSeverity(item.severity)}
-              className={[
-                "px-2 py-1 rounded-full text-[10px] border",
-                activeSeverity === item.severity
-                  ? "bg-slate-900 text-white border-slate-900"
-                  : "bg-white text-slate-600 border-slate-200",
-              ].join(" ")}
+              style={{
+                borderColor: item.fill,
+                backgroundColor: activeSeverity === item.severity ?  item.fill : "white",
+                color: activeSeverity === item.severity ?  "white" : item.fill,
+              }}
+              className="px-2 py-1 rounded-full text-[10px] border-2 font-medium transition-colors"
             >
               {item.severity}
             </button>
@@ -264,6 +274,7 @@ export function CriticalityRecords({
 }
 
 export const Home = () => {
+  const navigate = useNavigate()
   // Jira context
   const { selectedSite } = useJiraSites()
 
@@ -411,6 +422,13 @@ export const Home = () => {
     setCreateTaskModal(prev => ({ ...prev, open: false }))
   }
 
+  // Estado para estadísticas de anomalías
+  const [anomalyStats, setAnomalyStats] = useState({
+    loading: false,
+    error: null,
+    series: [],
+    total: 0,
+  })
   // Cargar proyectos de Jira cuando hay sitio seleccionado
   useEffect(() => {
     if (selectedSite) {
@@ -569,6 +587,45 @@ export const Home = () => {
     return () => controller.abort()
   }, [queryParams.from, queryParams.to])
 
+  // Fetch estadísticas de anomalías
+useEffect(() => {
+  const controller = new AbortController()
+
+  const fetchAnomalyStats = async () => {
+    try {
+      setAnomalyStats((prev) => ({ ...prev, loading: true, error: null }))
+
+      const response = await api.get("/api/anomalystats", {
+        params: {
+          from: queryParams.from,
+          to: queryParams.to,
+          interval: queryParams.interval,
+        },
+        signal: controller.signal,
+      })
+
+      const data = response.data || {}
+
+      setAnomalyStats({
+        loading: false,
+        error: null,
+        series: Array.isArray(data.series) ? data.series : [],
+        total: Number(data.total || 0),
+      })
+    } catch (err) {
+      if (err?. name === "CanceledError") return
+      setAnomalyStats({
+        loading: false,
+        error: err?. message || "No se pudieron cargar las estadísticas de anomalías",
+        series: [],
+        total: 0,
+      })
+    }
+  }
+  fetchAnomalyStats()
+  return () => controller.abort()
+}, [queryParams.from, queryParams.to, queryParams.interval])
+
   // Preparar datos para Chart
   const lineChartData = useMemo(() => {
     const series = dashboard?.series ?? []
@@ -649,6 +706,7 @@ export const Home = () => {
             : "Unknown")
 
         return {
+          id: item.id,
           description: item.description || item.event_type || "",
           metric,
           group,
@@ -660,12 +718,7 @@ export const Home = () => {
       .filter((l) => l.timestamp && !isNaN(l.timestamp.getTime()))
   }, [rawLogs])
 
-  useEffect(() => {
-    console.log("severity widget -> rawLogs:", rawLogs?.length || 0)
-    console.log("severity widget -> normalizedLogs:", normalizedLogs.length)
-  }, [rawLogs, normalizedLogs])
-
-  // Últimos logs críticos/importantes (from DEV)
+  // Últimos logs críticos/importantes
   const lastCriticalEvents = useMemo(() => {
     if (!normalizedLogs.length) return []
 
@@ -677,7 +730,8 @@ export const Home = () => {
       )
       .sort((a, b) => b.timestamp - a.timestamp)
 
-    return critical.slice(0, 10).map((log) => ({
+    return critical.slice(0, 10). map((log) => ({
+      id: log.id,
       server_name: log.server,
       priority: log.priority,
       timestamp: log.timestamp,
@@ -879,6 +933,64 @@ export const Home = () => {
       ].filter((s) => s.count > 0),
     [severityFromMetrics],
   )
+  // Calcular variación de anomalías
+  const anomalyVariation = useMemo(() => {
+    const { series, total } = anomalyStats
+
+    if (! series.length) {
+      return {
+        change: 0,
+        trend: "neutral",
+        previous: 0,
+        current: total,
+        sparklineData: [],
+        total,
+      }
+    }
+
+    // Extraer valores para sparkline
+    const values = series. map((item) => parseInt(item.count, 10) || 0)
+    const sparklineData = values.slice(-10)
+
+    // Dividir en dos mitades para comparar períodos
+    const midpoint = Math.floor(series.length / 2)
+
+    if (midpoint === 0) {
+      return {
+        change: 0,
+        trend: "neutral",
+        previous: 0,
+        current: total,
+        sparklineData,
+        total,
+      }
+    }
+
+    const previousCount = values.slice(0, midpoint).reduce((a, b) => a + b, 0)
+    const currentCount = values.slice(midpoint).reduce((a, b) => a + b, 0)
+
+    if (previousCount === 0) {
+      return {
+        change: currentCount > 0 ?  100 : 0,
+        trend: currentCount > 0 ? "up" : "neutral",
+        previous: 0,
+        current: currentCount,
+        sparklineData,
+        total,
+      }
+    }
+
+    const percentChange = ((currentCount - previousCount) / previousCount) * 100
+
+    return {
+      change: Math. abs(percentChange). toFixed(1),
+      trend: percentChange > 0 ?  "up" : percentChange < 0 ? "down" : "neutral",
+      previous: previousCount,
+      current: currentCount,
+      sparklineData,
+      total,
+    }
+  }, [anomalyStats])
 
   return (
     <div className="h-screen bg-background flex flex-col">
@@ -895,19 +1007,6 @@ export const Home = () => {
       {/* Content - Scrollable */}
       <div className="flex-1 overflow-y-auto" style={{ scrollbarGutter: 'stable' }}>
         <div className="container mx-auto px-6 py-6">
-          {/* Stats Pills */}
-          <div className="flex items-center gap-4 text-sm mb-6">
-            <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-blue-500" />
-              <span className="font-medium">{dashboard?.totals?.totalLogs ?? 0}</span>
-              <span className="text-gray-500">Total Logs</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-red-500" />
-              <span className="font-medium">{dashboard?.totals?.totalAnomalies ?? 0}</span>
-              <span className="text-gray-500">Anomalías</span>
-            </div>
-          </div>
 
           <Tabs defaultValue="overview" className="space-y-6" onValueChange={setActiveTab}>
             <TabsList className="bg-transparent border-b border-border w-full justify-start rounded-none p-0">
@@ -950,13 +1049,6 @@ export const Home = () => {
                         <div className="text-2xl font-bold">
                           {dashboard?.totals?.totalLogs ?? "-"}
                         </div>
-                        <div className="flex items-center gap-1 mt-1">
-                          <TrendingUp className="h-3 w-3 text-emerald-500" />
-                          <p className="text-xs text-muted-foreground">
-                            <span className="text-emerald-600">{totalLogsChange}</span> del
-                            periodo pasado
-                          </p>
-                        </div>
                       </>
                     )}
                   </CardContent>
@@ -964,23 +1056,63 @@ export const Home = () => {
 
                 <Card className="border-gray-200 hover:shadow-md transition-shadow">
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Anomalías</CardTitle>
+                    <CardTitle className="text-sm font-medium">Variación Anomalías</CardTitle>
                     <AlertCircle className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
-                    {isLoadingDashboard ? (
+                    {isLoadingDashboard || anomalyStats.loading ? (
                       <Skeleton className="h-8 w-20" />
                     ) : (
                       <>
-                        <div className="text-2xl font-bold">
-                          {dashboard?.totals?.totalAnomalies ?? "-"}
+                        <div className="flex items-center justify-between gap-3">
+                          <div>
+                            <div className="text-2xl font-bold flex items-center gap-1">
+                              {anomalyVariation.trend === "down" && "-"}
+                              {anomalyVariation.trend === "up" && "+"}
+                              {anomalyVariation. change}%
+                              {anomalyVariation.trend === "up" && (
+                                <TrendingUp className="h-4 w-4 text-red-500" />
+                              )}
+                              {anomalyVariation.trend === "down" && (
+                                <TrendingDown className="h-4 w-4 text-emerald-500" />
+                              )}
+                            </div>
+                            <p className="text-[10px] text-muted-foreground mt-0.5">
+                              Total: {anomalyVariation.total. toLocaleString()} anomalías
+                            </p>
+                          </div>
+
+                          {/* Sparkline */}
+                          {anomalyVariation.sparklineData.length > 0 && (
+                            <div className="h-10 w-20 flex items-end gap-0.5">
+                              {(() => {
+                                const maxVal = Math.max(...anomalyVariation.sparklineData, 1)
+                                return anomalyVariation.sparklineData.map((val, i) => {
+                                  const heightPercent = (val / maxVal) * 100
+                                  const isLast = i === anomalyVariation.sparklineData.length - 1
+                                  return (
+                                    <div
+                                      key={i}
+                                      className={`flex-1 rounded-sm transition-all ${
+                                        isLast
+                                          ? anomalyVariation.trend === "up"
+                                            ?  "bg-red-500"
+                                            : anomalyVariation.trend === "down"
+                                            ? "bg-emerald-500"
+                                            : "bg-blue-500"
+                                          : "bg-gray-200"
+                                      }`}
+                                      style={{ height: `${Math.max(heightPercent, 8)}%` }}
+                                    />
+                                  )
+                                })
+                              })()}
+                            </div>
+                          )}
                         </div>
-                        <div className="flex items-center gap-1 mt-1">
-                          <TrendingDown className="h-3 w-3 text-emerald-500" />
-                          <p className="text-xs text-muted-foreground">
-                            <span className="text-emerald-600">{anomaliesChange}</span> vs Ayer
-                          </p>
-                        </div>
+                        <p className="text-[10px] text-gray-400 mt-1">
+                          {anomalyVariation.current.toLocaleString()} vs {anomalyVariation.previous.toLocaleString()} (período anterior)
+                        </p>
                       </>
                     )}
                   </CardContent>
@@ -1316,10 +1448,11 @@ export const Home = () => {
                       <div className="space-y-2 text-xs">
                         {lastCriticalEvents.slice(0, 6).map((event, idx) => (
                           <div
-                            key={idx}
+                            key={event.id || idx}
+                            onClick={() => navigate(`/logs-activity/${event.id}`)}
                             className={[
-                              "flex flex-col border-b border-gray-100 pb-2 last:border-0 last:pb-0 rounded-md transition-colors",
-                              idx === 0 ? "bg-amber-50 border-amber-200" : "bg-white",
+                              "flex flex-col border-b border-gray-100 pb-2 last:border-0 last:pb-0 rounded-md transition-colors cursor-pointer hover:bg-gray-50",
+                              idx === 0 ? "bg-amber-50 border-amber-200 hover:bg-amber-100" : "bg-white",
                             ].join(" ")}
                           >
                             <div className="flex items-center justify-between">
@@ -1329,14 +1462,14 @@ export const Home = () => {
                                   idx === 0 ? "text-amber-800" : "",
                                 ].join(" ")}
                               >
-                                {event.metric_name
+                                {event. metric_name
                                   ? prettyMetricName
-                                    ? prettyMetricName(event.metric_name)
+                                    ? prettyMetricName(event. metric_name)
                                     : event.metric_name
                                   : "Unknown metric"}
                               </span>
                               <Badge
-                                variant={idx === 0 ? "default" : "outline"}
+                                variant={idx === 0 ?  "default" : "outline"}
                                 className={[
                                   "text-[10px] uppercase",
                                   idx === 0

@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import {
     Table,
     TableBody,
@@ -9,13 +10,15 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Search, Bell, CheckCheck, Ticket, AlertTriangle, Settings2, MessageSquare, CheckCircle2, Trash2 } from "lucide-react";
+import { Search, Bell, CheckCheck, Ticket, AlertTriangle, Settings2, MessageSquare, CheckCircle2, Trash2, Check } from "lucide-react";
 import { useNotifications } from "@/lib/notifications-context";
 import { NOTIFICATION_TYPE, NOTIFICATION_TYPE_LABELS } from "@/constants/tasks";
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
 
 export default function Notifications() {
+    const navigate = useNavigate();
+
     const {
         notifications,
         markAllAsRead,
@@ -93,10 +96,10 @@ export default function Notifications() {
             }
         }
 
-        // Navigate to related entity if exists
-        if (notification.related_entity_type === 'task' && notification.related_entity_id) {
-            // TODO: Navigate to task detail
-            console.log('Navigate to task:', notification.related_entity_id);
+        // Navegar a la página del log si es una anomalía/log
+        if (notification.related_entity_type === 'log' && notification.related_entity_id) {
+            navigate(`/logs-activity/${notification.related_entity_id}`);
+            return;
         }
     };
 
@@ -181,11 +184,10 @@ export default function Notifications() {
                                     <button
                                         key={tipo}
                                         onClick={() => setFiltroTipo(tipo)}
-                                        className={`px-4 py-2 text-xs font-medium transition-all sm:text-sm ${
-                                            filtroTipo === tipo
+                                        className={`px-4 py-2 text-xs font-medium transition-all sm:text-sm ${filtroTipo === tipo
                                                 ? "bg-blue-600 text-white"
                                                 : "text-gray-600 hover:bg-gray-100"
-                                        }`}
+                                            }`}
                                     >
                                         {tipo === "Todos" ? tipo : NOTIFICATION_TYPE_LABELS[tipo] || tipo}
                                     </button>
@@ -201,11 +203,10 @@ export default function Notifications() {
                                     <button
                                         key={est}
                                         onClick={() => setFiltroEstatus(est)}
-                                        className={`px-4 py-2 text-xs font-medium transition-all sm:text-sm ${
-                                            filtroEstatus === est
+                                        className={`px-4 py-2 text-xs font-medium transition-all sm:text-sm ${filtroEstatus === est
                                                 ? "bg-blue-600 text-white"
                                                 : "text-gray-600 hover:bg-gray-100"
-                                        }`}
+                                            }`}
                                     >
                                         {est}
                                     </button>
@@ -236,13 +237,20 @@ export default function Notifications() {
                                         const iconData = getNotificationIcon(notification.type);
                                         const Icon = iconData.icon;
 
+                                        const isClickable = notification.related_entity_id &&
+                                            ['log', 'task'].includes(notification.related_entity_type);
+
                                         return (
                                             <TableRow
                                                 key={notification.id}
                                                 onClick={() => handleNotificationClick(notification)}
-                                                className={`border-gray-100 transition-colors hover:bg-gray-50/50 cursor-pointer ${
-                                                    !notification.read ? 'bg-blue-50/30' : ''
-                                                }`}
+                                                className={[
+                                                    "border-gray-100 transition-colors",
+                                                    !notification.read ? 'bg-blue-50/30' : '',
+                                                    isClickable
+                                                        ? 'cursor-pointer hover:bg-gray-50/50'
+                                                        : 'cursor-default hover:bg-transparent',
+                                                ].join(' ')}
                                             >
                                                 <TableCell className="py-4">
                                                     <div className="flex items-center gap-3">
@@ -254,7 +262,11 @@ export default function Notifications() {
                                                                 <div className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0" />
                                                             )}
                                                             <div>
-                                                                <p className="font-medium text-gray-900 text-sm">{notification.title}</p>
+                                                                <div className="flex items-center gap-2">
+                                                                    <p className="font-medium text-gray-900 text-sm">
+                                                                        {notification.title}
+                                                                    </p>
+                                                                </div>
                                                                 <p className="text-sm text-gray-600">
                                                                     {notification.description}
                                                                 </p>
@@ -277,14 +289,34 @@ export default function Notifications() {
                                                     })}
                                                 </TableCell>
                                                 <TableCell>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={(e) => handleArchive(notification.id, e)}
-                                                        className="text-gray-500 hover:text-gray-700"
-                                                    >
-                                                        Archivar
-                                                    </Button>
+                                                    <div className="flex items-center gap-2">
+                                                        {!notification.read && (
+                                                            <Button
+                                                                variant="outline"
+                                                                size="sm"
+                                                                onClick={async (e) => {
+                                                                    e.stopPropagation();
+                                                                    try {
+                                                                        await markAsRead(notification.id);
+                                                                    } catch (err) {
+                                                                        console.error('Error al marcar como leída:', err);
+                                                                    }
+                                                                }}
+                                                                className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 text-xs"
+                                                            >
+                                                                <Check className="w-3 h-3 mr-1" />
+                                                                Leída
+                                                            </Button>
+                                                        )}
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            onClick={(e) => handleArchive(notification.id, e)}
+                                                            className="text-gray-500 hover:text-gray-700"
+                                                        >
+                                                            Archivar
+                                                        </Button>
+                                                    </div>
                                                 </TableCell>
                                             </TableRow>
                                         );
