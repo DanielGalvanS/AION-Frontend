@@ -13,11 +13,19 @@ import {
   CartesianGrid,
 } from "recharts"
 import { api } from "@/lib/apiClient"
-import { prettyMetricName, getMetricGroup } from "@/lib/metrics"
+import { prettyMetricName, METRIC_GROUPS, METRIC_GROUP_LABELS, getMetricsForGroup, getMetricGroup } from "@/lib/metrics"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Search,
@@ -29,19 +37,29 @@ import {
   AlertCircle,
   RefreshCw,
   Download,
+  Filter,
+  BarChart3,
   Plus,
   FileText,
   Bell,
+  Settings,
   CheckCircle2,
+  GitPullRequest,
+  Code,
+  Zap,
+  ExternalLink,
+  User,
+  Target,
+  MessageSquare,
+  Link2,
+  Copy,
   Bug,
   BookOpen,
-  Sparkles,
-  User,
-  Zap,
+  Sparkles
 } from "lucide-react"
 
 // Workflow Analysis Components
-import { WorkflowGraph } from "@/components/workflow-analysis/WorkflowGraph"
+import { WorkflowFlowGraph } from "@/components/workflow-analysis/WorkflowFlowGraph"
 import { SuggestionsPanel } from "@/components/workflow-analysis/SuggestionsPanel"
 import { useWorkflowAnalysis } from "@/hooks/useWorkflowAnalysis"
 
@@ -76,7 +94,7 @@ export function CriticalityRecords({
   )
 
   const activeIndex = useMemo(
-    () => severityData. findIndex((item) => item.severity === activeSeverity),
+    () => severityData.findIndex((item) => item.severity === activeSeverity),
     [activeSeverity, severityData],
   )
 
@@ -95,7 +113,7 @@ export function CriticalityRecords({
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-2 pb-3 px-3">
-          <div className="space-y-1. 5">
+          <div className="space-y-1.5">
             {[...Array(4)].map((_, i) => (
               <Skeleton key={i} className="h-4 w-full" />
             ))}
@@ -121,7 +139,7 @@ export function CriticalityRecords({
     )
   }
 
-  if (! total || ! severityData.length) {
+  if (!total || !severityData.length) {
     return (
       <Card className="border-gray-200">
         <CardHeader className="pb-3">
@@ -156,7 +174,7 @@ export function CriticalityRecords({
             <button
               key={item.severity}
               type="button"
-              onClick={() => setActiveSeverity(item. severity)}
+              onClick={() => setActiveSeverity(item.severity)}
               className={[
                 "px-2 py-1 rounded-full text-[10px] border",
                 activeSeverity === item.severity
@@ -175,7 +193,7 @@ export function CriticalityRecords({
             <Tooltip
               formatter={(value, name) => {
                 const v = Number(value || 0)
-                const pct = total ?  ((v / total) * 100).toFixed(1) : "0.0"
+                const pct = total ? ((v / total) * 100).toFixed(1) : "0.0"
                 return [`${v} (${pct}%)`, name]
               }}
             />
@@ -191,7 +209,7 @@ export function CriticalityRecords({
                 const outerRadius = props.outerRadius || 0
                 return (
                   <g>
-                    <Sector {... props} outerRadius={outerRadius + 8} />
+                    <Sector {...props} outerRadius={outerRadius + 8} />
                     <Sector
                       {...props}
                       outerRadius={outerRadius + 18}
@@ -205,7 +223,7 @@ export function CriticalityRecords({
                 content={({ viewBox }) => {
                   if (viewBox && "cx" in viewBox && "cy" in viewBox) {
                     const active = severityData[activeIndex]
-                    if (! active) return null
+                    if (!active) return null
                     const pct = total
                       ? ((active.count / total) * 100).toFixed(1)
                       : "0.0"
@@ -253,11 +271,12 @@ export const Home = () => {
   const [dashboard, setDashboard] = useState(null)
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(false)
   const [dashboardError, setDashboardError] = useState(null)
-  const [selectedMeasure, setSelectedMeasure] = useState("count")
+  const [selectedMeasure, setSelectedMeasure] = useState('count')
   const [selectedMetrics, setSelectedMetrics] = useState([])
-  const [activeTab, setActiveTab] = useState("overview")
-  const [chartMode, setChartMode] = useState("stacked") // 'stacked' | 'single'
-  const [focusedMetric, setFocusedMetric] = useState("")
+  const [selectedGroup, setSelectedGroup] = useState('')
+  const [activeTab, setActiveTab] = useState('overview')
+  const [chartMode, setChartMode] = useState('stacked')
+  const [focusedMetric, setFocusedMetric] = useState(null)
 
   // Estado para Jira projects
   const [jiraProjects, setJiraProjects] = useState([])
@@ -266,30 +285,57 @@ export const Home = () => {
   // Estado para Quick Actions
   const [createTaskModal, setCreateTaskModal] = useState({
     open: false,
-    defaultTab: "aion",
-    defaultIssueType: "Task",
-    defaultPriority: "Medium",
+    defaultTab: 'aion',
+    defaultIssueType: 'Task',
+    defaultPriority: 'Medium'
   })
 
-  // Workflow Analysis
+  // Workflow Analysis - con datos reales de Jira (from HEAD/S4/JiraAI)
   const {
-    graph: workflowGraph,
-    suggestions: workflowSuggestions,
-    isLoading: isLoadingWorkflow,
-    loadAnalysis: loadWorkflowAnalysis,
-    loadSuggestions: loadWorkflowSuggestions,
-  } = useWorkflowAnalysis(selectedProject?. key)
+    workflow,
+    nodes,
+    edges,
+    metrics,
+    suggestions,
+    loading: isLoadingWorkflow,
+    error: workflowError,
+    refetch: refetchWorkflow
+  } = useWorkflowAnalysis(selectedProject?.key)
+
+  // Convertir datos del backend al formato que WorkflowFlowGraph espera
+  const workflowSprints = useMemo(() => {
+    if (!workflow) return []
+
+    return [{
+      id: 'current',
+      name: 'Análisis Actual',
+      startDate: new Date().toISOString().split('T')[0],
+      endDate: new Date().toISOString().split('T')[0],
+      isCurrent: true,
+      workflow: {
+        nodes: nodes,
+        edges: edges,
+        metrics: metrics || {}
+      }
+    }]
+  }, [workflow, nodes, edges, metrics])
+
+  const [currentSprintId, setCurrentSprintId] = useState('current')
+
+  const handleSprintChange = (sprintId) => {
+    setCurrentSprintId(sprintId)
+  }
 
   // Reports - con datos mock
   const [isGeneratingReport, setIsGeneratingReport] = useState(false)
   const [currentReport, setCurrentReport] = useState({
-    title: "Reporte de Sprint",
-    description: "Análisis del rendimiento del equipo en el último sprint",
-    period: "last_sprint",
-    sections: [],
+    title: 'Reporte de Sprint',
+    description: 'Análisis del rendimiento del equipo en el último sprint',
+    period: 'last_sprint',
+    sections: []
   })
 
-  // Distribución por métrica
+  // Distribución por métrica (from DEV)
   const [metricDistribution, setMetricDistribution] = useState({
     loading: false,
     error: null,
@@ -297,7 +343,7 @@ export const Home = () => {
     total: 0,
   })
 
-  // Logs para últimos eventos críticos
+  // Logs para últimos eventos críticos (from DEV)
   const [logsSummary, setLogsSummary] = useState({
     loading: false,
     error: null,
@@ -319,27 +365,35 @@ export const Home = () => {
   // Helpers reports (mock)
   const handleGenerateWithAI = async (prompt) => {
     setIsGeneratingReport(true)
-    await new Promise((resolve) => setTimeout(resolve, 2000))
+
+    // Simular delay de IA
+    await new Promise(resolve => setTimeout(resolve, 2000))
+
+    // Generar secciones basadas en el prompt
     const mockSections = generateMockSections(prompt)
-    setCurrentReport((prev) => ({
+
+    setCurrentReport(prev => ({
       ...prev,
       title: extractTitleFromPrompt(prompt),
-      sections: [... prev.sections, ...mockSections],
+      sections: [...prev.sections, ...mockSections],
     }))
+
     setIsGeneratingReport(false)
   }
 
+  // Mock: Exportar reporte
   const handleExportReport = (format) => {
     alert(
-      `Exportando reporte en formato ${format. toUpperCase()}.. .\n\nEn producción, esto descargaría el archivo. `,
+      `Exportando reporte en formato ${format.toUpperCase()}...\n\nEn producción, esto descargaría el archivo.`,
     )
   }
 
+  // Mock: Vista previa
   const handlePreviewReport = () => {
     alert(
       "Vista previa del reporte:\n\n" +
         `Título: ${currentReport.title}\n` +
-        `Secciones: ${currentReport.sections. length}\n` +
+        `Secciones: ${currentReport.sections.length}\n` +
         `Período: ${currentReport.period}`,
     )
   }
@@ -349,12 +403,12 @@ export const Home = () => {
       open: true,
       defaultTab: options.defaultTab || "aion",
       defaultIssueType: options.defaultIssueType || "Task",
-      defaultPriority: options. defaultPriority || "Medium",
+      defaultPriority: options.defaultPriority || "Medium",
     })
   }
 
   const closeCreateTaskModal = () => {
-    setCreateTaskModal((prev) => ({ ...prev, open: false }))
+    setCreateTaskModal(prev => ({ ...prev, open: false }))
   }
 
   // Cargar proyectos de Jira cuando hay sitio seleccionado
@@ -362,7 +416,6 @@ export const Home = () => {
     if (selectedSite) {
       loadJiraProjects()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedSite])
 
   async function loadJiraProjects() {
@@ -370,22 +423,22 @@ export const Home = () => {
       const response = await jiraService.getProjects()
       const projects = response.projects || []
       setJiraProjects(projects)
-      if (projects.length > 0 && ! selectedProject) {
+      if (projects.length > 0 && !selectedProject) {
         setSelectedProject(projects[0])
       }
     } catch (error) {
-      console.error("Error loading Jira projects:", error)
+      console.error('Error loading Jira projects:', error)
     }
   }
 
   // Rango por defecto
   const defaultTo = useMemo(() => new Date().toISOString(), [])
-  const defaultFrom = useMemo(() => "2023-01-01", [])
+  const defaultFrom = useMemo(() => '2023-01-01', [])
 
   const [queryParams, setQueryParams] = useState({
     from: defaultFrom,
     to: defaultTo,
-    interval: "day",
+    interval: 'day',
     metrics: undefined,
   })
 
@@ -393,7 +446,7 @@ export const Home = () => {
   useEffect(() => {
     setQueryParams((prev) => ({
       ...prev,
-      metrics: selectedMetrics.length ?  selectedMetrics. join(",") : undefined,
+      metrics: selectedMetrics.length ? selectedMetrics.join(",") : undefined,
     }))
   }, [selectedMetrics])
 
@@ -407,18 +460,18 @@ export const Home = () => {
       .get("/api/dashboard", {
         params: {
           from: queryParams.from,
-          to: queryParams. to,
+          to: queryParams.to,
           interval: queryParams.interval,
-          ...(queryParams.metrics ?  { metrics: queryParams.metrics } : {}),
+          ...(queryParams.metrics ? { metrics: queryParams.metrics } : {}),
         },
       })
       .then(({ data }) => {
-        if (! active) return
+        if (!active) return
         setDashboard(data)
       })
       .catch((err) => {
         if (!active) return
-        setDashboardError(err?. message || "Error al cargar el dashboard")
+        setDashboardError(err?.message || "Error al cargar el dashboard")
       })
       .finally(() => {
         if (!active) return
@@ -428,9 +481,9 @@ export const Home = () => {
     return () => {
       active = false
     }
-  }, [queryParams. from, queryParams.to, queryParams.interval, queryParams.metrics])
+  }, [queryParams.from, queryParams.to, queryParams.interval, queryParams.metrics])
 
-  // Fetch distribución por métrica desde backend
+  // Fetch distribución por métrica desde backend (from DEV)
   useEffect(() => {
     const controller = new AbortController()
 
@@ -457,10 +510,10 @@ export const Home = () => {
           total,
         })
       } catch (err) {
-        if (err?. name === "CanceledError") return
+        if (err?.name === "CanceledError") return
         setMetricDistribution({
           loading: false,
-          error: err?. message || "No se pudo cargar la distribución de métricas",
+          error: err?.message || "No se pudo cargar la distribución de métricas",
           list: [],
           total: 0,
         })
@@ -471,7 +524,7 @@ export const Home = () => {
     return () => controller.abort()
   }, [queryParams.from, queryParams.to])
 
-  // Fetch logs crudos para últimos eventos críticos
+  // Fetch logs crudos para últimos eventos críticos (from DEV)
   useEffect(() => {
     const controller = new AbortController()
 
@@ -488,13 +541,13 @@ export const Home = () => {
             from: queryParams.from,
             to: queryParams.to,
           },
-          signal: controller. signal,
+          signal: controller.signal,
         })
 
         const raw = Array.isArray(response.data)
           ? response.data
-          : Array.isArray(response.data?. data)
-          ? response.data. data
+          : Array.isArray(response.data?.data)
+          ? response.data.data
           : []
 
         setLogsSummary({
@@ -503,7 +556,7 @@ export const Home = () => {
           logs: raw,
         })
       } catch (err) {
-        if (err?. name === "CanceledError") return
+        if (err?.name === "CanceledError") return
         setLogsSummary({
           loading: false,
           error: err?.message || "No se pudieron cargar los logs",
@@ -518,7 +571,7 @@ export const Home = () => {
 
   // Preparar datos para Chart
   const lineChartData = useMemo(() => {
-    const series = dashboard?.series ??  []
+    const series = dashboard?.series ?? []
     if (!series.length) return { data: [], metricKeys: [] }
 
     const formatBucket = (bucket) => {
@@ -526,10 +579,10 @@ export const Home = () => {
       if (queryParams.interval === "day") {
         return d.toISOString().slice(0, 10)
       }
-      return d.toISOString().slice(0, 19). replace("T", " ")
+      return d.toISOString().slice(0, 19).replace("T", " ")
     }
 
-    const labels = [... new Set(series.map((s) => formatBucket(s.bucket)))]. sort()
+    const labels = [...new Set(series.map((s) => formatBucket(s.bucket)))].sort()
 
     const byMetric = series.reduce((acc, s) => {
       ;(acc[s.metric_name] ||= []).push(s)
@@ -539,16 +592,16 @@ export const Home = () => {
     const metricToMap = Object.fromEntries(
       Object.entries(byMetric).map(([metric, items]) => [
         metric,
-        new Map(items.map((i) => [formatBucket(i.bucket), i])),
-      ]),
+        new Map(items.map(i => [formatBucket(i.bucket), i]))
+      ])
     )
 
-    const rows = labels.map((label) => {
+    const rows = labels.map(label => {
       const row = { bucketLabel: label }
       for (const metric of Object.keys(byMetric)) {
-        const point = metricToMap[metric]. get(label)
-        const val = point ?  point[selectedMeasure] : undefined
-        row[metric] = val ??  (selectedMeasure === "count" ? 0 : null)
+        const point = metricToMap[metric].get(label)
+        const val = point ? point[selectedMeasure] : undefined
+        row[metric] = val ?? (selectedMeasure === "count" ? 0 : null)
       }
       return row
     })
@@ -556,18 +609,18 @@ export const Home = () => {
     return { data: rows, metricKeys: Object.keys(byMetric) }
   }, [dashboard, selectedMeasure, queryParams.interval])
 
-  // Lista de métricas para selects y barras
+  // All metric keys for chart selector
   const allMetricKeys = lineChartData.metricKeys
 
   // Calcular cambios para métricas
-  const totalLogsChange = dashboard?.totals?.totalLogs ?  "+12. 5%" : "0%"
-  const anomaliesChange = dashboard?.totals?. totalAnomalies ? "-23.4%" : "0%"
+  const totalLogsChange = dashboard?.totals?.totalLogs ? "+12.5%" : "0%"
+  const anomaliesChange = dashboard?.totals?.totalAnomalies ? "-23.4%" : "0%"
 
-  // Logs normalizados para últimos críticos
+  // Logs normalizados para últimos críticos (from DEV)
   const { logs: rawLogs, loading: loadingLogs } = logsSummary
 
   const normalizedLogs = useMemo(() => {
-    if (!rawLogs?. length) return []
+    if (!rawLogs?.length) return []
 
     return rawLogs
       .map((item) => {
@@ -592,7 +645,7 @@ export const Home = () => {
             : group === "media"
             ? "Medium"
             : group === "operativa"
-            ?  "Operational"
+            ? "Operational"
             : "Unknown")
 
         return {
@@ -601,30 +654,30 @@ export const Home = () => {
           group,
           priority,
           server,
-          timestamp: ts ?  new Date(ts) : null,
+          timestamp: ts ? new Date(ts) : null,
         }
       })
-      .filter((l) => l.timestamp && ! isNaN(l.timestamp. getTime()))
+      .filter((l) => l.timestamp && !isNaN(l.timestamp.getTime()))
   }, [rawLogs])
 
   useEffect(() => {
-    console.log("severity widget -> rawLogs:", rawLogs?. length || 0)
-    console.log("severity widget -> normalizedLogs:", normalizedLogs. length)
+    console.log("severity widget -> rawLogs:", rawLogs?.length || 0)
+    console.log("severity widget -> normalizedLogs:", normalizedLogs.length)
   }, [rawLogs, normalizedLogs])
 
-  // Últimos logs críticos/importantes
+  // Últimos logs críticos/importantes (from DEV)
   const lastCriticalEvents = useMemo(() => {
     if (!normalizedLogs.length) return []
 
     const critical = normalizedLogs
       .filter(
         (log) =>
-          ["critica", "importante"]. includes(log.group) ||
-          ["Critical", "Important", "Alta"]. includes(log.priority),
+          ["critica", "importante"].includes(log.group) ||
+          ["Critical", "Important", "Alta"].includes(log.priority),
       )
       .sort((a, b) => b.timestamp - a.timestamp)
 
-    return critical.slice(0, 10). map((log) => ({
+    return critical.slice(0, 10).map((log) => ({
       server_name: log.server,
       priority: log.priority,
       timestamp: log.timestamp,
@@ -648,7 +701,7 @@ export const Home = () => {
       const hour = ts.getHours()
       const bucketHour = Math.floor(hour / 6) * 6 // 0, 6, 12, 18
 
-      const bucket = `${ts.toISOString().slice(0, 10)} ${bucketHour. toString().padStart(2, "0")}:00`
+      const bucket = `${ts.toISOString().slice(0, 10)} ${bucketHour.toString().padStart(2, "0")}:00`
 
       const group = log.group || "unknown"
 
@@ -682,7 +735,7 @@ export const Home = () => {
     ? lastCriticalEvents[0].timestamp
     : null
 
-  // Alias para agregación por métrica desde backend
+  // Alias para agregación por métrica desde backend (from DEV)
   const {
     loading: loadingMetricsAgg,
     error: metricsAggError,
@@ -690,9 +743,9 @@ export const Home = () => {
     total: metricTotal,
   } = metricDistribution
 
-  // Distribución por criticidad basada en métricas agregadas
+  // Distribución por criticidad basada en métricas agregadas (from DEV)
   const severityFromMetrics = useMemo(() => {
-    if (!metricList. length) {
+    if (!metricList.length) {
       return {
         total: 0,
         critical: 0,
@@ -724,8 +777,8 @@ export const Home = () => {
   }, [metricList])
 
   const HeatmapGrid = ({ data }) => {
-    const dates = [... new Set(data.map((d) => d.date))]
-    const groups = [...new Set(data.map((d) => d.group))]. filter((g) => g !== "unknown")
+    const dates = [...new Set(data.map((d) => d.date))]
+    const groups = [...new Set(data.map((d) => d.group))].filter((g) => g !== "unknown")
 
     const cellWidth = 40
     const cellHeight = 28
@@ -737,7 +790,7 @@ export const Home = () => {
       >
         {/* Etiquetas X — ya las refinaremos luego */}
         {/* Etiquetas X sin rotación */}
-        {dates. map((date, i) => {
+        {dates.map((date, i) => {
           // Mostrar solo cada 4 para que no se empalmen
           if (i % 4 !== 0) return null
 
@@ -771,14 +824,14 @@ export const Home = () => {
             fill="#374151"
             textAnchor="start"
           >
-            {group. toUpperCase()}
+            {group.toUpperCase()}
           </text>
         ))}
 
         {/* Celdas */}
         {data.map((cell, i) => {
           const x = 90 + dates.indexOf(cell.date) * (cellSize + cellGap)
-          const y = 25 + groups.indexOf(cell. group) * (cellSize + cellGap)
+          const y = 25 + groups.indexOf(cell.group) * (cellSize + cellGap)
 
           return (
             <rect
@@ -789,7 +842,7 @@ export const Home = () => {
               height={cellSize}
               rx={3}
               fill={heatColors(cell.value)}
-              onMouseEnter={() => setHoverInfo({ x, y, ... cell })}
+              onMouseEnter={() => setHoverInfo({ x, y, ...cell })}
               onMouseLeave={() => setHoverInfo(null)}
               style={{ transition: "fill 0.2s ease" }}
             />
@@ -799,7 +852,7 @@ export const Home = () => {
     )
   }
 
-  // Datos para el pastel interactivo
+  // Datos para el pastel interactivo (from DEV)
   const severityData = useMemo(
     () =>
       [
@@ -823,7 +876,7 @@ export const Home = () => {
           count: severityFromMetrics.operational,
           fill: PALETTE[3],
         },
-      ].filter((s) => s. count > 0),
+      ].filter((s) => s.count > 0),
     [severityFromMetrics],
   )
 
@@ -840,18 +893,18 @@ export const Home = () => {
       </header>
 
       {/* Content - Scrollable */}
-      <div className="flex-1 overflow-y-auto" style={{ scrollbarGutter: "stable" }}>
+      <div className="flex-1 overflow-y-auto" style={{ scrollbarGutter: 'stable' }}>
         <div className="container mx-auto px-6 py-6">
           {/* Stats Pills */}
           <div className="flex items-center gap-4 text-sm mb-6">
             <div className="flex items-center gap-2">
               <Activity className="w-4 h-4 text-blue-500" />
-              <span className="font-medium">{dashboard?.totals?.totalLogs ??  0}</span>
+              <span className="font-medium">{dashboard?.totals?.totalLogs ?? 0}</span>
               <span className="text-gray-500">Total Logs</span>
             </div>
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-red-500" />
-              <span className="font-medium">{dashboard?.totals?.totalAnomalies ??  0}</span>
+              <span className="font-medium">{dashboard?.totals?.totalAnomalies ?? 0}</span>
               <span className="text-gray-500">Anomalías</span>
             </div>
           </div>
@@ -868,7 +921,7 @@ export const Home = () => {
                 value="reports"
                 className="data-[state=active]:border-b-2 data-[state=active]:border-blue-600 rounded-none"
               >
-                <FileText className="w-4 h-4 mr-1. 5" />
+                <FileText className="w-4 h-4 mr-1.5" />
                 Reportes
               </TabsTrigger>
               <TabsTrigger
@@ -882,7 +935,7 @@ export const Home = () => {
 
             {/* Overview Tab */}
             <TabsContent value="overview" className="space-y-6">
-              {/* KPI Cards */}
+              {/* KPI Cards - 2 cards from DEV */}
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2">
                 <Card className="border-gray-200 hover:shadow-md transition-shadow">
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -920,7 +973,7 @@ export const Home = () => {
                     ) : (
                       <>
                         <div className="text-2xl font-bold">
-                          {dashboard?. totals?.totalAnomalies ?? "-"}
+                          {dashboard?.totals?.totalAnomalies ?? "-"}
                         </div>
                         <div className="flex items-center gap-1 mt-1">
                           <TrendingDown className="h-3 w-3 text-emerald-500" />
@@ -992,10 +1045,10 @@ export const Home = () => {
                 </Card>
 
                 {/* My Issues Widget */}
-                <MyIssuesWidget projectKey={selectedProject?. key} maxItems={5} />
+                <MyIssuesWidget projectKey={selectedProject?.key} maxItems={5} />
               </div>
 
-              {/* Recent Activity (mock) */}
+              {/* Recent Activity */}
               <Card className="border-gray-200">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm font-medium flex items-center gap-2">
@@ -1005,54 +1058,52 @@ export const Home = () => {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
+                    {/* Activity Item 1 */}
                     <div className="flex items-start gap-3 pb-3 border-b border-gray-100 last:border-0">
                       <div className="flex-shrink-0 w-8 h-8 rounded-full bg-red-100 flex items-center justify-center">
                         <AlertCircle className="w-4 h-4 text-red-600" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-900">
-                          Critical log detected
-                        </p>
-                        <p className="text-xs text-gray-500 mt-0.5">
-                          api-server-03 • Memory usage exceeded 90%
-                        </p>
+                        <p className="text-sm font-medium text-gray-900">Critical log detected</p>
+                        <p className="text-xs text-gray-500 mt-0.5">api-server-03 • Memory usage exceeded 90%</p>
                         <p className="text-xs text-gray-400 mt-1">2 minutes ago</p>
                       </div>
                     </div>
 
+                    {/* Activity Item 2 */}
                     <div className="flex items-start gap-3 pb-3 border-b border-gray-100 last:border-0">
                       <div className="flex-shrink-0 w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
                         <CheckCircle2 className="w-4 h-4 text-blue-600" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-gray-900">Task completed</p>
-                        <p className="text-xs text-gray-500 mt-0. 5">
+                        <p className="text-xs text-gray-500 mt-0.5">
                           María García completed "Update API documentation"
                         </p>
                         <p className="text-xs text-gray-400 mt-1">15 minutes ago</p>
                       </div>
                     </div>
 
+                    {/* Activity Item 3 */}
                     <div className="flex items-start gap-3 pb-3 border-b border-gray-100 last:border-0">
                       <div className="flex-shrink-0 w-8 h-8 rounded-full bg-green-100 flex items-center justify-center">
                         <Server className="w-4 h-4 text-green-600" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-gray-900">Server deployed</p>
-                        <p className="text-xs text-gray-500 mt-0.5">
-                          db-server-02 • Successfully deployed to production
-                        </p>
+                        <p className="text-xs text-gray-500 mt-0.5">db-server-02 • Successfully deployed to production</p>
                         <p className="text-xs text-gray-400 mt-1">1 hour ago</p>
                       </div>
                     </div>
 
+                    {/* Activity Item 4 */}
                     <div className="flex items-start gap-3">
                       <div className="flex-shrink-0 w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center">
                         <Users className="w-4 h-4 text-purple-600" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-gray-900">New team member</p>
-                        <p className="text-xs text-gray-500 mt-0. 5">
+                        <p className="text-xs text-gray-500 mt-0.5">
                           Carlos Pérez joined the DevOps team
                         </p>
                         <p className="text-xs text-gray-400 mt-1">3 hours ago</p>
@@ -1062,7 +1113,7 @@ export const Home = () => {
                 </CardContent>
               </Card>
 
-              {/* Time Series Chart */}
+              {/* Time Series Chart - BarChart with stacked/single mode from DEV */}
               <Card className="border-gray-200">
                 <CardHeader>
                   <div className="flex items-center justify-between">
@@ -1074,7 +1125,7 @@ export const Home = () => {
                     </div>
                     <div className="flex items-center gap-2">
                       <select
-                        className="text-sm border border-gray-200 rounded-md px-3 py-1. 5 outline-none focus:border-blue-500"
+                        className="text-sm border border-gray-200 rounded-md px-3 py-1.5 outline-none focus:border-blue-500"
                         value={queryParams.interval}
                         onChange={(e) =>
                           setQueryParams((prev) => ({ ...prev, interval: e.target.value }))
@@ -1096,7 +1147,7 @@ export const Home = () => {
                       <select
                         className="text-sm border border-gray-200 rounded-md px-3 py-1.5 outline-none focus:border-blue-500"
                         value={chartMode}
-                        onChange={(e) => setChartMode(e. target.value)}
+                        onChange={(e) => setChartMode(e.target.value)}
                       >
                         <option value="stacked">Todas</option>
                         <option value="single">Individual</option>
@@ -1119,15 +1170,14 @@ export const Home = () => {
                     </div>
                   </div>
                 </CardHeader>
-
                 <CardContent>
                   {isLoadingDashboard ? (
                     <Skeleton className="h-64 w-full" />
                   ) : (
                     <div style={{ width: "100%", height: 320 }}>
                       <ResponsiveContainer width="100%" height="100%">
-                        {chartMode === "single" && focusedMetric ?  (
-                          <BarChart data={lineChartData. data}>
+                        {chartMode === "single" && focusedMetric ? (
+                          <BarChart data={lineChartData.data}>
                             <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                             <XAxis
                               dataKey="bucketLabel"
@@ -1174,7 +1224,7 @@ export const Home = () => {
                                 backgroundColor: "white",
                                 border: "1px solid #e5e7eb",
                                 borderRadius: "8px",
-                                boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0. 1)",
+                                boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
                               }}
                             />
                             {allMetricKeys.map((key, idx) => (
@@ -1194,6 +1244,7 @@ export const Home = () => {
                 </CardContent>
               </Card>
 
+              {/* Heatmap from DEV */}
               <Card className="border-gray-200">
                 <CardHeader>
                   <CardTitle>Heatmap de Logs por Categoría</CardTitle>
@@ -1206,7 +1257,7 @@ export const Home = () => {
                     <Skeleton className="h-64 w-full" />
                   ) : (
                     <div className="overflow-auto">
-                      {/* 🔵 LEYENDA DEL HEATMAP */}
+                      {/* LEYENDA DEL HEATMAP */}
                       <div className="flex items-center gap-4 text-xs text-gray-600 mb-3">
                         <div className="flex items-center gap-1">
                           <div className="w-3 h-3 rounded bg-red-500"></div>
@@ -1236,14 +1287,14 @@ export const Home = () => {
               </Card>
 
               <div className="grid gap-6 md:grid-cols-2">
-                {/*Gráfica de distribución por criticidad */}
+                {/* Gráfica de distribución por criticidad from DEV */}
                 <CriticalityRecords
                   loadingMetricsAgg={loadingMetricsAgg}
                   metricsAggError={metricsAggError}
                   severityFromMetrics={severityFromMetrics}
                   severityData={severityData}
                 />
-                {/*Últimos registros críticos */}
+                {/* Últimos registros críticos from DEV */}
                 <Card className="border-gray-200">
                   <CardHeader className="pb-3">
                     <CardTitle className="text-sm font-medium flex items-center gap-2">
@@ -1261,7 +1312,7 @@ export const Home = () => {
                           <Skeleton key={i} className="h-6 w-full" />
                         ))}
                       </div>
-                    ) : lastCriticalEvents.length ?  (
+                    ) : lastCriticalEvents.length ? (
                       <div className="space-y-2 text-xs">
                         {lastCriticalEvents.slice(0, 6).map((event, idx) => (
                           <div
@@ -1280,7 +1331,7 @@ export const Home = () => {
                               >
                                 {event.metric_name
                                   ? prettyMetricName
-                                    ?  prettyMetricName(event. metric_name)
+                                    ? prettyMetricName(event.metric_name)
                                     : event.metric_name
                                   : "Unknown metric"}
                               </span>
@@ -1346,7 +1397,7 @@ export const Home = () => {
                   {jiraProjects.length > 0 && (
                     <select
                       className="text-sm border border-gray-200 rounded-md px-3 py-1.5 outline-none focus:border-indigo-500"
-                      value={selectedProject?. key || ""}
+                      value={selectedProject?.key || ""}
                       onChange={(e) => {
                         const project = jiraProjects.find((p) => p.key === e.target.value)
                         setSelectedProject(project)
@@ -1362,15 +1413,12 @@ export const Home = () => {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => {
-                      loadWorkflowAnalysis()
-                      loadWorkflowSuggestions()
-                    }}
+                    onClick={() => refetchWorkflow()}
                     disabled={isLoadingWorkflow}
                   >
                     <RefreshCw
                       className={`w-4 h-4 mr-2 ${
-                        isLoadingWorkflow ?  "animate-spin" : ""
+                        isLoadingWorkflow ? "animate-spin" : ""
                       }`}
                     />
                     Actualizar
@@ -1388,19 +1436,22 @@ export const Home = () => {
                   </CardContent>
                 </Card>
               ) : (
-                <WorkflowGraph
-                  graph={workflowGraph}
+                <WorkflowFlowGraph
+                  sprints={workflowSprints}
+                  currentSprintId={currentSprintId}
+                  onSprintChange={handleSprintChange}
                   onNodeClick={(node) => {
-                    console.log("Node clicked:", node)
+                    console.log('Node clicked:', node)
                   }}
                 />
               )}
 
+              {/* Suggestions Panel */}
               <SuggestionsPanel
-                suggestions={workflowSuggestions}
+                suggestions={suggestions}
                 isLoading={isLoadingWorkflow}
                 onApplySuggestion={(suggestion) => {
-                  console.log("Apply suggestion:", suggestion)
+                  console.log('Apply suggestion:', suggestion)
                 }}
               />
             </TabsContent>
@@ -1411,9 +1462,10 @@ export const Home = () => {
       {/* Quick Actions Modals */}
       <CreateTaskModal
         open={createTaskModal.open}
-        onOpenChange={(open) => (open ? null : closeCreateTaskModal())}
+        onOpenChange={(open) => open ? null : closeCreateTaskModal()}
         onTaskCreated={() => {
-          console.log("Task created successfully!")
+          // Refresh dashboard or show success message
+          console.log('Task created successfully!');
         }}
         defaultTab={createTaskModal.defaultTab}
         defaultIssueType={createTaskModal.defaultIssueType}
