@@ -398,14 +398,13 @@ export const LogsTable = () => {
             // Crear notificación
             if (appUser) {
               try {
-                await notificationsService.create({
+                await createNotification({
                   title: "Nueva anomalía detectada",
                   description: immediateCritical.registro,
                   type: "system",
                   related_entity_type: "log",
                   related_entity_id: immediateCritical.id,
                 });
-                console.log("✅ Notificación creada exitosamente");
               } catch (err) {
                 console.error("🔥 Error enviando notificación crítica:", err);
               }
@@ -577,7 +576,7 @@ export const LogsTable = () => {
 
         // Crear notificación
         if (appUser) {
-          notificationsService.create({
+          createNotification({
             title: "Nueva anomalía detectada",
             description: nextLog.registro,
             type: "system",
