@@ -43,6 +43,7 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
     executeAction,
     clearMessages
   } = useChatbot({ context, useStreaming: true })
+
   const hasStreamingAssistant = messages.some(msg => msg.role === 'assistant' && msg.isStreaming)
 
   // Auto-scroll cuando hay nuevos mensajes
@@ -215,34 +216,54 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
               </div>
             ) : (
               <>
-                {messages.map((msg, index) => (
-                  <div
-                    key={msg.id}
-                    className="animate-messageIn"
-                    style={{ animationDelay: `${index * 50}ms` }}
-                  >
-                    <ChatMessage
-                      message={msg}
-                      onAction={handleAction}
-                    />
-                  </div>
-                ))}
+                {messages.map((msg, index) => {
+                  // Solo animar los últimos 2 mensajes (el del usuario y la respuesta)
+                  const isRecent = index >= messages.length - 2
+                  return (
+                    <div
+                      key={msg.id}
+                      className={isRecent ? 'animate-messageIn' : ''}
+                    >
+                      <ChatMessage
+                        message={msg}
+                        onAction={handleAction}
+                      />
+                    </div>
+                  )
+                })}
               </>
             )}
 
-            {/* Typing indicator - limpio y minimalista */}
+            {/* Typing indicator - mejorado con animaciones */}
             {isLoading && !hasStreamingAssistant && (
               <div className="flex gap-3 animate-fadeIn">
                 <div className="flex-shrink-0">
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-slate-500 via-indigo-500 to-indigo-600 flex items-center justify-center shadow-md">
-                    <Sparkles className="w-4 h-4 text-white animate-pulse" />
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-slate-500 via-indigo-500 to-indigo-600 flex items-center justify-center shadow-md animate-breathing">
+                    <Sparkles className="w-4 h-4 text-white animate-sparkle" />
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1 px-3 py-2 bg-gray-100/80 rounded-full">
-                    <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-typing-dot" style={{ animationDelay: '0ms' }} />
-                    <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-typing-dot" style={{ animationDelay: '200ms' }} />
-                    <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-typing-dot" style={{ animationDelay: '400ms' }} />
+                <div className="flex flex-col gap-2">
+                  {/* Bubble con efecto shimmer */}
+                  <div className="relative px-4 py-3 bg-white rounded-2xl rounded-bl-md shadow-sm border border-gray-100 overflow-hidden min-w-[180px]">
+                    {/* Shimmer overlay */}
+                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-indigo-50/60 to-transparent animate-shimmer-slow" />
+
+                    {/* Skeleton lines */}
+                    <div className="space-y-2">
+                      <div className="h-3 bg-gradient-to-r from-gray-200 via-gray-100 to-gray-200 rounded-full w-[90%] animate-pulse-soft" />
+                      <div className="h-3 bg-gradient-to-r from-gray-200 via-gray-100 to-gray-200 rounded-full w-[70%] animate-pulse-soft" style={{ animationDelay: '150ms' }} />
+                      <div className="h-3 bg-gradient-to-r from-gray-200 via-gray-100 to-gray-200 rounded-full w-[50%] animate-pulse-soft" style={{ animationDelay: '300ms' }} />
+                    </div>
+
+                    {/* Typing dots overlay */}
+                    <div className="flex items-center gap-1.5 mt-3 pt-2 border-t border-gray-100/50">
+                      <span className="text-xs text-gray-400">Pensando</span>
+                      <span className="flex gap-0.5">
+                        <span className="w-1 h-1 bg-indigo-400 rounded-full animate-bounce-dot" style={{ animationDelay: '0ms' }} />
+                        <span className="w-1 h-1 bg-indigo-400 rounded-full animate-bounce-dot" style={{ animationDelay: '150ms' }} />
+                        <span className="w-1 h-1 bg-indigo-400 rounded-full animate-bounce-dot" style={{ animationDelay: '300ms' }} />
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -442,6 +463,76 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
 
         .animate-typing-dot {
           animation: typingDot 1.4s ease-in-out infinite;
+        }
+
+        /* Nuevas animaciones para el indicador de espera */
+        @keyframes breathing {
+          0%, 100% {
+            transform: scale(1);
+            box-shadow: 0 4px 6px -1px rgba(99, 102, 241, 0.3);
+          }
+          50% {
+            transform: scale(1.08);
+            box-shadow: 0 8px 15px -3px rgba(99, 102, 241, 0.4);
+          }
+        }
+
+        @keyframes sparkle {
+          0%, 100% {
+            opacity: 1;
+            transform: rotate(0deg) scale(1);
+          }
+          25% {
+            opacity: 0.8;
+            transform: rotate(5deg) scale(1.1);
+          }
+          50% {
+            opacity: 1;
+            transform: rotate(0deg) scale(1);
+          }
+          75% {
+            opacity: 0.8;
+            transform: rotate(-5deg) scale(1.1);
+          }
+        }
+
+        @keyframes shimmerSlow {
+          0% { transform: translateX(-100%); }
+          100% { transform: translateX(200%); }
+        }
+
+        @keyframes pulseSoft {
+          0%, 100% { opacity: 0.6; }
+          50% { opacity: 1; }
+        }
+
+        @keyframes bounceDot {
+          0%, 80%, 100% {
+            transform: translateY(0);
+          }
+          40% {
+            transform: translateY(-4px);
+          }
+        }
+
+        .animate-breathing {
+          animation: breathing 2s ease-in-out infinite;
+        }
+
+        .animate-sparkle {
+          animation: sparkle 2s ease-in-out infinite;
+        }
+
+        .animate-shimmer-slow {
+          animation: shimmerSlow 2.5s ease-in-out infinite;
+        }
+
+        .animate-pulse-soft {
+          animation: pulseSoft 1.5s ease-in-out infinite;
+        }
+
+        .animate-bounce-dot {
+          animation: bounceDot 1.2s ease-in-out infinite;
         }
       `}</style>
     </div>

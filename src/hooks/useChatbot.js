@@ -111,7 +111,8 @@ export function useChatbot({ context: initialContext = {}, useStreaming = false 
       try {
         const { history } = await initializeConversation({ loadHistory: true })
         if (!cancelled && history?.length) {
-          setMessages(history.map(adaptMessageFromApi))
+          // Solo establecer historial si no hay mensajes ya en el estado
+          setMessages(prev => prev.length > 0 ? prev : history.map(adaptMessageFromApi))
         }
       } catch (err) {
         if (!cancelled) {
@@ -130,7 +131,8 @@ export function useChatbot({ context: initialContext = {}, useStreaming = false 
     return () => {
       cancelled = true
     }
-  }, [initializeConversation])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const sendMessage = useCallback(async (text) => {
     const trimmed = text.trim()

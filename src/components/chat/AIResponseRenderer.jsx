@@ -91,7 +91,7 @@ function TextResponse({ content }) {
   if (!content) return null
 
   return (
-    <div className="prose prose-sm max-w-none text-gray-700 prose-headings:text-gray-800 prose-strong:text-gray-900">
+    <div className="prose prose-sm max-w-full text-gray-700 prose-headings:text-gray-800 prose-strong:text-gray-900">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -117,6 +117,26 @@ function TextResponse({ content }) {
           ),
           strong: (props) => (
             <strong className="text-gray-900" {...props} />
+          ),
+          img: ({ src, alt, ...props }) => (
+            <img
+              src={src}
+              alt={alt || ''}
+              className="max-w-full h-auto rounded-lg my-2"
+              style={{ maxHeight: '300px', objectFit: 'contain' }}
+              {...props}
+            />
+          ),
+          a: ({ href, children, ...props }) => (
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-indigo-600 hover:text-indigo-800 underline"
+              {...props}
+            >
+              {children}
+            </a>
           )
         }}
       >
