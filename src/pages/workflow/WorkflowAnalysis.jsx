@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useJiraSites } from '@/lib/JiraSitesContext'
 import { jiraService } from '@/services/jiraService'
 import { useWorkflowAnalysis, useOptimalFlow } from '@/hooks/useWorkflowAnalysis'
+import { JiraSiteSelector } from '@/components/jira/JiraSiteSelector'
 
 // UI Components
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -355,26 +356,33 @@ function OptimalFlowEditor({ nodes, optimalFlow, proposal, onSave, onSuggest, sa
 
 // ============ MAIN PAGE ============
 export default function WorkflowAnalysisPage() {
-  const { selectedSite } = useJiraSites()
+  const { sites, selectedSite, loading: sitesLoading } = useJiraSites()
   const [projects, setProjects] = useState([])
+
+  // Debug
+  console.log('[WorkflowPage] sites:', sites?.length, 'selectedSite:', selectedSite?.name, 'loading:', sitesLoading)
   const [selectedProject, setSelectedProject] = useState(null)
   const [sprints, setSprints] = useState([])
   const [selectedSprint, setSelectedSprint] = useState(null)
   const [activeTab, setActiveTab] = useState('overview')
 
-  // Fetch projects
+  // Fetch projects cuando cambia el sitio
   useEffect(() => {
     if (selectedSite) {
+      // Resetear selección al cambiar de sitio
+      setSelectedProject(null)
+      setSelectedSprint(null)
       loadProjects()
     }
-  }, [selectedSite])
+  }, [selectedSite?.id]) // Usar .id para detectar cambio de sitio
 
   async function loadProjects() {
     try {
       const response = await jiraService.getProjects()
       const projectList = response.projects || []
       setProjects(projectList)
-      if (projectList.length > 0 && !selectedProject) {
+      // Auto-seleccionar el primer proyecto
+      if (projectList.length > 0) {
         setSelectedProject(projectList[0])
       }
     } catch (error) {
@@ -430,6 +438,9 @@ export default function WorkflowAnalysisPage() {
             </div>
 
             <div className="flex items-center gap-3">
+              {/* Jira Site Selector */}
+              <JiraSiteSelector />
+
               {/* Project Selector */}
               <Select
                 value={selectedProject?.key || ''}

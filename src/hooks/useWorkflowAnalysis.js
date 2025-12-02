@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { workflowService } from '@/services/workflowService'
 import { useWorkflowContext } from '@/lib/WorkflowContext'
 
@@ -11,10 +11,11 @@ import { useWorkflowContext } from '@/lib/WorkflowContext'
  * @param {Object} options - Opciones adicionales
  * @param {boolean} options.includeSuggestions - Incluir sugerencias de IA (default: true)
  * @param {boolean} options.autoFetch - Fetch automático al montar (default: true)
+ * @param {string} options.siteId - ID del sitio de Jira (para evitar race conditions)
  * @returns {Object} { data, loading, error, refetch, ... }
  *
  * @example
- * const { data, loading, error, refetch, bottlenecks } = useWorkflowAnalysis('AION', '123')
+ * const { data, loading, error, refetch, bottlenecks } = useWorkflowAnalysis('AION', '123', { siteId: 'xxx' })
  *
  * // data.workflow.nodes - Nodos del grafo
  * // data.workflow.edges - Conexiones
@@ -23,14 +24,14 @@ import { useWorkflowContext } from '@/lib/WorkflowContext'
  * // data.suggestions - Sugerencias de IA
  */
 export function useWorkflowAnalysis(projectKey, sprintId = null, options = {}) {
-  const { includeSuggestions = true, autoFetch = true } = options
+  const { includeSuggestions = true, autoFetch = true, siteId = null } = options
 
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(autoFetch)
   const [error, setError] = useState(null)
 
   // Conectar con WorkflowContext para refetch automatico
-  const { refreshTrigger, registerRefetchCallback, updateWorkflowData } = useWorkflowContext()
+  const { registerRefetchCallback, updateWorkflowData } = useWorkflowContext()
 
   const fetchWorkflowAnalysis = useCallback(async () => {
     if (!projectKey) {
@@ -42,11 +43,16 @@ export function useWorkflowAnalysis(projectKey, sprintId = null, options = {}) {
       setLoading(true)
       setError(null)
 
+      console.log('[useWorkflowAnalysis] Fetching for project:', projectKey, 'sprint:', sprintId, 'siteId:', siteId)
+
       const result = await workflowService.getWorkflowAnalysis(
         projectKey,
         sprintId,
-        includeSuggestions
+        includeSuggestions,
+        siteId // Pasar siteId explícitamente para evitar race conditions
       )
+
+      console.log('[useWorkflowAnalysis] Result:', result.meta)
 
       if (!result.ok) {
         throw new Error(result.error || 'Error al cargar análisis')
@@ -59,7 +65,7 @@ export function useWorkflowAnalysis(projectKey, sprintId = null, options = {}) {
     } finally {
       setLoading(false)
     }
-  }, [projectKey, sprintId, includeSuggestions])
+  }, [projectKey, sprintId, includeSuggestions, siteId])
 
   useEffect(() => {
     if (autoFetch) {
@@ -75,13 +81,6 @@ export function useWorkflowAnalysis(projectKey, sprintId = null, options = {}) {
     })
     return unsubscribe
   }, [registerRefetchCallback, fetchWorkflowAnalysis])
-
-  // Refetch cuando cambia refreshTrigger (backup por si el callback no funciona)
-  useEffect(() => {
-    if (refreshTrigger > 0 && projectKey) {
-      fetchWorkflowAnalysis()
-    }
-  }, [refreshTrigger])
 
   // Actualizar WorkflowContext cuando cambian los datos
   useEffect(() => {
@@ -294,5 +293,154 @@ export function useOptimalFlow(projectKey) {
     isOnTrack: comparison?.summary?.onTrack ?? null,
     deviations: comparison?.deviations || [],
     criticalDeviations: comparison?.summary?.criticalDeviations || 0
+  }
+}
+
+/**
+ * Hook para ejecutar acciones automatizadas de sugerencias
+ *
+ * @returns {Object} { execute, executing, lastResult, error, reset }
+ *
+ * @example
+ * const { execute, executing, lastResult, error } = useExecuteAction()
+ *
+ * // Ejecutar acción de una sugerencia
+ * const handleExecute = async (suggestion) => {
+ *   if (!suggestion.mcpAction) return
+ *
+ *   const result = await execute(suggestion.mcpAction)
+ *   if (result.ok) {
+ *     toast.success('Acción ejecutada correctamente')
+ *     refetchWorkflow() // Actualizar datos
+ *   }
+ * }
+ *
+ * // Si requiere selección (ej: transition_id)
+ * if (result.requiresSelection) {
+ *   // Mostrar opciones al usuario
+ *   setTransitionOptions(result.options)
+ * }
+ */
+export function useExecuteAction() {
+  const [executing, setExecuting] = useState(false)
+  const [lastResult, setLastResult] = useState(null)
+  const [error, setError] = useState(null)
+  const abortControllerRef = useRef(null)
+
+  // Conectar con WorkflowContext para refetch después de ejecutar
+  const { triggerRefetch } = useWorkflowContext()
+
+  const execute = useCallback(async (action, options = {}) => {
+    const { autoRefetch = false, onSuccess, onError, onRequiresSelection } = options
+
+    if (!action || !action.tool) {
+      setError('Acción inválida: falta tool')
+      return { ok: false, error: 'Acción inválida' }
+    }
+
+    try {
+      setExecuting(true)
+      setError(null)
+
+      const result = await workflowService.executeAction(action)
+      setLastResult(result)
+
+      // Si requiere selección del usuario (ej: elegir transición)
+      if (result.requiresSelection) {
+        onRequiresSelection?.(result)
+        return result
+      }
+
+      if (result.ok) {
+        onSuccess?.(result)
+
+        // Refetch automático para actualizar el análisis
+        if (autoRefetch) {
+          setTimeout(() => {
+            triggerRefetch?.('action_executed')
+          }, 500)
+        }
+      } else {
+        setError(result.error || 'Error al ejecutar acción')
+        onError?.(result)
+      }
+
+      return result
+
+    } catch (err) {
+      console.error('Error executing action:', err)
+      const errorMsg = err.message || 'Error al ejecutar acción'
+      setError(errorMsg)
+      onError?.({ ok: false, error: errorMsg })
+      return { ok: false, error: errorMsg }
+
+    } finally {
+      setExecuting(false)
+    }
+  }, [triggerRefetch])
+
+  // Ejecutar acción con confirmación previa
+  const executeWithConfirmation = useCallback(async (action, confirmMessage, options = {}) => {
+    const confirmed = window.confirm(
+      confirmMessage || `¿Ejecutar acción "${action.description || action.tool}"?`
+    )
+
+    if (!confirmed) {
+      return { ok: false, cancelled: true }
+    }
+
+    return execute(action, options)
+  }, [execute])
+
+  // Ejecutar batch de acciones
+  const executeBatch = useCallback(async (actions, options = {}) => {
+    const results = []
+    const errors = []
+
+    for (const action of actions) {
+      const result = await execute(action, { ...options, autoRefetch: false })
+
+      if (result.ok) {
+        results.push(result)
+      } else {
+        errors.push({ action, error: result.error })
+      }
+    }
+
+    // Refetch una vez al final
+    if (options.autoRefetch !== false) {
+      triggerRefetch?.('batch_actions_executed')
+    }
+
+    return {
+      ok: errors.length === 0,
+      results,
+      errors,
+      message: `${results.length} acciones exitosas, ${errors.length} errores`
+    }
+  }, [execute, triggerRefetch])
+
+  const reset = useCallback(() => {
+    setLastResult(null)
+    setError(null)
+  }, [])
+
+  return {
+    // Acciones
+    execute,
+    executeWithConfirmation,
+    executeBatch,
+    reset,
+
+    // Estado
+    executing,
+    lastResult,
+    error,
+
+    // Helpers
+    isSuccess: lastResult?.ok === true,
+    isError: !!error,
+    requiresSelection: lastResult?.requiresSelection || false,
+    selectionOptions: lastResult?.options || []
   }
 }

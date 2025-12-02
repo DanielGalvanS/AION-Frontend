@@ -10,12 +10,16 @@ export const workflowService = {
    * @param {string} projectKey - Key del proyecto (ej: "AION", "PROJ")
    * @param {string} sprintId - ID del sprint específico (opcional)
    * @param {boolean} includeSuggestions - Incluir sugerencias de IA (default: true)
+   * @param {string} siteId - ID del sitio de Jira (opcional, para evitar race conditions)
    * @returns {Promise<WorkflowAnalysisResponse>} Análisis completo del workflow
    */
-  getWorkflowAnalysis: async (projectKey, sprintId = null, includeSuggestions = true) => {
+  getWorkflowAnalysis: async (projectKey, sprintId = null, includeSuggestions = true, siteId = null) => {
     const params = { projectKey, includeSuggestions: String(includeSuggestions) }
     if (sprintId) {
       params.sprintId = sprintId
+    }
+    if (siteId) {
+      params.siteId = siteId
     }
 
     const { data } = await api.get('/api/jira/workflow/analysis', { params })
@@ -74,6 +78,48 @@ export const workflowService = {
     const { data } = await api.get('/api/jira/workflow/compare-optimal', {
       params: { projectKey }
     })
+    return data
+  },
+
+  /**
+   * Ejecuta una acción automatizada de una sugerencia
+   * @param {Object} action - La acción a ejecutar
+   * @param {string} action.tool - Herramienta a usar (update_issue, transition_issue, add_comment, batch_update)
+   * @param {Object} action.params - Parámetros de la acción
+   * @returns {Promise<ExecuteActionResponse>}
+   *
+   * @example
+   * // Actualizar un issue
+   * await executeAction({
+   *   tool: 'update_issue',
+   *   params: { issue_key: 'PROJ-123', priority: 'High' }
+   * })
+   *
+   * // Transicionar un issue
+   * await executeAction({
+   *   tool: 'transition_issue',
+   *   params: { issue_key: 'PROJ-123', transition_id: '31' }
+   * })
+   *
+   * // Agregar comentario
+   * await executeAction({
+   *   tool: 'add_comment',
+   *   params: { issue_key: 'PROJ-123', body: 'Revisado por el equipo' }
+   * })
+   *
+   * // Actualización en lote
+   * await executeAction({
+   *   tool: 'batch_update',
+   *   params: {
+   *     updates: [
+   *       { issue_key: 'PROJ-1', fields: { priority: 'High' } },
+   *       { issue_key: 'PROJ-2', fields: { assignee: 'user@email.com' } }
+   *     ]
+   *   }
+   * })
+   */
+  executeAction: async (action) => {
+    const { data } = await api.post('/api/jira/workflow/execute-action', { action })
     return data
   }
 }

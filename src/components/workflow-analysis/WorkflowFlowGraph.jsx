@@ -76,8 +76,9 @@ export function WorkflowFlowGraph({
   const svgWidth = 800 // Ancho base del viewBox
 
   // Organizar nodos por categoría y calcular posiciones distribuidas
-  const { nodePositions, lanes, categoryInfo } = useMemo(() => {
+  const { nodePositions, nodeIdLookup, lanes, categoryInfo } = useMemo(() => {
     const positions = new Map()
+    const idLookup = new Map() // Para buscar por ID o nombre normalizado
     const laneMap = { todo: 0, in_progress: 1, done: 2 }
 
     // Agrupar por categoría
@@ -104,29 +105,74 @@ export function WorkflowFlowGraph({
     const spacing = nodeCount > 1 ? availableWidth / (nodeCount - 1) : 0
 
     nodeOrder.forEach((node, idx) => {
-      positions.set(node.id, {
+      const posData = {
         x: nodeCount === 1 ? svgWidth / 2 : horizontalPadding + idx * spacing,
         y: laneMap[node.category || 'in_progress'],
         node
-      })
+      }
+      positions.set(node.id, posData)
+
+      // Crear lookups adicionales para encontrar nodos por diferentes variantes del ID
+      idLookup.set(node.id, node.id)
+      if (node.name) {
+        // Normalizar nombre a ID format
+        const normalizedName = node.name.toLowerCase().replace(/\s+/g, '_')
+        idLookup.set(normalizedName, node.id)
+        idLookup.set(node.name.toLowerCase(), node.id)
+        idLookup.set(node.name, node.id)
+      }
     })
 
     return {
       nodePositions: positions,
+      nodeIdLookup: idLookup,
       lanes: catInfo.map(c => c.lane),
       categoryInfo: catInfo
     }
   }, [nodes])
 
+  // Función helper para encontrar nodo por ID (con fallbacks)
+  const findNodePosition = (edgeId) => {
+    // Intentar directamente
+    if (nodePositions.has(edgeId)) {
+      return nodePositions.get(edgeId)
+    }
+    // Buscar en el lookup
+    const mappedId = nodeIdLookup.get(edgeId)
+    if (mappedId && nodePositions.has(mappedId)) {
+      return nodePositions.get(mappedId)
+    }
+    // Intentar normalizado
+    const normalized = edgeId?.toLowerCase?.().replace(/\s+/g, '_')
+    if (normalized && nodePositions.has(normalized)) {
+      return nodePositions.get(normalized)
+    }
+    const mappedNorm = nodeIdLookup.get(normalized)
+    if (mappedNorm && nodePositions.has(mappedNorm)) {
+      return nodePositions.get(mappedNorm)
+    }
+    return null
+  }
+
   // Generar paths SVG para las conexiones - curvas suaves y limpias
   const connections = useMemo(() => {
     const nodeRadius = 16
 
-    return edges.map((edge, idx) => {
-      const source = nodePositions.get(edge.source)
-      const target = nodePositions.get(edge.target)
+    // Debug: mostrar todos los nodos y edges disponibles
+    console.log('[WorkflowGraph] Nodos disponibles:', Array.from(nodePositions.keys()))
+    console.log('[WorkflowGraph] Lookup keys:', Array.from(nodeIdLookup.keys()))
+    console.log('[WorkflowGraph] Edges a procesar:', edges.map(e => `${e.source} → ${e.target}`))
 
-      if (!source || !target) return null
+    return edges.map((edge, idx) => {
+      const source = findNodePosition(edge.source)
+      const target = findNodePosition(edge.target)
+
+      if (!source || !target) {
+        // Debug: log edges que no se pueden conectar
+        console.warn(`[WorkflowGraph] Edge sin nodo: source="${edge.source}" (found: ${!!source}), target="${edge.target}" (found: ${!!target})`)
+        console.warn(`[WorkflowGraph] Edge completo:`, edge)
+        return null
+      }
 
       const isReturn = source.x > target.x
       const sourceY = 40 + source.y * laneHeight
@@ -160,7 +206,7 @@ export function WorkflowFlowGraph({
         count: edge.transitionCount || 1
       }
     }).filter(Boolean)
-  }, [edges, nodePositions, laneHeight])
+  }, [edges, nodePositions, nodeIdLookup, laneHeight])
 
   // Calcular altura del SVG
   const svgHeight = Math.max(220, categoryInfo.length * laneHeight + 80)
