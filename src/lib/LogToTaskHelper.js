@@ -1,147 +1,41 @@
-/**
- * ⚠️ CORRECCIÓN APLICADA (v2):
- * - Removido el campo 'assignee' al crear issues de Jira automáticamente
- * - Jira requiere accountId, no email, y no lo tenemos en este contexto
- * - El issue se creará sin asignado y puede asignarse manualmente después
- * - FIX: Buscar en Jira PRIMERO antes de buscar localmente
- */
-
-import { tasksService } from '@/services/tasksService';
-import { jiraService } from '@/services/jiraService';
-
-/**
- * Crea un issue de Jira para un log crítico
- * @param {Object} log - Log crítico
- * @param {string} projectKey - Key del proyecto de Jira
- * @returns {Promise<string|null>} - Issue key creado o null si falla
- */
-async function createJiraIssueFromLog(log, projectKey) {
-  console.log('🔷 Creando issue de Jira para log crítico:', log.id);
-
-  try {
-    const issueData = {
-      projectKey,
-      summary: `[CRÍTICO] ${log.metric}: ${log.description}`,
-      description: `*Anomalía crítica detectada automáticamente por el sistema de monitoreo*
-
-*Métrica:* ${log.metric}
-*Fecha de detección:* ${new Date(log.timestamp).toLocaleString('es-ES', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit'
-      })}
-*Descripción:* ${log.description}
-*ID del Log:* ${log.id}
-
-Esta tarea fue creada automáticamente. Por favor, revisa el log y toma las acciones necesarias.`,
-      issueType: 'Task',
-      priority: 'High',
-      labels: ['auto-generated', 'critical-log', `log-${log.id}`]
-      // ❌ NO incluir assignee - Jira requiere accountId y no lo tenemos aquí
-    };
-
-    const createdIssue = await jiraService.createIssue(issueData);
-    console.log('✅ Issue de Jira creado:', createdIssue.key);
-    return createdIssue.key;
-  } catch (error) {
-    console.error('❌ Error creando issue de Jira:', error);
-    return null;
-  }
-}
-
-/**
- * Crea una tarea local AION para un log crítico
- * @param {Object} log - Log crítico
- * @returns {Promise<string|null>} - Task ID creado o null si falla
- */
-async function createLocalTaskFromLog(log) {
-  console.log('📝 Creando tarea local para log crítico:', log.id);
-
-  try {
-    const taskData = {
-      title: `[CRÍTICO] ${log.metric}: ${log.description}`,
-      description: `Anomalía crítica detectada automáticamente.
-
-Métrica: ${log.metric}
-Descripción: ${log.description}
-Fecha de detección: ${new Date(log.timestamp).toLocaleString('es-ES')}
-ID del Log: ${log.id}
-
-Por favor, revisa el log y toma las acciones necesarias.`,
-      status: 'pending',
-      priority: 'high',
-      metadata: {
-        auto_generated: true,
-        source: 'critical_log',
-        log_id: log.id,
-        metric: log.metric,
-        timestamp: log.timestamp
-      }
-      // ❌ NO incluir assigned_to - se asignará manualmente
-    };
-
-    const createdTask = await tasksService.create(taskData);
-    console.log('✅ Tarea local creada:', createdTask.id);
-    return createdTask.id;
-  } catch (error) {
-    console.error('❌ Error creando tarea local:', error);
-    return null;
-  }
-}
+import { jiraService } from "@/services/jiraService";
 
 /**
  * Verifica si ya existe un issue de Jira para este log
- * @param {number} logId - ID del log
- * @param {string} projectKey - Key del proyecto de Jira
- * @returns {Promise<boolean>} - true si existe, false si no
  */
 async function checkIfJiraIssueExists(logId, projectKey) {
-  console.log('🔍 Buscando issue de Jira con label: log-' + logId);
-
   try {
+    console.log('🔍 Buscando issue de Jira con label: log-' + logId);
+    
+    // Buscar issues con el label específico
     const jql = `project = ${projectKey} AND labels = "log-${logId}"`;
-    const result = await jiraService.searchIssuesJQL(jql);
+    const results = await jiraService.searchIssuesJQL(jql);
     
-    const exists = result.issues && result.issues.length > 0;
-    
-    if (exists) {
-      console.log('✅ Issue YA existe en Jira:', result.issues[0].key);
-    } else {
-      console.log('❌ Issue NO existe en Jira');
-    }
+    const exists = results.issues && results.issues.length > 0;
+    console.log(exists ? '✅ Issue existe en Jira' : '❌ Issue NO existe en Jira');
     
     return exists;
   } catch (error) {
-    console.error('❌ Error buscando issue en Jira:', error);
+    console.error('❌ Error buscando en Jira:', error);
     return false;
   }
 }
 
 /**
- * Verifica si ya existe una tarea local AION para este log
- * @param {number} logId - ID del log
- * @returns {Promise<boolean>} - true si existe, false si no
+ * Verifica si ya existe una tarea local para este log
  */
-async function checkIfLocalTaskExists(logId) {
-  console.log('🔍 Buscando tarea local para log:', logId);
-
+async function checkIfLocalTaskExists(logId, tasksService) {
   try {
-    const response = await tasksService.getAll();
-    const tasks = response.tasks || [];
+    console.log('🔍 Buscando tarea local para log:', logId);
     
-    const exists = tasks.some(task => 
-      task.metadata?.log_id === logId || 
-      task.metadata?.source === 'critical_log' && task.title.includes(`ID del Log: ${logId}`)
-    );
+    const tasks = await tasksService.getTasks();
+    const exists = tasks.some(task => {
+      const logIdMatch = task.description && task.description.includes(`ID del Log:* ${logId}`);
+      const titleMatch = task.title && task.title.includes(`log-${logId}`);
+      return logIdMatch || titleMatch;
+    });
     
-    if (exists) {
-      console.log('✅ Tarea local YA existe para log:', logId);
-    } else {
-      console.log('❌ Tarea local NO existe para log:', logId);
-    }
+    console.log(exists ? '✅ Tarea local existe' : `❌ Tarea local NO existe para log: ${logId}`);
     
     return exists;
   } catch (error) {
@@ -152,68 +46,154 @@ async function checkIfLocalTaskExists(logId) {
 
 /**
  * Verifica si ya existe una tarea (Jira o local) para este log
- * ⚠️ CORRECCIÓN: Ahora busca en Jira PRIMERO si está conectado
+ * ⚠️ CORRECCIÓN V4: Validación ROBUSTA del contexto de Jira
  * @param {number} logId - ID del log
+ * @param {Object} tasksService - Servicio de tareas locales
  * @param {Object} jiraContext - Contexto de Jira { connected: boolean, projectKey: string }
  * @returns {Promise<boolean>} - true si existe, false si no
  */
-export async function checkIfTaskExistsForLog(logId, jiraContext = { connected: false, projectKey: null }) {
+export async function checkIfTaskExistsForLog(logId, tasksService, jiraContext = null) {
   try {
-    // ✅ CORRECCIÓN: Si Jira está conectado, SOLO buscar en Jira
-    if (jiraContext.connected && jiraContext.projectKey) {
-      console.log('🔍 Jira conectado - Buscando SOLO en Jira');
+    // 🔍 DEBUG: Mostrar el contexto recibido
+    console.log('🔧 DEBUG checkIfTaskExistsForLog:', {
+      logId,
+      jiraContext,
+      connected: jiraContext?.connected,
+      projectKey: jiraContext?.projectKey,
+      connectedType: typeof jiraContext?.connected,
+      projectKeyType: typeof jiraContext?.projectKey,
+      connectedValue: jiraContext?.connected,
+      projectKeyValue: jiraContext?.projectKey
+    });
+
+    // ✅ VALIDACIÓN MÁS ROBUSTA
+    const isJiraConnected = jiraContext !== null && 
+                           jiraContext !== undefined &&
+                           jiraContext.connected === true && 
+                           jiraContext.projectKey !== null &&
+                           jiraContext.projectKey !== undefined &&
+                           typeof jiraContext.projectKey === 'string' &&
+                           jiraContext.projectKey.trim().length > 0;
+
+    console.log('🔍 isJiraConnected?', isJiraConnected);
+
+    if (isJiraConnected) {
+      console.log('🔍 Jira conectado - Buscando SOLO en Jira para proyecto:', jiraContext.projectKey);
       return await checkIfJiraIssueExists(logId, jiraContext.projectKey);
     }
     
-    // ✅ Si NO está conectado a Jira, buscar en tareas locales
+    // ✅ Si NO está conectado, buscar en local
     console.log('🔍 Jira NO conectado - Buscando en tareas locales');
-    return await checkIfLocalTaskExists(logId);
+    return await checkIfLocalTaskExists(logId, tasksService);
   } catch (error) {
-    console.error('❌ Error verificando existencia de tarea:', error);
+    console.error('❌ Error en checkIfTaskExistsForLog:', error);
     return false;
   }
 }
 
 /**
- * Crea una tarea (Jira o local) desde un log crítico
- * @param {Object} log - Log crítico
- * @param {Object} jiraContext - Contexto de Jira { connected: boolean, projectKey: string }
- * @returns {Promise<Object>} - { success: boolean, taskId: string|null, type: 'jira'|'local' }
+ * Función principal para convertir un log crítico en una tarea (local o Jira)
+ * ⚠️ V4: Mantiene firma original y arregla lógica de validación
+ * 
+ * @param {Object} log - Log crítico detectado
+ * @param {Object} tasksService - Servicio de tareas locales
+ * @param {Object} currentUser - Usuario actual
+ * @param {Object} jiraContext - Contexto de Jira (opcional)
+ * @param {boolean} jiraContext.connected - Si Jira está conectado
+ * @param {string} jiraContext.projectKey - Key del proyecto de Jira (ej: "OPS")
+ * @returns {Promise} Tarea o issue creado
  */
-export async function createTaskFromCriticalLog(log, jiraContext = { connected: false, projectKey: null }) {
+export const createTaskFromCriticalLog = async (log, tasksService, currentUser, jiraContext = null) => {
   try {
-    // Si Jira está conectado Y hay proyecto seleccionado
-    if (jiraContext.connected && jiraContext.projectKey) {
-      console.log('🎯 Jira conectado - Intentando crear issue de Jira');
-      
-      // Verificar si ya existe
-      const exists = await checkIfJiraIssueExists(log.id, jiraContext.projectKey);
-      
-      if (exists) {
-        console.log('⚠️ Issue de Jira ya existe para log:', log.id);
-        return { success: false, taskId: null, type: 'jira', reason: 'already_exists' };
-      }
+    console.log('🔧 Contexto de Jira recibido:', jiraContext);
+    
+    const taskTitle = `[CRÍTICO] ${log.metric_name}: ${log.registro}`;
+    
+    // ✅ VALIDACIÓN MÁS ROBUSTA
+    const isJiraConnected = jiraContext !== null && 
+                           jiraContext !== undefined &&
+                           jiraContext.connected === true && 
+                           jiraContext.projectKey !== null &&
+                           jiraContext.projectKey !== undefined &&
+                           typeof jiraContext.projectKey === 'string' &&
+                           jiraContext.projectKey.trim().length > 0;
 
-      // Crear issue de Jira
-      const issueKey = await createJiraIssueFromLog(log, jiraContext.projectKey);
+    console.log('🔍 Jira conectado?', isJiraConnected);
+
+    // Si Jira está conectado, crear issue en Jira
+    if (isJiraConnected) {
+      console.log('🎯 Jira conectado - Intentando crear issue de Jira');
+      console.log('🔷 Creando issue de Jira para log crítico:', log.id);
       
-      if (issueKey) {
-        console.log('✅ Issue de Jira creado exitosamente:', issueKey);
-        return { success: true, taskId: issueKey, type: 'jira' };
-      } else {
-        // Si falla Jira, crear tarea local como fallback
-        console.warn('⚠️ Fallo al crear issue de Jira, creando tarea local como fallback');
-        const taskId = await createLocalTaskFromLog(log);
-        return { success: !!taskId, taskId, type: 'local' };
+      const description = `
+*Anomalía crítica detectada automáticamente por el sistema de monitoreo*
+
+*Métrica:* ${log.metric_name}
+*Fecha de detección:* ${log.fecha}
+*Descripción:* ${log.registro}
+*ID del Log:* ${log.id}
+
+Esta tarea fue creada automáticamente. Por favor, revisa el log y toma las acciones necesarias.
+      `.trim();
+
+      const issueData = {
+        projectKey: jiraContext.projectKey,
+        summary: taskTitle,
+        description: description,
+        issueType: 'Task',
+        priority: 'High',
+        // ✅ NO incluir assignee - Jira requiere accountId de Jira, no email
+        // assignee: currentUser?.email || null,  // ❌ REMOVIDO
+        labels: ['auto-generated', 'critical-log', `log-${log.id}`]
+      };
+
+      try {
+        const createdIssue = await jiraService.createIssue(issueData);
+        console.log('✅ Issue de Jira creado:', createdIssue.key);
+        
+        return {
+          ...createdIssue,
+          isJiraIssue: true
+        };
+      } catch (jiraError) {
+        console.error('❌ Error creando issue de Jira, fallback a tarea local:', jiraError);
+        console.log('📝 Creando tarea local como fallback');
+        // Continuar al fallback de tarea local
       }
-    } else {
-      // Crear tarea local
-      console.log('📝 Jira NO conectado - Creando tarea local');
-      const taskId = await createLocalTaskFromLog(log);
-      return { success: !!taskId, taskId, type: 'local' };
     }
+    
+    // Crear tarea local (fallback o si Jira no está conectado)
+    console.log('📝 Jira NO conectado - Creando tarea local');
+    console.log('📝 Creando tarea local para log crítico:', log.id);
+    
+    const description = `
+Anomalía crítica detectada automáticamente por el sistema de monitoreo
+
+Métrica: ${log.metric_name}
+Fecha de detección: ${log.fecha}
+Descripción: ${log.registro}
+ID del Log: ${log.id}
+
+Esta tarea fue creada automáticamente. Por favor, revisa el log y toma las acciones necesarias.
+    `.trim();
+
+    const taskData = {
+      title: taskTitle,
+      description: description,
+      status: 'To Do',
+      priority: 'High',
+      assigned_to: currentUser?.id || null
+    };
+
+    const createdTask = await tasksService.createTask(taskData);
+    console.log('✅ Tarea local creada:', createdTask.id);
+    
+    return {
+      ...createdTask,
+      isJiraIssue: false
+    };
   } catch (error) {
-    console.error('❌ Error creando tarea desde log crítico:', error);
-    return { success: false, taskId: null, type: null, error: error.message };
+    console.error('❌ Error en createTaskFromCriticalLog:', error);
+    throw error;
   }
-}
+};
