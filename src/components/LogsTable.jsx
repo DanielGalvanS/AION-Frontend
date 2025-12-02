@@ -654,12 +654,6 @@ export const LogsTable = () => {
                 />
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm">
-                <Download className="w-4 h-4 mr-2" />
-                Exportar
-              </Button>
-            </div>
           </div>
         </div>
       </header>
