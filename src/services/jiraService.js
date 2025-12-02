@@ -71,6 +71,30 @@ export const jiraService = {
   },
 
   /**
+   * ⭐ NUEVO: Busca issues usando JQL directamente
+   * @param {string} jql - Query en formato JQL
+   * @param {array} fields - Campos a retornar (opcional)
+   * @param {number} maxResults - Máximo de resultados (default: 50)
+   * @param {number} startAt - Offset para paginación (default: 0)
+   * @returns {Promise} Resultados de la búsqueda
+   */
+  searchIssues: async (jql, fields = [], maxResults = 50, startAt = 0) => {
+    const params = {
+      jql,
+      maxResults,
+      startAt
+    }
+    
+    // Solo agregar fields si tiene contenido
+    if (fields && fields.length > 0) {
+      params.fields = fields.join(',')
+    }
+    
+    const { data } = await api.get('/api/jira/search', { params })
+    return data
+  },
+
+  /**
    * Obtiene un issue específico por su key
    * @param {string} key - Key del issue (ej: "KAN-4")
    * @returns {Promise} Issue con todos los detalles
@@ -89,6 +113,7 @@ export const jiraService = {
    * @param {string} issueData.issueType - Tipo: Task, Bug, Story, Epic (default: Task)
    * @param {string} issueData.priority - Prioridad: Low, Medium, High, Critical
    * @param {string} issueData.assignee - accountId del usuario
+   * @param {array} issueData.labels - Labels del issue (opcional)
    * @returns {Promise} Issue creado
    */
   createIssue: async (issueData) => {
