@@ -3,11 +3,29 @@ import { AlertTriangle, Star, Clock } from "lucide-react";
 import { api } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
 
-const AnomalyAnalysis = ({ logId, externalAnalysis }) => {
+const AnomalyAnalysis = ({ logId, externalAnalysis, metricGroup, log }) => {
   const auth = useAuth();
   const [loading, setLoading] = useState(false);
   const [analysis, setAnalysis] = useState(null);
   const [error, setError] = useState("");
+
+  // No mostrar análisis IA para logs operacionales
+  // Verificar de múltiples formas si es operacional
+  const isOperational = 
+    metricGroup === "operativa" || 
+    metricGroup === "Operativa" ||
+    log?._group === "operativa" ||
+    log?._group === "Operativa" ||
+    log?.urgencia === "Operativa";
+
+  if (isOperational) {
+    console.log("🚫 Log operacional detectado - ocultando análisis IA", {
+      metricGroup,
+      log_group: log?._group,
+      urgencia: log?.urgencia
+    });
+    return null;
+  }
 
   useEffect(() => {
     if (externalAnalysis) {

@@ -1,6 +1,7 @@
-import { React, useEffect, useState } from "react";
+import { React, useEffect, useState, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@/lib/apiClient";
+import { useAuth } from "@/lib/AuthContext";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -40,6 +41,11 @@ import {
   Activity
 } from "lucide-react";
 import { ALLOWED_METRICS, getMetricGroup, prettyMetricName } from "@/lib/metrics";
+import { useNotifications } from "@/lib/notifications-context";
+import { notificationsService } from "@/services/notificationsService";
+import { tasksService } from "@/services/tasksService";
+import { createTaskFromCriticalLog, checkIfTaskExistsForLog } from "@/lib/LogToTaskHelper";
+
 
 const monthMapEs = {
   "Ene": 0, "Feb": 1, "Mar": 2, "Abr": 3, "May": 4, "Jun": 5,
@@ -79,6 +85,10 @@ const DEFAULT_LIMIT = 50;
 const DEFAULT_SORT = "timestamp";
 const DEFAULT_ORDER = "desc";
 
+// Keys para localStorage
+const TIMER_STORAGE_KEY = "logs_critical_timer_state";
+const LOGS_STORAGE_KEY = "logs_critical_pending";
+
 export const LogsTable = () => {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
@@ -99,11 +109,23 @@ export const LogsTable = () => {
   const [sortField, setSortField] = useState("timestamp");
   const [sortOrder, setSortOrder] = useState("desc");
   const [searchParams, setSearchParams] = useSearchParams();
+  const [manualRefresh, setManualRefresh] = useState(0);
+  const { user: appUser } = useAuth();
 
-  const assignees = [
-    "Fernando Rocha Martínez",
-    "Juan Daniel Vazquez",
-  ];
+  // Estado para logs normales (siempre visibles)
+  const [normalLogs, setNormalLogs] = useState([]);
+  
+  // Cola de logs críticos que el timer irá mostrando
+  const [pendingCriticalLogs, setPendingCriticalLogs] = useState([]);
+  const [visibleCriticalLogs, setVisibleCriticalLogs] = useState([]);
+  const [lastCriticalShown, setLastCriticalShown] = useState(null);
+
+  const { createNotification } = useNotifications();
+
+  // Flag para controlar si ya se inicializó desde la URL
+  const isInitializing = useRef(true);
+  const timerRef = useRef(null);
+  const hasLoadedInitialData = useRef(false);
 
   const getInitials = (name) => {
     if (!name) return "";
@@ -129,7 +151,58 @@ export const LogsTable = () => {
 
   const totalPages = Math.max(1, Math.ceil((totalCount || 0) / pageSize));
 
-  // Cargar filtros iniciales desde la URL
+  // Restaurar el estado del timer desde localStorage al montar
+  useEffect(() => {
+    try {
+      const savedTimer = localStorage.getItem(TIMER_STORAGE_KEY);
+      const savedLogs = localStorage.getItem(LOGS_STORAGE_KEY);
+      
+      if (savedTimer && savedLogs) {
+        const timerState = JSON.parse(savedTimer);
+        const logsState = JSON.parse(savedLogs);
+        
+        // Restaurar logs pendientes y visibles
+        setPendingCriticalLogs(logsState.pending || []);
+        setVisibleCriticalLogs(logsState.visible || []);
+        setLastCriticalShown(logsState.lastShown || null);
+        
+        // Marcar que ya teníamos datos guardados
+        if (logsState.visible?.length > 0 || logsState.pending?.length > 0) {
+          hasLoadedInitialData.current = true;
+        }
+        
+        console.log("✅ Estado del timer restaurado desde localStorage");
+        console.log("Logs críticos visibles:", logsState.visible?.length || 0);
+        console.log("Logs críticos pendientes:", logsState.pending?.length || 0);
+      }
+    } catch (err) {
+      console.error("Error restaurando estado del timer:", err);
+    }
+  }, []);
+
+  // Guardar el estado del timer en localStorage cada vez que cambie
+  useEffect(() => {
+    if (isInitializing.current) return;
+    
+    try {
+      const timerState = {
+        timestamp: Date.now()
+      };
+      
+      const logsState = {
+        pending: pendingCriticalLogs,
+        visible: visibleCriticalLogs,
+        lastShown: lastCriticalShown
+      };
+      
+      localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(timerState));
+      localStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(logsState));
+    } catch (err) {
+      console.error("Error guardando estado del timer:", err);
+    }
+  }, [pendingCriticalLogs, visibleCriticalLogs, lastCriticalShown]);
+
+  // Cargar filtros iniciales desde la URL (SOLO UNA VEZ)
   useEffect(() => {
     const qp = Object.fromEntries(searchParams.entries());
     setSearch(qp.q || "");
@@ -156,10 +229,15 @@ export const LogsTable = () => {
     const validFrom = fromDate && !isNaN(fromDate.getTime()) ? fromDate : null;
     const validTo = toDate && !isNaN(toDate.getTime()) ? toDate : null;
     if (fromStr || toStr) setSelectedRange({ start: validFrom, end: validTo });
-  }, [searchParams]);
+    
+    // Marcar que ya terminó la inicialización
+    isInitializing.current = false;
+  }, []);
 
-  // Persistir filtros en la URL
+  // Persistir filtros en la URL (sin disparar cargas)
   useEffect(() => {
+    if (isInitializing.current) return;
+
     const params = {};
     if (search && search.trim()) params.q = search.trim();
     if (serverName && serverName !== "all") params.server_name = serverName;
@@ -176,14 +254,33 @@ export const LogsTable = () => {
     if (sortField !== DEFAULT_SORT) params.sort = sortField;
     if (sortOrder !== DEFAULT_ORDER) params.order = sortOrder;
     setSearchParams(params, { replace: true });
-  }, [search, serverName, metricFilter, statusFilter, anomalyFilter, metricGroupFilter, selectedRange?.start, selectedRange?.end, currentPage, pageSize, sortField, sortOrder, setSearchParams]);
+  }, [
+    search,
+    serverName,
+    metricFilter,
+    statusFilter,
+    anomalyFilter,
+    metricGroupFilter,
+    selectedRange?.start,
+    selectedRange?.end,
+    currentPage,
+    pageSize,
+    sortField,
+    sortOrder,
+    setSearchParams
+  ]);
 
+  // Cargar logs desde el backend
   useEffect(() => {
+    if (isInitializing.current) return;
+
     const controller = new AbortController();
+
     const fetchLogs = async () => {
       try {
         setLoading(true);
         setError("");
+
         const params = {
           page: currentPage,
           limit: pageSize,
@@ -218,13 +315,13 @@ export const LogsTable = () => {
 
         const dateFiltered = (startBoundary || endBoundary)
           ? raw.filter((item) => {
-            const primary = item.timestamp || item.created_date || item.created_at || item.date || item.time;
-            const d = primary ? new Date(primary) : null;
-            if (!d || isNaN(d.getTime())) return false;
-            if (startBoundary && d < startBoundary) return false;
-            if (endBoundary && d > endBoundary) return false;
-            return true;
-          })
+              const primary = item.timestamp || item.created_date || item.created_at || item.date || item.time;
+              const d = primary ? new Date(primary) : null;
+              if (!d || isNaN(d.getTime())) return false;
+              if (startBoundary && d < startBoundary) return false;
+              if (endBoundary && d > endBoundary) return false;
+              return true;
+            })
           : raw;
 
         const mapped = dateFiltered.map((item) => {
@@ -251,20 +348,150 @@ export const LogsTable = () => {
           };
         });
 
-        const groupFiltered = metricGroupFilter === "all"
-          ? mapped
-          : mapped.filter((m) => m._group === metricGroupFilter);
+        // Separar logs críticos y normales
+        const criticalLogs = mapped.filter((l) => l._group === "critica");
+        const normalLogsFiltered = mapped.filter((l) => l._group !== "critica");
 
+        // Aplicar filtro de prioridad SOLO a los logs normales
+        const finalNormalLogs =
+          metricGroupFilter === "all"
+            ? normalLogsFiltered
+            : normalLogsFiltered.filter((m) => m._group === metricGroupFilter);
+
+        // Guardar logs normales (siempre visibles)
+        setNormalLogs(finalNormalLogs);
+
+        // SOLO reiniciar el timer si:
+        // 1. Es un refresh manual (botón presionado)
+        // 2. O es la primera carga REAL (no hay datos en localStorage)
+        const isRefreshAction = manualRefresh > 0;
+        const isFirstLoad = !hasLoadedInitialData.current;
+
+        if (isRefreshAction) {
+          console.log("🔄 Refresh manual detectado - REINICIANDO timer");
+          
+          // Mostrar el primer crítico inmediatamente
+          const immediateCritical = criticalLogs.length > 0 ? criticalLogs[0] : null;
+          const remainingCritical = immediateCritical ? criticalLogs.slice(1) : [];
+
+          if (immediateCritical) {
+            console.log(">>> Mostrando log crítico inmediato:", immediateCritical.id);
+            
+            // ⭐ CREAR TAREA AUTOMÁTICAMENTE
+            try {
+              const taskExists = await checkIfTaskExistsForLog(immediateCritical.id, tasksService);
+              
+              if (!taskExists) {
+                const createdTask = await createTaskFromCriticalLog(
+                  immediateCritical,
+                  tasksService,
+                  appUser
+                );
+                console.log('🤖 Tarea auto-generada creada:', createdTask.id, 'desde log:', immediateCritical.id);
+              } else {
+                console.log('⏭️ Ya existe tarea para log:', immediateCritical.id);
+              }
+            } catch (err) {
+              console.error('❌ Error creando tarea automática:', err);
+            }
+            
+            // Crear notificación
+            if (appUser) {
+              try {
+                await notificationsService.create({
+                  title: "Nueva anomalía detectada",
+                  description: immediateCritical.registro,
+                  type: "system",
+                  related_entity_type: "log",
+                  related_entity_id: immediateCritical.id,
+                });
+                console.log("✅ Notificación creada exitosamente");
+              } catch (err) {
+                console.error("🔥 Error enviando notificación crítica:", err);
+              }
+            }
+          }
+
+          // REINICIAR el timer
+          setVisibleCriticalLogs(immediateCritical ? [immediateCritical] : []);
+          setPendingCriticalLogs(remainingCritical);
+          setLastCriticalShown(immediateCritical ? immediateCritical.id : null);
+
+          // Limpiar el timer anterior
+          if (timerRef.current) {
+            clearInterval(timerRef.current);
+            timerRef.current = null;
+          }
+        } else if (isFirstLoad) {
+          // Primera carga REAL sin datos guardados
+          console.log("🆕 Primera carga real - Iniciando timer");
+          
+          const immediateCritical = criticalLogs.length > 0 ? criticalLogs[0] : null;
+          const remainingCritical = immediateCritical ? criticalLogs.slice(1) : [];
+
+          if (immediateCritical) {
+            console.log(">>> Mostrando log crítico inicial:", immediateCritical.id);
+            
+            // ⭐ CREAR TAREA AUTOMÁTICAMENTE
+            try {
+              const taskExists = await checkIfTaskExistsForLog(immediateCritical.id, tasksService);
+              
+              if (!taskExists) {
+                const createdTask = await createTaskFromCriticalLog(
+                  immediateCritical,
+                  tasksService,
+                  appUser
+                );
+                console.log('🤖 Tarea auto-generada creada:', createdTask.id, 'desde log:', immediateCritical.id);
+              } else {
+                console.log('⏭️ Ya existe tarea para log:', immediateCritical.id);
+              }
+            } catch (err) {
+              console.error('❌ Error creando tarea automática:', err);
+            }
+            
+            if (appUser) {
+              try {
+                await notificationsService.create({
+                  title: "Nueva anomalía detectada",
+                  description: immediateCritical.registro,
+                  type: "system",
+                  related_entity_type: "log",
+                  related_entity_id: immediateCritical.id,
+                });
+                console.log("✅ Notificación creada exitosamente");
+              } catch (err) {
+                console.error("🔥 Error enviando notificación crítica:", err);
+              }
+            }
+          }
+
+          setVisibleCriticalLogs(immediateCritical ? [immediateCritical] : []);
+          setPendingCriticalLogs(remainingCritical);
+          setLastCriticalShown(immediateCritical ? immediateCritical.id : null);
+
+          hasLoadedInitialData.current = true;
+        } else {
+          // Recarga de página o cambio de pantalla - NO reiniciar timer
+          console.log("🔄 Recarga de página - Manteniendo timer existente");
+          // Los logs críticos ya están cargados desde localStorage
+          // No hacemos nada aquí
+        }
+        
+        // Marcar que ya hemos cargado datos al menos una vez
+        hasLoadedInitialData.current = true;
+
+        // Total de registros
         const headerTotal = Number(response.headers?.["x-total-count"]) || 0;
         const bodyTotal = Number(response.data?.total ?? response.data?.meta?.total ?? 0);
         const computedTotal = headerTotal || bodyTotal || mapped.length;
-
-        setLogs(groupFiltered);
         setTotalCount(computedTotal);
+
       } catch (err) {
         if (err?.name === "CanceledError") return;
+        console.error(err);
         setError("No se pudieron cargar los logs");
-        setLogs([]);
+        setNormalLogs([]);
         setTotalCount(0);
       } finally {
         setLoading(false);
@@ -273,7 +500,107 @@ export const LogsTable = () => {
 
     fetchLogs();
     return () => controller.abort();
-  }, [currentPage, pageSize, search, serverName, metricFilter, statusFilter, anomalyFilter, metricGroupFilter, selectedRange?.start, selectedRange?.end, sortField, sortOrder]);
+  }, [
+    currentPage,
+    pageSize,
+    search,
+    serverName,
+    metricFilter,
+    statusFilter,
+    anomalyFilter,
+    metricGroupFilter,
+    selectedRange?.start,
+    selectedRange?.end,
+    sortField,
+    sortOrder,
+    manualRefresh
+  ]);
+
+  // Combinar logs críticos visibles + logs normales para mostrar en la tabla
+  useEffect(() => {
+    // Los logs críticos visibles van al inicio
+    const combined = [...visibleCriticalLogs, ...normalLogs];
+    setLogs(combined);
+  }, [visibleCriticalLogs, normalLogs]);
+
+  // Timer que agrega un log crítico cada 24 horas
+  useEffect(() => {
+    if (pendingCriticalLogs.length === 0) {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      return;
+    }
+
+    console.log(`⏰ Timer iniciado. Logs críticos pendientes: ${pendingCriticalLogs.length}`);
+
+    timerRef.current = setInterval(async () => {
+      console.log("⏰ Timer ejecutándose - 24 horas transcurridas");
+      
+      setPendingCriticalLogs((prevPending) => {
+        if (prevPending.length === 0) return prevPending;
+
+        const [nextLog, ...rest] = prevPending;
+
+        console.log(`📋 Mostrando log crítico: ${nextLog.id}`);
+        console.log(`📋 Logs pendientes restantes: ${rest.length}`);
+
+        // Agregar el log a los visibles
+        setVisibleCriticalLogs((prev) => {
+          const exists = prev.some((l) => l.id === nextLog.id);
+          if (exists) return prev;
+          return [...prev, nextLog];
+        });
+
+        console.log(">>> Enviando notificación crítica (timer)…", nextLog);
+
+        // ⭐ CREAR TAREA AUTOMÁTICAMENTE DESDE TIMER
+        (async () => {
+          try {
+            const taskExists = await checkIfTaskExistsForLog(nextLog.id, tasksService);
+            
+            if (!taskExists) {
+              const createdTask = await createTaskFromCriticalLog(
+                nextLog,
+                tasksService,
+                appUser
+              );
+              console.log('🤖 Tarea auto-generada creada desde timer:', createdTask.id, 'desde log:', nextLog.id);
+            } else {
+              console.log('⏭️ Ya existe tarea para log (timer):', nextLog.id);
+            }
+          } catch (err) {
+            console.error('❌ Error creando tarea automática desde timer:', err);
+          }
+        })();
+
+        // Crear notificación
+        if (appUser) {
+          notificationsService.create({
+            title: "Nueva anomalía detectada",
+            description: nextLog.registro,
+            type: "system",
+            related_entity_type: "log",
+            related_entity_id: nextLog.id,
+          }).catch(err => {
+            console.error("🔥 Error enviando notificación desde timer:", err);
+          });
+        }
+
+        setLastCriticalShown(nextLog.id);
+
+        return rest;
+      });
+    }, 24 * 60 * 60 * 1000); // 24 horas
+
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [pendingCriticalLogs.length, appUser]);
 
   const handleSort = (field) => {
     setCurrentPage(1);
@@ -320,7 +647,7 @@ export const LogsTable = () => {
                 <Search className="w-4 h-4 text-gray-400" />
                 <input
                   type="text"
-                  placeholder="Search logs..."
+                  placeholder="Buscar en logs..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="bg-transparent border-none outline-none text-sm w-64"
@@ -330,10 +657,7 @@ export const LogsTable = () => {
             <div className="flex items-center gap-2">
               <Button variant="outline" size="sm">
                 <Download className="w-4 h-4 mr-2" />
-                Export
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
-                <RefreshCw className="w-4 h-4" />
+                Exportar
               </Button>
             </div>
           </div>
@@ -341,50 +665,71 @@ export const LogsTable = () => {
       </header>
 
       <div className="container mx-auto px-6 py-6">
-        {/* Filters Card */}
+        {/* Tarjeta de filtros */}
         <Card className="border-gray-200 mb-6">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
                   <Filter className="w-4 h-4" />
-                  Filters
+                  Filtros
                 </CardTitle>
                 <CardDescription className="mt-1">
-                  {totalCount} logs total
-                  {hasActiveFilters && " • Filters active"}
+                  {totalCount} registros totales
+                  {hasActiveFilters && " • Filtros activos"}
+                  {pendingCriticalLogs.length > 0 && (
+                    <span className="ml-2 text-red-600 font-medium">
+                      • {pendingCriticalLogs.length} logs críticos pendientes
+                    </span>
+                  )}
+                  {visibleCriticalLogs.length > 0 && (
+                    <span className="ml-2 text-green-600 font-medium">
+                      • {visibleCriticalLogs.length} críticos visibles
+                    </span>
+                  )}
                 </CardDescription>
               </div>
-              {hasActiveFilters && (
+              <div className="flex items-center gap-2">
+                {hasActiveFilters && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setSearchParams({}, { replace: true });
+                      setSearch("");
+                      setServerName("all");
+                      setMetricFilter("all");
+                      setStatusFilter("all");
+                      setAnomalyFilter("all");
+                      setMetricGroupFilter("all");
+                      setSelectedRange({ start: null, end: null });
+                      setCurrentPage(DEFAULT_PAGE);
+                      setPageSize(DEFAULT_LIMIT);
+                      setSortField(DEFAULT_SORT);
+                      setSortOrder(DEFAULT_ORDER);
+                    }}
+                  >
+                    <X className="w-4 h-4 mr-1" />
+                    Limpiar filtros
+                  </Button>
+                )}
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
-                  onClick={() => {
-                    setSearchParams({}, { replace: true });
-                    setSearch("");
-                    setServerName("all");
-                    setMetricFilter("all");
-                    setStatusFilter("all");
-                    setAnomalyFilter("all");
-                    setMetricGroupFilter("all");
-                    setSelectedRange({ start: null, end: null });
-                    setCurrentPage(DEFAULT_PAGE);
-                    setPageSize(DEFAULT_LIMIT);
-                    setSortField(DEFAULT_SORT);
-                    setSortOrder(DEFAULT_ORDER);
-                  }}
+                  onClick={() => setManualRefresh((prev) => prev + 1)}
+                  className="flex items-center gap-1"
                 >
-                  <X className="w-4 h-4 mr-1" />
-                  Clear All
+                  <RefreshCw className="w-4 h-4" />
+                  Refrescar
                 </Button>
-              )}
+              </div>
             </div>
           </CardHeader>
           <CardContent>
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {/* Date Range - Most important filter first */}
+              {/* Rango de fechas */}
               <div className="space-y-1.5 md:col-span-2 lg:col-span-1">
-                <label className="text-xs font-medium text-gray-600">Date Range</label>
+                <label className="text-xs font-medium text-gray-600">Rango de fechas</label>
                 <DatePicker
                   range
                   value={selectedRange}
@@ -392,50 +737,32 @@ export const LogsTable = () => {
                 />
               </div>
 
-              {/* Server */}
+              {/* Prioridad */}
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-gray-600">Server</label>
-                <Select value={serverName} onValueChange={setServerName}>
-                  <SelectTrigger className="h-9 border-gray-200">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Servers</SelectItem>
-                    <SelectItem value="app-server-01">app-server-01</SelectItem>
-                    <SelectItem value="web-server-03">web-server-03</SelectItem>
-                    <SelectItem value="db-server-02">db-server-02</SelectItem>
-                    <SelectItem value="proxy-server-05">proxy-server-05</SelectItem>
-                    <SelectItem value="api-server-04">api-server-04</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* Priority */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-gray-600">Priority</label>
+                <label className="text-xs font-medium text-gray-600">Prioridades</label>
                 <Select value={metricGroupFilter} onValueChange={(v) => { setMetricGroupFilter(v); setCurrentPage(1); }}>
                   <SelectTrigger className="h-9 border-gray-200">
-                    <SelectValue />
+                    <SelectValue placeholder="Todas las prioridades" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Priorities</SelectItem>
-                    <SelectItem value="critica">Critical</SelectItem>
-                    <SelectItem value="importante">Important</SelectItem>
-                    <SelectItem value="media">Medium</SelectItem>
-                    <SelectItem value="operativa">Operational</SelectItem>
+                    <SelectItem value="all">Todas las prioridades</SelectItem>
+                    <SelectItem value="critica">Críticas</SelectItem>
+                    <SelectItem value="importante">Importantes</SelectItem>
+                    <SelectItem value="media">Medias</SelectItem>
+                    <SelectItem value="operativa">Operativas</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
-              {/* Metric */}
+              {/* Métrica */}
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-gray-600">Metric</label>
+                <label className="text-xs font-medium text-gray-600">Métricas</label>
                 <Select value={metricFilter} onValueChange={(v) => { setMetricFilter(v); setCurrentPage(1); }}>
                   <SelectTrigger className="h-9 border-gray-200">
-                    <SelectValue placeholder="All metrics" />
+                    <SelectValue placeholder="Todas las métricas" />
                   </SelectTrigger>
                   <SelectContent className="max-h-80">
-                    <SelectItem value="all">All Metrics</SelectItem>
+                    <SelectItem value="all">Todas las métricas</SelectItem>
                     {ALLOWED_METRICS.map((m) => (
                       <SelectItem key={m} value={m}>
                         {prettyMetricName(m)}
@@ -445,28 +772,31 @@ export const LogsTable = () => {
                 </Select>
               </div>
 
-              {/* Anomaly */}
+              {/* Anomalía */}
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-gray-600">Anomaly</label>
+                <label className="text-xs font-medium text-gray-600">Anomalía</label>
                 <Select value={anomalyFilter} onValueChange={(v) => { setAnomalyFilter(v); setCurrentPage(1); }}>
                   <SelectTrigger className="h-9 border-gray-200">
-                    <SelectValue />
+                    <SelectValue placeholder="Todas" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All</SelectItem>
-                    <SelectItem value="true">Yes</SelectItem>
+                    <SelectItem value="all">Todas</SelectItem>
+                    <SelectItem value="true">Sí</SelectItem>
                     <SelectItem value="false">No</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
-              {/* Status */}
+              {/* Estado */}
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-gray-600">Status</label>
+                <label className="text-xs font-medium text-gray-600">Estado</label>
                 <Input
-                  placeholder="Filter by status..."
+                  placeholder="Filtrar por estado..."
                   value={statusFilter === "all" ? "" : statusFilter}
-                  onChange={(e) => { setStatusFilter(e.target.value ? e.target.value : "all"); setCurrentPage(1); }}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value ? e.target.value : "all");
+                    setCurrentPage(1);
+                  }}
                   className="h-9 border-gray-200"
                 />
               </div>
@@ -474,16 +804,15 @@ export const LogsTable = () => {
           </CardContent>
         </Card>
 
-        {/* Table */}
+        {/* Tabla */}
         <Card className="border-gray-200">
           <Table>
             <TableHeader>
               <TableRow className="border-gray-200 hover:bg-transparent">
-                <TableHead className="text-xs font-medium">{renderSortLabel("Metric", "metric_name")}</TableHead>
-                <TableHead className="text-xs font-medium">Description</TableHead>
-                <TableHead className="text-xs font-medium">{renderSortLabel("Date", "timestamp")}</TableHead>
-                <TableHead className="text-xs font-medium">Priority</TableHead>
-                <TableHead className="text-xs font-medium">Assignee</TableHead>
+                <TableHead className="text-xs font-medium">{renderSortLabel("Métricas", "metric_name")}</TableHead>
+                <TableHead className="text-xs font-medium">Descripción</TableHead>
+                <TableHead className="text-xs font-medium">{renderSortLabel("Fecha", "timestamp")}</TableHead>
+                <TableHead className="text-xs font-medium">Prioridad</TableHead>
                 <TableHead className="w-[50px]"></TableHead>
               </TableRow>
             </TableHeader>
@@ -504,8 +833,8 @@ export const LogsTable = () => {
                   <TableCell colSpan={6} className="py-16">
                     <div className="flex flex-col items-center justify-center gap-2 text-center">
                       <Search className="w-12 h-12 text-gray-300" />
-                      <p className="text-sm text-gray-500">No logs found</p>
-                      <p className="text-xs text-gray-400">Try adjusting your filters</p>
+                      <p className="text-sm text-gray-500">No se encontraron registros</p>
+                      <p className="text-xs text-gray-400">Prueba ajustando los filtros</p>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -533,79 +862,35 @@ export const LogsTable = () => {
                   <TableCell>
                     {log._group ? (
                       <Badge className={`${getGroupBadgeClasses(log._group)} border font-medium text-xs`}>
-                        {log._group === "critica" ? "Critical" :
-                         log._group === "importante" ? "Important" :
-                         log._group === "media" ? "Medium" : "Operational"}
+                        {log._group === "critica"
+                          ? "Crítica"
+                          : log._group === "importante"
+                          ? "Importante"
+                          : log._group === "media"
+                          ? "Media"
+                          : "Operativa"}
                       </Badge>
                     ) : (
                       <Badge variant="outline" className="text-xs">{log.urgencia || "—"}</Badge>
                     )}
-                  </TableCell>
-                  <TableCell onClick={(e) => e.stopPropagation()}>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button className="inline-flex items-center gap-2 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-full transition-colors text-sm w-[160px]">
-                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gray-300 text-[10px] font-semibold flex-shrink-0">
-                            {log.encargado ? getInitials(log.encargado) : "UN"}
-                          </span>
-                          <span className="truncate flex-1">{log.encargado || "Unassigned"}</span>
-                          <ChevronDown className="h-3 w-3 text-gray-500 flex-shrink-0" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start" className="w-48">
-                        <DropdownMenuItem
-                          onClick={() => {
-                            setLogs((prev) => prev.map((l) => (l.id === log.id ? { ...l, encargado: null } : l)));
-                          }}
-                        >
-                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gray-300 text-[10px] font-semibold mr-2">
-                            UN
-                          </span>
-                          Unassigned
-                        </DropdownMenuItem>
-                        {assignees.map((name) => (
-                          <DropdownMenuItem
-                            key={name}
-                            onClick={() => {
-                              setLogs((prev) => prev.map((l) => (l.id === log.id ? { ...l, encargado: name } : l)));
-                            }}
-                          >
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-100 text-blue-700 text-[10px] font-semibold mr-2">
-                              {getInitials(name)}
-                            </span>
-                            {name}
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                          <MoreVertical className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => navigate(`/logs-activity/${log.id}`, { state: { log } })}>
-                          View Details
-                        </DropdownMenuItem>
-                        <DropdownMenuItem>Assign to me</DropdownMenuItem>
-                        <DropdownMenuItem>Mark as resolved</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
 
-          {/* Pagination */}
+          {/* Paginación */}
           {!loading && logs.length > 0 && (
             <div className="flex items-center justify-between px-6 py-4 border-t border-gray-200">
               <div className="flex items-center gap-2">
-                <span className="text-sm text-gray-600">Rows per page:</span>
-                <Select value={String(pageSize)} onValueChange={(v) => { setPageSize(parseInt(v, 10)); setCurrentPage(1); }}>
+                <span className="text-sm text-gray-600">Filas por página:</span>
+                <Select
+                  value={String(pageSize)}
+                  onValueChange={(v) => {
+                    setPageSize(parseInt(v, 10));
+                    setCurrentPage(1);
+                  }}
+                >
                   <SelectTrigger className="w-[80px] h-8">
                     <SelectValue />
                   </SelectTrigger>
@@ -637,7 +922,7 @@ export const LogsTable = () => {
                   ‹
                 </Button>
                 <span className="mx-2 text-sm text-gray-600">
-                  Page {currentPage} of {totalPages}
+                  Página {currentPage} de {totalPages}
                 </span>
                 <Button
                   variant="outline"

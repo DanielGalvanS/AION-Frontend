@@ -140,4 +140,9 @@ export const tasksService = {
     const { data } = await api.get(`/api/attachments/${attachmentId}/download`)
     return data
   },
+
+  async checkLogTask(logId) {
+    const response = await api.get(`/api/tasks/check-log/${logId}`);
+    return response.data;
+  }
 }

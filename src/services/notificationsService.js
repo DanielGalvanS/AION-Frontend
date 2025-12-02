@@ -16,6 +16,16 @@ export const notificationsService = {
   },
 
   /**
+   * 🔥 Crea una nueva notificación
+   * @param {Object} payload - Datos de la notificación
+   * @returns {Promise} Notificación creada
+   */
+  create: async (payload) => {
+    const { data } = await api.post('/api/notifications', payload)
+    return data
+  },
+
+  /**
    * Marca una notificación como leída
    * @param {string} id - ID de la notificación
    * @returns {Promise} Notificación actualizada
