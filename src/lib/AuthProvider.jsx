@@ -7,6 +7,7 @@ import { api } from "@/lib/apiClient"
 export function AuthProvider({ children }) {
     const navigate = useNavigate()
     const [session, setSession] = useState(null)
+    const [sessionChecked, setSessionChecked] = useState(false) // Flag para saber si ya se verificó la sesión inicial
     const [loading, setLoading] = useState(true)
     const [appUser, setAppUser] = useState(null) // Usuario completo del backend
     const [permissions, setPermissions] = useState([])
@@ -19,8 +20,7 @@ export function AuthProvider({ children }) {
             const { data } = await supabase.auth.getSession()
             if (isMounted) {
                 setSession(data.session ?? null)
-                // NO poner loading=false aquí
-                // El segundo useEffect se encarga de eso después de cargar /api/me
+                setSessionChecked(true) // Marcar que ya se verificó la sesión
             }
         }
 
@@ -32,7 +32,7 @@ export function AuthProvider({ children }) {
                 setAppUser(null)
                 setPermissions([])
                 setPermissionsByResource({})
-                setLoading(false) // Solo aquí cuando se cierra sesión
+                setLoading(false)
             }
         })
 
@@ -44,6 +44,9 @@ export function AuthProvider({ children }) {
 
     // Carga el usuario completo y permisos desde el backend
     useEffect(() => {
+        // No hacer nada hasta que se haya verificado la sesión inicial
+        if (!sessionChecked) return
+
         let isMounted = true
         let accountDisabled = false
 
@@ -108,7 +111,7 @@ export function AuthProvider({ children }) {
         return () => {
             isMounted = false
         }
-    }, [session?.user?.id])
+    }, [session?.user?.id, sessionChecked])
 
     const signInWithPassword = useCallback(async (email, password) => {
         const { data, error } = await supabase.auth.signInWithPassword({ email, password })

@@ -11,6 +11,7 @@ import Config from "./pages/config/Config";
 import Integrations from "./pages/integrations/Integrations";
 import JiraSitesManagement from "./pages/integrations/JiraSitesManagement";
 import ComponentsDemo from "./pages/demo/ComponentsDemo";
+import WorkflowAnalysisPage from "./pages/workflow/WorkflowAnalysis";
 import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
 import Unauthorized from "@/pages/Unauthorized";
@@ -21,12 +22,14 @@ import { AuthProvider } from "@/lib/AuthProvider";
 import { EmailProvider } from "./lib/email-context";
 import { NotificationsProvider } from "./lib/notifications-context";
 import { JiraSitesProvider } from "@/lib/JiraSitesContext";
+import { WorkflowProvider } from "@/lib/WorkflowContext";
 
 function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <JiraSitesProvider>
+          <WorkflowProvider>
           <NotificationsProvider>
             <EmailProvider>
               <Routes>
@@ -76,11 +79,15 @@ function App() {
 
                 {/* Demo de componentes - accesible para todos los usuarios autenticados */}
                 <Route path="/demo" element={<ComponentsDemo />} />
+
+                {/* Workflow Analysis - análisis de flujo de trabajo Jira */}
+                <Route path="/workflow" element={<WorkflowAnalysisPage />} />
               </Route>
             </Route>
               </Routes>
             </EmailProvider>
           </NotificationsProvider>
+          </WorkflowProvider>
         </JiraSitesProvider>
       </AuthProvider>
     </BrowserRouter>

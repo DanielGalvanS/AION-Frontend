@@ -13,6 +13,7 @@ import {
   RefreshCw
 } from 'lucide-react'
 import { useChatbot } from '@/hooks/useChatbot'
+import { useWorkflowContext } from '@/lib/WorkflowContext'
 import ChatMessage from './ChatMessage'
 
 /**
@@ -33,6 +34,9 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
   const messagesEndRef = useRef(null)
   const inputRef = useRef(null)
 
+  // Conectar con WorkflowContext para notificar acciones
+  const { notifyAction } = useWorkflowContext()
+
   const {
     messages,
     isLoading,
@@ -42,7 +46,7 @@ export function AIChatWidget({ context = {}, position = 'bottom-right' }) {
     sendMessage,
     executeAction,
     clearMessages
-  } = useChatbot({ context, useStreaming: true })
+  } = useChatbot({ context, useStreaming: true, onAction: notifyAction })
 
   const hasStreamingAssistant = messages.some(msg => msg.role === 'assistant' && msg.isStreaming)
 
