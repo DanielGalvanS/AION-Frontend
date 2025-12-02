@@ -1,4 +1,4 @@
-import { React, useEffect, useState } from "react";
+import { React, useEffect, useState, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
@@ -84,6 +84,10 @@ const DEFAULT_LIMIT = 50;
 const DEFAULT_SORT = "timestamp";
 const DEFAULT_ORDER = "desc";
 
+// Keys para localStorage
+const TIMER_STORAGE_KEY = "logs_critical_timer_state";
+const LOGS_STORAGE_KEY = "logs_critical_pending";
+
 export const LogsTable = () => {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
@@ -107,11 +111,20 @@ export const LogsTable = () => {
   const [manualRefresh, setManualRefresh] = useState(0);
   const { user: appUser } = useAuth();
 
+  // Estado para logs normales (siempre visibles)
+  const [normalLogs, setNormalLogs] = useState([]);
+  
   // Cola de logs críticos que el timer irá mostrando
   const [pendingCriticalLogs, setPendingCriticalLogs] = useState([]);
+  const [visibleCriticalLogs, setVisibleCriticalLogs] = useState([]);
   const [lastCriticalShown, setLastCriticalShown] = useState(null);
 
   const { createNotification } = useNotifications();
+
+  // Flag para controlar si ya se inicializó desde la URL
+  const isInitializing = useRef(true);
+  const timerRef = useRef(null);
+  const hasLoadedInitialData = useRef(false);
 
   const getInitials = (name) => {
     if (!name) return "";
@@ -137,7 +150,58 @@ export const LogsTable = () => {
 
   const totalPages = Math.max(1, Math.ceil((totalCount || 0) / pageSize));
 
-  // Cargar filtros iniciales desde la URL
+  // Restaurar el estado del timer desde localStorage al montar
+  useEffect(() => {
+    try {
+      const savedTimer = localStorage.getItem(TIMER_STORAGE_KEY);
+      const savedLogs = localStorage.getItem(LOGS_STORAGE_KEY);
+      
+      if (savedTimer && savedLogs) {
+        const timerState = JSON.parse(savedTimer);
+        const logsState = JSON.parse(savedLogs);
+        
+        // Restaurar logs pendientes y visibles
+        setPendingCriticalLogs(logsState.pending || []);
+        setVisibleCriticalLogs(logsState.visible || []);
+        setLastCriticalShown(logsState.lastShown || null);
+        
+        // Marcar que ya teníamos datos guardados
+        if (logsState.visible?.length > 0 || logsState.pending?.length > 0) {
+          hasLoadedInitialData.current = true;
+        }
+        
+        console.log("✅ Estado del timer restaurado desde localStorage");
+        console.log("Logs críticos visibles:", logsState.visible?.length || 0);
+        console.log("Logs críticos pendientes:", logsState.pending?.length || 0);
+      }
+    } catch (err) {
+      console.error("Error restaurando estado del timer:", err);
+    }
+  }, []);
+
+  // Guardar el estado del timer en localStorage cada vez que cambie
+  useEffect(() => {
+    if (isInitializing.current) return;
+    
+    try {
+      const timerState = {
+        timestamp: Date.now()
+      };
+      
+      const logsState = {
+        pending: pendingCriticalLogs,
+        visible: visibleCriticalLogs,
+        lastShown: lastCriticalShown
+      };
+      
+      localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(timerState));
+      localStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(logsState));
+    } catch (err) {
+      console.error("Error guardando estado del timer:", err);
+    }
+  }, [pendingCriticalLogs, visibleCriticalLogs, lastCriticalShown]);
+
+  // Cargar filtros iniciales desde la URL (SOLO UNA VEZ)
   useEffect(() => {
     const qp = Object.fromEntries(searchParams.entries());
     setSearch(qp.q || "");
@@ -164,10 +228,15 @@ export const LogsTable = () => {
     const validFrom = fromDate && !isNaN(fromDate.getTime()) ? fromDate : null;
     const validTo = toDate && !isNaN(toDate.getTime()) ? toDate : null;
     if (fromStr || toStr) setSelectedRange({ start: validFrom, end: validTo });
-  }, [searchParams]);
+    
+    // Marcar que ya terminó la inicialización
+    isInitializing.current = false;
+  }, []);
 
-  // Persistir filtros en la URL
+  // Persistir filtros en la URL (sin disparar cargas)
   useEffect(() => {
+    if (isInitializing.current) return;
+
     const params = {};
     if (search && search.trim()) params.q = search.trim();
     if (serverName && serverName !== "all") params.server_name = serverName;
@@ -202,6 +271,8 @@ export const LogsTable = () => {
 
   // Cargar logs desde el backend
   useEffect(() => {
+    if (isInitializing.current) return;
+
     const controller = new AbortController();
 
     const fetchLogs = async () => {
@@ -278,59 +349,109 @@ export const LogsTable = () => {
 
         // Separar logs críticos y normales
         const criticalLogs = mapped.filter((l) => l._group === "critica");
-        const normalLogs = mapped.filter((l) => l._group !== "critica");
+        const normalLogsFiltered = mapped.filter((l) => l._group !== "critica");
 
         // Aplicar filtro de prioridad SOLO a los logs normales
-        const filteredNormalLogs =
+        const finalNormalLogs =
           metricGroupFilter === "all"
-            ? normalLogs
-            : normalLogs.filter((m) => m._group === metricGroupFilter);
+            ? normalLogsFiltered
+            : normalLogsFiltered.filter((m) => m._group === metricGroupFilter);
 
-        // Elegir 1 crítico para mostrar INMEDIATAMENTE al hacer refresh/carga
-        const immediateCritical = criticalLogs.length > 0 ? criticalLogs[0] : null;
-        const remainingCritical = immediateCritical ? criticalLogs.slice(1) : [];
+        // Guardar logs normales (siempre visibles)
+        setNormalLogs(finalNormalLogs);
 
-        if (immediateCritical) {
-          console.log(">>> Enviando notificación inmediata al backend…");
-        
-          if (appUser) {
-            try {
-              await notificationsService.create({
-                title: "Nueva anomalía detectada",
-                description: immediateCritical.registro,
-                type: "system",
-                related_entity_type: "log",
-                related_entity_id: immediateCritical.id,
-              });
-            } catch (err) {
-              console.error("🔥 Error enviando notificación crítica al backend:", err);
+        // SOLO reiniciar el timer si:
+        // 1. Es un refresh manual (botón presionado)
+        // 2. O es la primera carga REAL (no hay datos en localStorage)
+        const isRefreshAction = manualRefresh > 0;
+        const isFirstLoad = !hasLoadedInitialData.current;
+
+        if (isRefreshAction) {
+          console.log("🔄 Refresh manual detectado - REINICIANDO timer");
+          
+          // Mostrar el primer crítico inmediatamente
+          const immediateCritical = criticalLogs.length > 0 ? criticalLogs[0] : null;
+          const remainingCritical = immediateCritical ? criticalLogs.slice(1) : [];
+
+          if (immediateCritical) {
+            
+            if (appUser) {
+              try {
+                await notificationsService.create({
+                  title: "Nueva anomalía detectada",
+                  description: immediateCritical.registro,
+                  type: "system",
+                  related_entity_type: "log",
+                  related_entity_id: immediateCritical.id,
+                });
+                console.log("✅ Notificación creada exitosamente");
+              } catch (err) {
+                console.error("Error enviando notificación crítica:", err);
+              }
             }
           }
-        }        
+
+          // REINICIAR el timer
+          setVisibleCriticalLogs(immediateCritical ? [immediateCritical] : []);
+          setPendingCriticalLogs(remainingCritical);
+          setLastCriticalShown(immediateCritical ? immediateCritical.id : null);
+
+          // Limpiar el timer anterior
+          if (timerRef.current) {
+            clearInterval(timerRef.current);
+            timerRef.current = null;
+          }
+        } else if (isFirstLoad) {
+          // Primera carga REAL sin datos guardados
+          console.log("🆕 Primera carga real - Iniciando timer");
+          
+          const immediateCritical = criticalLogs.length > 0 ? criticalLogs[0] : null;
+          const remainingCritical = immediateCritical ? criticalLogs.slice(1) : [];
+
+          if (immediateCritical) {
+            
+            if (appUser) {
+              try {
+                await notificationsService.create({
+                  title: "Nueva anomalía detectada",
+                  description: immediateCritical.registro,
+                  type: "system",
+                  related_entity_type: "log",
+                  related_entity_id: immediateCritical.id,
+                });
+                console.log("✅ Notificación creada exitosamente");
+              } catch (err) {
+                console.error("Error enviando notificación crítica:", err);
+              }
+            }
+          }
+
+          setVisibleCriticalLogs(immediateCritical ? [immediateCritical] : []);
+          setPendingCriticalLogs(remainingCritical);
+          setLastCriticalShown(immediateCritical ? immediateCritical.id : null);
+
+          hasLoadedInitialData.current = true;
+        } else {
+          // Recarga de página o cambio de pantalla - NO reiniciar timer
+          console.log("🔄 Recarga de página - Manteniendo timer existente");
+          // Los logs críticos ya están cargados desde localStorage
+          // No hacemos nada aquí
+        }
         
-        // Actualizar cola del timer (se reinicia con lo que viene del backend, menos el primero)
-        setPendingCriticalLogs(remainingCritical);
-        setLastCriticalShown(immediateCritical ? immediateCritical.id : null);
+        // Marcar que ya hemos cargado datos al menos una vez
+        hasLoadedInitialData.current = true;
 
-        // Construir los logs a mostrar en la tabla:
-        // - Primero el crítico inmediato (si existe)
-        // - Luego todos los logs normales filtrados
-        const tableLogs = immediateCritical
-          ? [immediateCritical, ...filteredNormalLogs]
-          : filteredNormalLogs;
-
-        // Total de registros (contando todo lo que regresó el backend)
+        // Total de registros
         const headerTotal = Number(response.headers?.["x-total-count"]) || 0;
         const bodyTotal = Number(response.data?.total ?? response.data?.meta?.total ?? 0);
         const computedTotal = headerTotal || bodyTotal || mapped.length;
-
-        setLogs(tableLogs);
         setTotalCount(computedTotal);
+
       } catch (err) {
         if (err?.name === "CanceledError") return;
         console.error(err);
         setError("No se pudieron cargar los logs");
-        setLogs([]);
+        setNormalLogs([]);
         setTotalCount(0);
       } finally {
         setLoading(false);
@@ -355,24 +476,42 @@ export const LogsTable = () => {
     manualRefresh
   ]);
 
-  // Timer que agrega un log crítico cada 4 minutos hasta que ya no haya más
+  // Combinar logs críticos visibles + logs normales para mostrar en la tabla
   useEffect(() => {
-    if (pendingCriticalLogs.length === 0) return;
+    // Los logs críticos visibles van al inicio
+    const combined = [...visibleCriticalLogs, ...normalLogs];
+    setLogs(combined);
+  }, [visibleCriticalLogs, normalLogs]);
 
-    const interval = setInterval(() => {
+  // Timer que agrega un log crítico cada 24 horas
+  useEffect(() => {
+    if (pendingCriticalLogs.length === 0) {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      return;
+    }
+
+    console.log(`⏰ Timer iniciado. Logs críticos pendientes: ${pendingCriticalLogs.length}`);
+
+    timerRef.current = setInterval(() => {
+      console.log("⏰ Timer ejecutándose - 24 horas transcurridas");
+      
       setPendingCriticalLogs((prevPending) => {
         if (prevPending.length === 0) return prevPending;
 
         const [nextLog, ...rest] = prevPending;
 
-        // Insertar el log crítico al inicio de la tabla
-        setLogs((prevLogs) => {
-          const exists = prevLogs.some((l) => l.id === nextLog.id);
-          if (exists) return prevLogs;
-          return [nextLog, ...prevLogs];
-        });
+        console.log(`📋 Mostrando log crítico: ${nextLog.id}`);
+        console.log(`📋 Logs pendientes restantes: ${rest.length}`);
 
-        console.log(">>> Enviando notificación crítica (timer) al backend…", nextLog);
+        // Agregar el log a los visibles
+        setVisibleCriticalLogs((prev) => {
+          const exists = prev.some((l) => l.id === nextLog.id);
+          if (exists) return prev;
+          return [...prev, nextLog];
+        });
 
         if (appUser) {
           notificationsService.create({
@@ -382,20 +521,23 @@ export const LogsTable = () => {
             related_entity_type: "log",
             related_entity_id: nextLog.id,
           }).catch(err => {
-            console.error("🔥 Error enviando notificación desde timer:", err);
+            console.error(" Error enviando notificación desde timer:", err);
           });
-        } else {
-          console.warn("⛔ No se creó notificación desde timer (appUser no está listo)");
         }
 
         setLastCriticalShown(nextLog.id);
 
         return rest;
       });
-    }, 24 * 60 * 60 * 1000); // 1 día
+    }, 24 * 60 * 60 * 1000); // 24 horas
 
-    return () => clearInterval(interval);
-  }, [pendingCriticalLogs, appUser]);
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [pendingCriticalLogs.length, appUser]);
 
   const handleSort = (field) => {
     setCurrentPage(1);
@@ -472,6 +614,16 @@ export const LogsTable = () => {
                 <CardDescription className="mt-1">
                   {totalCount} registros totales
                   {hasActiveFilters && " • Filtros activos"}
+                  {pendingCriticalLogs.length > 0 && (
+                    <span className="ml-2 text-red-600 font-medium">
+                      • {pendingCriticalLogs.length} logs críticos pendientes
+                    </span>
+                  )}
+                  {visibleCriticalLogs.length > 0 && (
+                    <span className="ml-2 text-green-600 font-medium">
+                      • {visibleCriticalLogs.length} críticos visibles
+                    </span>
+                  )}
                 </CardDescription>
               </div>
               <div className="flex items-center gap-2">
@@ -594,10 +746,10 @@ export const LogsTable = () => {
           <Table>
             <TableHeader>
               <TableRow className="border-gray-200 hover:bg-transparent">
-                <TableHead className="text-xs font-medium">{renderSortLabel("Metric", "metric_name")}</TableHead>
-                <TableHead className="text-xs font-medium">Description</TableHead>
-                <TableHead className="text-xs font-medium">{renderSortLabel("Date", "timestamp")}</TableHead>
-                <TableHead className="text-xs font-medium">Priority</TableHead>
+                <TableHead className="text-xs font-medium">{renderSortLabel("Métricas", "metric_name")}</TableHead>
+                <TableHead className="text-xs font-medium">Descripción</TableHead>
+                <TableHead className="text-xs font-medium">{renderSortLabel("Fecha", "timestamp")}</TableHead>
+                <TableHead className="text-xs font-medium">Prioridad</TableHead>
                 <TableHead className="w-[50px]"></TableHead>
               </TableRow>
             </TableHeader>
@@ -658,38 +810,6 @@ export const LogsTable = () => {
                     ) : (
                       <Badge variant="outline" className="text-xs">{log.urgencia || "—"}</Badge>
                     )}
-                  </TableCell>
-                  <TableCell onClick={(e) => e.stopPropagation()}>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button className="inline-flex items-center gap-2 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-full transition-colors text-sm w-[160px]">
-                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gray-300 text-[10px] font-semibold flex-shrink-0">
-                            {log.encargado ? getInitials(log.encargado) : "UN"}
-                          </span>
-                          <span className="truncate flex-1">{log.encargado || "Sin asignar"}</span>
-                          <ChevronDown className="h-3 w-3 text-gray-500 flex-shrink-0" />
-                        </button>
-                      </DropdownMenuTrigger>
-                    </DropdownMenu>
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                          <MoreVertical className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                          onClick={() =>
-                            navigate(`/logs-activity/${log.id}`, { state: { log } })
-                          }
-                        >
-                          Ver detalles
-                        </DropdownMenuItem>
-                        <DropdownMenuItem>Marcar como resuelto</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
                   </TableCell>
                 </TableRow>
               ))}
