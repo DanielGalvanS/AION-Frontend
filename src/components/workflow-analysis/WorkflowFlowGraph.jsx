@@ -174,17 +174,26 @@ export function WorkflowFlowGraph({
         return null
       }
 
-      const isReturn = source.x > target.x
       const sourceY = 40 + source.y * laneHeight
       const targetY = 40 + target.y * laneHeight
 
+      // Detectar retorno por posición X O por el flag del edge
+      const isReturn = source.x > target.x || edge.isReturnFlow
+
+      console.log(`[WorkflowGraph] Edge ${edge.source} → ${edge.target}: source(${source.x.toFixed(0)}, ${sourceY}), target(${target.x.toFixed(0)}, ${targetY}), isReturn=${isReturn}`)
+
       let path
       if (isReturn) {
-        // Curva hacia arriba para regresos - conecta desde arriba de los nodos
-        const curveHeight = 40
+        // Curva hacia arriba para regresos
+        const curveHeight = 50
         const curveY = Math.min(sourceY, targetY) - curveHeight
+
+        // Si están en el mismo X (o muy cerca), hacer curva más pronunciada
+        const xDiff = Math.abs(source.x - target.x)
+        const offsetX = xDiff < 50 ? 30 : 0
+
         path = `M ${source.x} ${sourceY - nodeRadius}
-                C ${source.x} ${curveY}, ${target.x} ${curveY}, ${target.x} ${targetY - nodeRadius}`
+                C ${source.x - offsetX} ${curveY}, ${target.x + offsetX} ${curveY}, ${target.x} ${targetY - nodeRadius}`
       } else if (Math.abs(sourceY - targetY) > 5) {
         // Curva S entre diferentes lanes - conecta desde los lados
         const startX = source.x + nodeRadius
@@ -198,6 +207,8 @@ export function WorkflowFlowGraph({
         const endX = target.x - nodeRadius
         path = `M ${startX} ${sourceY} L ${endX} ${targetY}`
       }
+
+      console.log(`[WorkflowGraph] Edge ${edge.source} → ${edge.target} path: ${path.replace(/\s+/g, ' ')}`)
 
       return {
         id: `edge-${idx}`,
@@ -411,28 +422,28 @@ export function WorkflowFlowGraph({
               {/* Conexiones/Edges - limpias y suaves */}
               {connections.map((conn) => (
                 <g key={conn.id}>
-                  {/* Borde blanco para separación visual */}
+                  {/* Borde para separación visual */}
                   <path
                     d={conn.path}
                     fill="none"
-                    stroke="white"
-                    strokeWidth={4}
+                    stroke="#f8fafc"
+                    strokeWidth={5}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
-                  {/* Línea principal con gradiente */}
+                  {/* Línea principal - color sólido para mejor visibilidad */}
                   <path
                     d={conn.path}
                     fill="none"
-                    stroke={conn.isReturn ? 'url(#gradient-return)' : 'url(#gradient-normal)'}
-                    strokeWidth={2}
+                    stroke={conn.isReturn ? '#f97316' : '#818cf8'}
+                    strokeWidth={2.5}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
                   {/* Bolita animada */}
                   <circle
                     r="3"
-                    fill={conn.isReturn ? '#f97316' : '#6366f1'}
+                    fill={conn.isReturn ? '#ea580c' : '#4f46e5'}
                   >
                     <animateMotion
                       dur="3s"
