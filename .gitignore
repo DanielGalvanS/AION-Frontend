@@ -34,3 +34,5 @@ dist-ssr
 
 # shadcn components cache (si usas shadcn)
 components.json
+
+.claude

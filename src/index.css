@@ -1,9 +1,15 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Professional Typography - Inter font family (like Vercel, Linear, GitHub) */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  /* Font families */
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -43,78 +49,172 @@
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  /* Base light theme with accents matching sidebar palette */
+  --background: #f7f7fb;
+  --foreground: #1c1b22;
+  --card: #ffffff;
+  --card-foreground: #1c1b22;
+  --popover: #ffffff;
+  --popover-foreground: #1c1b22;
+  /* Primary accent: a vivid indigo/violet that pairs with #2F2E41 */
+  --primary: #6c63ff;
+  --primary-foreground: #ffffff;
+  /* Secondary and accent align to sidebar hover/sep tones */
+  --secondary: #e9e8ff;
+  --secondary-foreground: #2f2e41;
+  --muted: #eef0f6;
+  --muted-foreground: #5b5a6b;
+  --accent: #38364e;
+  --accent-foreground: #ffffff;
+  --destructive: #d9534f;
+  --border: #e2e6f0;
+  --input: #e2e6f0;
+  --ring: #6c63ff;
+  --chart-1: #f4a261;
+  --chart-2: #2a9d8f;
+  --chart-3: #457b9d;
+  --chart-4: #e9c46a;
+  --chart-5: #e76f51;
+  /* Sidebar palette taken from component */
+  --sidebar: #2f2e41;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #6c63ff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #38364e;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #41405a;
+  --sidebar-ring: #6c63ff;
+  /* Panels used in dark pages (logs, teams) */
+  --panel: #38364e;
+  --panel-header: #444269;
+  --panel-hover: #4d4566;
+
+  /* Professional Design System - Clean & Minimal */
+
+  /* Severity Colors - Flat & Professional (like Linear/Stripe) */
+  --severity-critical: #ef4444;  /* red-500 */
+  --severity-high: #f97316;      /* orange-500 */
+  --severity-medium: #f59e0b;    /* amber-500 */
+  --severity-low: #3b82f6;       /* blue-500 */
+  --severity-info: #6366f1;      /* indigo-500 */
+
+  /* Status Colors - Clean */
+  --status-success: #10b981;     /* emerald-500 */
+  --status-warning: #f59e0b;     /* amber-500 */
+  --status-error: #ef4444;       /* red-500 */
+  --status-info: #3b82f6;        /* blue-500 */
+  --status-pending: #6b7280;     /* gray-500 */
+
+  /* Semantic Colors */
+  --color-success-bg: #d1fae5;
+  --color-success-text: #065f46;
+  --color-warning-bg: #fef3c7;
+  --color-warning-text: #92400e;
+  --color-error-bg: #fee2e2;
+  --color-error-text: #991b1b;
+  --color-info-bg: #dbeafe;
+  --color-info-text: #1e40af;
+
+  /* Glass Morphism */
+  --glass-bg: rgba(255, 255, 255, 0.1);
+  --glass-border: rgba(255, 255, 255, 0.2);
+
+  /* Spacing Scale (for consistency) */
+  --spacing-xs: 0.25rem;   /* 4px */
+  --spacing-sm: 0.5rem;    /* 8px */
+  --spacing-md: 1rem;      /* 16px */
+  --spacing-lg: 1.5rem;    /* 24px */
+  --spacing-xl: 2rem;      /* 32px */
+  --spacing-2xl: 3rem;     /* 48px */
+  --spacing-3xl: 4rem;     /* 64px */
+
+  /* Typography Scale */
+  --text-xs: 0.625rem;     /* 10px */
+  --text-sm: 0.75rem;      /* 12px */
+  --text-base: 0.875rem;   /* 14px */
+  --text-lg: 1rem;         /* 16px */
+  --text-xl: 1.25rem;      /* 20px */
+  --text-2xl: 1.5rem;      /* 24px */
+  --text-3xl: 2rem;        /* 32px */
+  --text-4xl: 3rem;        /* 48px */
+  --text-5xl: 4rem;        /* 64px */
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+  --shadow-glow: 0 0 20px rgba(102, 126, 234, 0.4);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #1f1e2b;
+  --foreground: #f5f6fa;
+  --card: #2b2a3b;
+  --card-foreground: #f5f6fa;
+  --popover: #2b2a3b;
+  --popover-foreground: #f5f6fa;
+  --primary: #8a84ff;
+  --primary-foreground: #0d0c17;
+  --secondary: #34324a;
+  --secondary-foreground: #ffffff;
+  --muted: #2f2e41;
+  --muted-foreground: #b8b8c7;
+  --accent: #38364e;
+  --accent-foreground: #ffffff;
+  --destructive: #ef4444;
+  --border: #3c3b52;
+  --input: #3c3b52;
+  --ring: #8a84ff;
+  --chart-1: #a78bfa;
+  --chart-2: #34d399;
+  --chart-3: #60a5fa;
+  --chart-4: #fbbf24;
+  --chart-5: #f87171;
+  --sidebar: #2f2e41;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #8a84ff;
+  --sidebar-primary-foreground: #0d0c17;
+  --sidebar-accent: #38364e;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #41405a;
+  --sidebar-ring: #8a84ff;
+  --panel: #38364e;
+  --panel-header: #444269;
+  --panel-hover: #4d4566;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
+  html, body {
+    overflow: hidden;
+    height: 100%;
   }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Shimmer animation for skeleton loaders */
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.animate-shimmer {
+  animation: shimmer 2s infinite;
+}
+
+/* Make native date input calendar icon white in WebKit browsers */
+.date-white::-webkit-calendar-picker-indicator {
+  filter: invert(1);
 }
