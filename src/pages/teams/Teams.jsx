@@ -36,7 +36,7 @@ export default function Teams() {
     { id: "equipos", label: "Equipos", icon: Users, show: true },
     { id: "usuarios", label: "Usuarios", icon: UserCheck, show: isAdmin },
     { id: "servidores", label: "Servidores", icon: Server, show: isAdmin },
-    { id: "mis-asignaciones", label: "Mis asignaciones", icon: ClipboardList, show: true },
+    { id: "mis-asignaciones", label: "Mis asignaciones", icon: ClipboardList, show: false },
   ];
 
   return (

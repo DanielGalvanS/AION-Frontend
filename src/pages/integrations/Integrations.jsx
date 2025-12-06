@@ -204,18 +204,6 @@ export default function Integrations() {
       href: null,
       configured: false,
       slackInviteUrl: "https://join.slack.com/t/devos-org/shared_invite/zt-3ihpn24mv-fMDwM0DS_TcRQcZsnz_DPQ"
-    },
-    {
-      id: "email",
-      name: "Notificaciones por Email",
-      description: "Configurar alertas por email para incidentes criticos y actualizaciones",
-      icon: Mail,
-      color: "bg-emerald-500",
-      status: "disconnected",
-      lastSync: null,
-      issueCount: 0,
-      href: null,
-      configured: false
     }
   ];
 
