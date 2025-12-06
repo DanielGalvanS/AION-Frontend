@@ -1,0 +1,14 @@
+{
+  "validUser": {
+    "email": "a01285354@tec.mx",
+    "password": "Hiro##"
+  },
+  "invalidUser": {
+    "email": "a01285354@tec.mx",
+    "password": "Incorrecta123"
+  },
+  "emptyUser": {
+    "email": "",
+    "password": ""
+  }
+}
